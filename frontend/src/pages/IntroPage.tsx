@@ -44,7 +44,7 @@ export default function IntroPage() {
 
   return (
     <>
-      <SiteHeader />
+      <SiteHeader scene={reduced ? undefined : openingProgress} />
       {reduced ? null : (
         <Suspense fallback={null}>
           <ParticleField openingRef={openingRef} shadeRef={shadeRef} />

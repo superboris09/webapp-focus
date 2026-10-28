@@ -22,7 +22,7 @@
 
 * { box-sizing: border-box; }
 
-html, body { overflow-x: hidden; }
+html, body { overflow-x: clip; }
 
 body {
   margin: 0;
@@ -58,9 +58,9 @@ input:focus-visible {
   gap: 1rem;
   min-height: var(--header-h);
   padding: 0.75rem 1.25rem 0.75rem 1.5rem;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--paper) calc(var(--header-mix, 1) * 100%), transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) calc(var(--header-mix, 1) * 16%), transparent);
+  backdrop-filter: blur(calc(var(--header-mix, 1) * 14px));
 }
 
 .wordmark {
@@ -158,10 +158,10 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
 .story-shade {
   position: fixed;
   z-index: 0;
-  top: var(--header-h);
+  top: 0;
   left: 0.55rem;
   right: 0;
-  height: 50vh;
+  height: calc(50vh + var(--header-h));
   overflow: hidden;
   pointer-events: none;
   opacity: 0;

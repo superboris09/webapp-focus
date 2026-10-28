@@ -1,8 +1,32 @@
+import { useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import type { MotionValue } from 'framer-motion'
 
-export default function SiteHeader() {
+function smoothstep(t: number) {
+  const x = Math.min(1, Math.max(0, t))
+  return x * x * (3 - 2 * x)
+}
+
+export default function SiteHeader({ scene }: { scene?: MotionValue<number> }) {
+  const ref = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!scene) {
+      el.style.setProperty('--header-mix', '1')
+      return
+    }
+    const apply = (value: number) => {
+      const mix = 0.04 + smoothstep(value / 0.72) * 0.28
+      el.style.setProperty('--header-mix', mix.toFixed(3))
+    }
+    apply(scene.get())
+    return scene.on('change', apply)
+  }, [scene])
+
   return (
-    <header className="site-header">
+    <header className="site-header" ref={ref}>
       <Link className="wordmark" to="/">
         <span className="wordmark-mark" aria-hidden="true" />
         Focus
