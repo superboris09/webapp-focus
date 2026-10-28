@@ -9,6 +9,7 @@ import { useScrollProgress } from '../useScrollProgress'
 import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
 
 const PaperGradient = lazy(() => import('../components/PaperGradient'))
+const ParticleField = lazy(() => import('../components/ParticleField'))
 
 const steps = [
   {
@@ -27,6 +28,7 @@ const steps = [
 
 export default function IntroPage() {
   const openingRef = useRef<HTMLElement>(null)
+  const shadeRef = useRef<HTMLDivElement>(null)
   const stepsRef = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
   useScrollProgress(stepsRef, 'enter')
@@ -43,13 +45,18 @@ export default function IntroPage() {
   return (
     <>
       <SiteHeader />
+      {reduced ? null : (
+        <Suspense fallback={null}>
+          <ParticleField openingRef={openingRef} shadeRef={shadeRef} />
+        </Suspense>
+      )}
+      <div className={reduced ? 'story-shade is-steady' : 'story-shade'} ref={shadeRef} aria-hidden="true">
+        <Suspense fallback={null}>
+          <PaperGradient animate={!reduced} />
+        </Suspense>
+      </div>
       <main>
         <section className="opening" ref={openingRef}>
-          <div className="opening-shade" aria-hidden="true">
-            <Suspense fallback={null}>
-              <PaperGradient animate={!reduced} />
-            </Suspense>
-          </div>
           <p className="kicker">Study week</p>
           <SplitScrollText
             as="h1"
