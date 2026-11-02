@@ -117,6 +117,25 @@ input:focus-visible {
 
 .button-solid:hover { background: var(--clay); border-color: var(--clay); }
 
+.site-header-open {
+  background: transparent;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+}
+
+.site-header-open .wordmark,
+.site-header-open .header-nav .text-link {
+  background: var(--paper);
+}
+
+.site-header-open .wordmark {
+  padding: 0.15rem 0.7rem 0.15rem 0.4rem;
+}
+
+.site-header-open .header-nav .text-link {
+  padding: 0.4rem 0.7rem;
+}
+
 .header-nav a[aria-current='page'].button-solid {
   background: var(--clay);
   border-color: var(--clay);
@@ -372,6 +391,96 @@ h1 {
   display: grid;
   gap: 2rem;
   padding: 2.5rem 0 4rem;
+}
+
+.signup-page {
+  position: relative;
+  z-index: 1;
+  width: min(100% - 2rem, 28rem);
+  margin-right: auto;
+  margin-left: 0.5rem;
+  padding: 2rem 0 3rem;
+}
+
+.signup-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 0.85rem;
+  max-width: 28rem;
+  padding: 0.25rem 2.5rem 1.25rem 0;
+  background: linear-gradient(90deg, var(--paper) 0, var(--paper) calc(100% - 2.75rem), transparent 100%);
+}
+
+.signup-copy h1 {
+  margin: 0;
+  max-width: 14ch;
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+}
+
+.signup-copy > p { margin: 0; }
+
+.provider-list {
+  display: grid;
+  gap: 0.65rem;
+  width: min(100%, 22rem);
+}
+
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 600 1rem/1 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.provider:hover { background: var(--clay-wash); }
+
+.provider-mark {
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+}
+
+.signup-or {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.signup-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.signup-page ~ .site-footer {
+  background: transparent;
+  border-top-color: transparent;
+}
+
+.grid-clock {
+  width: 100%;
+  height: 100%;
+}
+
+.grid-clock canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .account-form,

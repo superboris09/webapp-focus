@@ -7,7 +7,7 @@ function smoothstep(t: number) {
   return x * x * (3 - 2 * x)
 }
 
-export default function SiteHeader({ scene }: { scene?: MotionValue<number> }) {
+export default function SiteHeader({ scene, open = false }: { scene?: MotionValue<number>; open?: boolean }) {
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -26,8 +26,16 @@ export default function SiteHeader({ scene }: { scene?: MotionValue<number> }) {
   }, [scene])
 
   return (
-    <header className="site-header" ref={ref}>
-      <Link className="wordmark" to="/">
+    <header className={open ? 'site-header site-header-open' : 'site-header'} ref={ref}>
+      <Link
+        className="wordmark"
+        to="/"
+        aria-label="Focus, home"
+        onClick={(event) => {
+          if (window.location.pathname === '/') event.preventDefault()
+          window.scrollTo(0, 0)
+        }}
+      >
         <span className="wordmark-mark" aria-hidden="true" />
         Focus
       </Link>
