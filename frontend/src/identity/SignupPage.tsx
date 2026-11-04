@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { signupErrors, type AccountInput } from '../accountFields'
-import SiteFooter from '../components/SiteFooter'
-import SiteHeader from '../components/SiteHeader'
-import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
+import { signupErrors, type AccountInput } from './accountFields'
+import SiteFooter from '../shell/SiteFooter'
+import SiteHeader from '../shell/SiteHeader'
+import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 
-const GridClock = lazy(() => import('../components/GridClock'))
+const GridClock = lazy(() => import('./GridClock'))
 
 const empty: AccountInput = { username: '', email: '', confirmEmail: '', password: '', confirm: '' }
 

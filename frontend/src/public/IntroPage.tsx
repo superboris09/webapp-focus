@@ -1,16 +1,16 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import SiteFooter from '../components/SiteFooter'
-import SiteHeader from '../components/SiteHeader'
-import PinnedWeek from '../components/PinnedWeek'
-import SplitScrollText from '../components/SplitScrollText'
-import { useScrollProgress } from '../useScrollProgress'
-import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
-import { useTheme } from '../useTheme'
+import SiteFooter from '../shell/SiteFooter'
+import SiteHeader from '../shell/SiteHeader'
+import PinnedWeek from './PinnedWeek'
+import SplitScrollText from './SplitScrollText'
+import { useScrollProgress } from './useScrollProgress'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useTheme } from './useTheme'
 
-const PaperGradient = lazy(() => import('../components/PaperGradient'))
-const ParticleField = lazy(() => import('../components/ParticleField'))
+const PaperGradient = lazy(() => import('./PaperGradient'))
+const ParticleField = lazy(() => import('./ParticleField'))
 
 const steps = [
   {

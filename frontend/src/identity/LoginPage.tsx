@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { loginErrors } from '../accountFields'
-import SiteFooter from '../components/SiteFooter'
-import SiteHeader from '../components/SiteHeader'
+import { loginErrors } from './accountFields'
+import SiteFooter from '../shell/SiteFooter'
+import SiteHeader from '../shell/SiteHeader'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')

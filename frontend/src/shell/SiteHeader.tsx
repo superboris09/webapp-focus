@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
-import { useTheme } from '../useTheme'
+import { useTheme } from '../public/useTheme'
 
 function smoothstep(t: number) {
   const x = Math.min(1, Math.max(0, t))

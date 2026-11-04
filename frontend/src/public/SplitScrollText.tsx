@@ -1,5 +1,5 @@
 import { motion, useTransform, type MotionValue } from 'framer-motion'
-import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 
 type TagName = 'h1' | 'h2' | 'h3' | 'p'
 

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import ContactPage from './pages/ContactPage'
-import IntroPage from './pages/IntroPage'
-import LoginPage from './pages/LoginPage'
-import SignupPage from './pages/SignupPage'
-import TermsPage from './pages/TermsPage'
+import LoginPage from '../identity/LoginPage'
+import SignupPage from '../identity/SignupPage'
+import ContactPage from '../public/ContactPage'
+import IntroPage from '../public/IntroPage'
+import TermsPage from '../public/TermsPage'
 
 function ScrollToTop() {
   const { pathname } = useLocation()

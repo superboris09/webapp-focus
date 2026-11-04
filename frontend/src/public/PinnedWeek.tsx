@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useScroll } from 'framer-motion'
 import SplitScrollText from './SplitScrollText'
-import { useScrollProgress } from '../useScrollProgress'
+import { useScrollProgress } from './useScrollProgress'
 
 const days = [
   { name: 'Mon', subject: 'Algebra', level: 'Hard', minutes: '90 min', lag: '36px' },

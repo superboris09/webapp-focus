@@ -1,5 +1,5 @@
-import SiteFooter from '../components/SiteFooter'
-import SiteHeader from '../components/SiteHeader'
+import SiteFooter from '../shell/SiteFooter'
+import SiteHeader from '../shell/SiteHeader'
 
 export default function ContactPage() {
   return (
