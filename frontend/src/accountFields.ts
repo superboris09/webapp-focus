@@ -1,6 +1,7 @@
 export type AccountInput = {
-  name: string
+  username: string
   email: string
+  confirmEmail: string
   password: string
   confirm: string
 }
@@ -22,9 +23,13 @@ export function loginErrors(email: string, password: string): Record<string, str
 
 export function signupErrors(input: AccountInput): Record<string, string> {
   const errors: Record<string, string> = {}
-  if (!input.name.trim()) errors.name = 'Enter the name you want on the account.'
+  if (!input.username.trim()) errors.username = 'Choose a username for the account.'
+  else if (input.username.trim().length < 3) errors.username = 'Use at least 3 characters.'
   const emailMessage = emailError(input.email)
   if (emailMessage) errors.email = emailMessage
+  if (input.confirmEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
+    errors.confirmEmail = 'Enter the same email again.'
+  }
   if (input.password.length < 8) errors.password = 'Use at least 8 characters.'
   if (input.confirm !== input.password) errors.confirm = 'Enter the same password again.'
   return errors
