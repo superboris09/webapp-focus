@@ -157,6 +157,7 @@ const POINT_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uMatcap;
 uniform float uTime;
+uniform float uNight;
 varying vec4 vRandom;
 varying float vScale;
 void main() {
@@ -168,11 +169,17 @@ void main() {
   float c = cos(ang);
   vec2 rot = vec2(c * pc.x - s * pc.y, s * pc.x + c * pc.y) * 0.5 + 0.5;
   vec3 mat = texture2D(uMatcap, rot).rgb;
+  vec3 pearl = mix(vec3(1.0, 1.0, 1.0), vec3(0.702, 0.533, 1.0), vRandom.x);
+  vec3 blush = mix(vec3(1.0, 0.431, 0.706), vec3(0.486, 0.302, 1.0), vRandom.y);
+  vec3 nightBase = mix(pearl, blush, 0.35 + vRandom.z * 0.65);
+  float nightSpark = 0.96 + (0.08 + sin(uTime * 4.0 + vRandom.y * 20.0)) * pow(vRandom.z, 10.0);
+  vec3 nightShaded = mix(nightBase, nightBase * mat, 0.55) * nightSpark;
   vec3 sand = mix(vec3(0.72, 0.48, 0.36), vec3(0.49, 0.22, 0.13), vRandom.x);
   vec3 moss = vec3(0.22, 0.34, 0.28);
-  vec3 base = mix(sand, moss, pow(vRandom.z, 14.0));
-  float spark = 0.9 + (0.12 + sin(uTime * 4.0 + vRandom.y * 20.0)) * pow(vRandom.z, 10.0);
-  vec3 shaded = mix(base, base * mat * 1.25, 0.65) * spark;
+  vec3 dayBase = mix(sand, moss, pow(vRandom.z, 14.0));
+  float daySpark = 0.9 + (0.12 + sin(uTime * 4.0 + vRandom.y * 20.0)) * pow(vRandom.z, 10.0);
+  vec3 dayShaded = mix(dayBase, dayBase * mat * 1.25, 0.65) * daySpark;
+  vec3 shaded = mix(dayShaded, nightShaded, uNight);
   float alpha = 0.9 * smoothstep(1.0, 0.15, length(pc));
   gl_FragColor = vec4(shaded, alpha);
 }
@@ -193,22 +200,35 @@ function smoothstep(t: number) {
   return x * x * (3 - 2 * x)
 }
 
-function makeMatcap() {
+function makeMatcap(night: boolean) {
   const canvas = document.createElement('canvas')
   canvas.width = 64
   canvas.height = 64
   const ctx = canvas.getContext('2d')
   if (!ctx) return new THREE.Texture()
   const shade = ctx.createRadialGradient(24, 20, 2, 32, 34, 36)
-  shade.addColorStop(0, '#f7f3ec')
-  shade.addColorStop(0.42, '#d9cfc3')
-  shade.addColorStop(1, '#6a6158')
+  if (night) {
+    shade.addColorStop(0, '#ffffff')
+    shade.addColorStop(0.42, '#c9a6ff')
+    shade.addColorStop(1, '#ff7eb6')
+  } else {
+    shade.addColorStop(0, '#f7f3ec')
+    shade.addColorStop(0.42, '#d9cfc3')
+    shade.addColorStop(1, '#6a6158')
+  }
   ctx.fillStyle = shade
   ctx.fillRect(0, 0, 64, 64)
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.NoColorSpace
   tex.needsUpdate = true
   return tex
+}
+
+function paintPearls(material: THREE.RawShaderMaterial, night: boolean) {
+  material.uniforms.uNight.value = night ? 1 : 0
+  const previous = material.uniforms.uMatcap.value as THREE.Texture | null
+  material.uniforms.uMatcap.value = makeMatcap(night)
+  previous?.dispose()
 }
 
 function makeTarget(size: number, type: THREE.TextureDataType) {
@@ -230,6 +250,7 @@ function startField(
   host: HTMLDivElement,
   openingRef: RefObject<HTMLElement | null>,
   shadeRef: RefObject<HTMLDivElement | null>,
+  night: boolean,
 ) {
   const mobile = window.matchMedia('(max-width: 760px)').matches
   const side = mobile ? MOBILE : DESKTOP
@@ -292,13 +313,13 @@ function startField(
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geometry.setAttribute('aRandom', new THREE.BufferAttribute(randoms, 4))
-  const matcap = makeMatcap()
   const pointsMat = new THREE.RawShaderMaterial({
     uniforms: {
       uPos: { value: originTex },
-      uMatcap: { value: matcap },
+      uMatcap: { value: null },
       uTime: { value: 0 },
       uDPR: { value: renderer.getPixelRatio() },
+      uNight: { value: night ? 1 : 0 },
     },
     vertexShader: POINT_VERT,
     fragmentShader: POINT_FRAG,
@@ -308,6 +329,8 @@ function startField(
     blending: THREE.NormalBlending,
     toneMapped: false,
   })
+  paintPearls(pointsMat, night)
+  let pearlsNight = night
   const points = new THREE.Points(geometry, pointsMat)
   points.frustumCulled = false
   group.add(points)
@@ -540,6 +563,11 @@ function startField(
   tick()
 
   return {
+    setNight(next: boolean) {
+      if (next === pearlsNight) return
+      pearlsNight = next
+      paintPearls(pointsMat, next)
+    },
     stop() {
       stopped = true
       cancelAnimationFrame(frame)
@@ -548,12 +576,12 @@ function startField(
       window.removeEventListener('touchmove', onTouch)
       window.removeEventListener('resize', onResize)
       geometry.dispose()
+      ;(pointsMat.uniforms.uMatcap.value as THREE.Texture | null)?.dispose()
       pointsMat.dispose()
       posMat.dispose()
       fluidMat.dispose()
       passGeo.dispose()
       originTex.dispose()
-      matcap.dispose()
       for (const target of [posA, posB, velA, velB, dyeA, dyeB]) target.dispose()
       renderer.dispose()
       renderer.domElement.remove()
@@ -564,25 +592,39 @@ function startField(
 export default function ParticleField({
   openingRef,
   shadeRef,
+  night,
 }: {
   openingRef: RefObject<HTMLElement | null>
   shadeRef: RefObject<HTMLDivElement | null>
+  night: boolean
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<{ setNight: (night: boolean) => void; stop: () => void } | null>(null)
+  const nightRef = useRef(night)
+  nightRef.current = night
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    let field: { stop: () => void } | null = null
+    let field: { setNight: (night: boolean) => void; stop: () => void } | null = null
     try {
-      field = startField(host, openingRef, shadeRef)
+      field = startField(host, openingRef, shadeRef, nightRef.current)
+      fieldRef.current = field
     } catch (error) {
       console.error(error)
       host.style.opacity = '0'
       if (shadeRef.current) shadeRef.current.style.opacity = '1'
     }
-    return () => field?.stop()
+    return () => {
+      fieldRef.current = null
+      field?.stop()
+    }
   }, [openingRef, shadeRef])
+
+  useEffect(() => {
+    nightRef.current = night
+    fieldRef.current?.setNight(night)
+  }, [night])
 
   return <div className="particle-field" ref={hostRef} aria-hidden="true" />
 }

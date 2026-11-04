@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
+import { useTheme } from '../useTheme'
 
 function smoothstep(t: number) {
   const x = Math.min(1, Math.max(0, t))
@@ -9,6 +10,8 @@ function smoothstep(t: number) {
 
 export default function SiteHeader({ scene, open = false }: { scene?: MotionValue<number>; open?: boolean }) {
   const ref = useRef<HTMLElement>(null)
+  const { theme, toggleTheme } = useTheme()
+  const dark = theme === 'dark'
 
   useEffect(() => {
     const el = ref.current
@@ -40,6 +43,19 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         Focus
       </Link>
       <nav className="header-nav" aria-label="Account">
+        <button
+          type="button"
+          className="theme-switch"
+          role="switch"
+          aria-checked={dark}
+          aria-label={dark ? 'Dark theme' : 'Day theme'}
+          onClick={toggleTheme}
+        >
+          <span className="theme-switch-track" aria-hidden="true">
+            <span className="theme-switch-thumb" />
+          </span>
+          {dark ? 'Dark' : 'Day'}
+        </button>
         <NavLink className="text-link" to="/login">
           Log in
         </NavLink>

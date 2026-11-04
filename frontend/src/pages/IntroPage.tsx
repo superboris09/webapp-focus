@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import SiteFooter from '../components/SiteFooter'
@@ -7,6 +7,7 @@ import PinnedWeek from '../components/PinnedWeek'
 import SplitScrollText from '../components/SplitScrollText'
 import { useScrollProgress } from '../useScrollProgress'
 import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
+import { useTheme } from '../useTheme'
 
 const PaperGradient = lazy(() => import('../components/PaperGradient'))
 const ParticleField = lazy(() => import('../components/ParticleField'))
@@ -31,7 +32,15 @@ export default function IntroPage() {
   const shadeRef = useRef<HTMLDivElement>(null)
   const stepsRef = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
+  const { theme } = useTheme()
+  const night = theme === 'dark'
   useScrollProgress(stepsRef, 'enter')
+
+  useLayoutEffect(() => {
+    if (!night) return
+    document.documentElement.classList.add('intro-night')
+    return () => document.documentElement.classList.remove('intro-night')
+  }, [night])
 
   const { scrollYProgress: openingProgress } = useScroll({
     target: openingRef,
@@ -47,7 +56,7 @@ export default function IntroPage() {
       <SiteHeader scene={reduced ? undefined : openingProgress} />
       {reduced ? null : (
         <Suspense fallback={null}>
-          <ParticleField openingRef={openingRef} shadeRef={shadeRef} />
+          <ParticleField openingRef={openingRef} shadeRef={shadeRef} night={night} />
         </Suspense>
       )}
       <div className={reduced ? 'story-shade is-steady' : 'story-shade'} ref={shadeRef} aria-hidden="true">
