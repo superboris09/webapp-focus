@@ -551,14 +551,6 @@ function startField(
   renderPass(posMat, posA)
   readPos = posA
   writePos = posB
-  for (let step = 0; step < 90; step += 1) {
-    seed.uPos.value = readPos.texture
-    seed.uTime.value = step / 60
-    seed.uHZ.value = 1
-    seed.uForm.value = 3.2
-    renderPass(posMat, writePos)
-    ;[readPos, writePos] = [writePos, readPos]
-  }
   pointsMat.uniforms.uPos.value = readPos.texture
   tick()
 

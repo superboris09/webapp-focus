@@ -286,67 +286,9 @@
   border: 0;
 }
 
-html.timer-night {
-  --paper: #1b1713;
-  --paper-raised: #28221c;
-  --ink: #f6f0e6;
-  --ink-soft: #d4c7b6;
-  --clay: #f0b39f;
-  --clay-wash: #3d2b24;
-  --moss: #c5ddd0;
-  --moss-wash: #24312b;
-  --line: rgba(246, 240, 230, 0.2);
-  color: var(--ink);
-  background: var(--paper);
-  color-scheme: dark;
-}
-
-html.timer-night body {
-  background: var(--paper);
-  color: var(--ink);
-}
-
+html[data-theme='dark'] .timer-chip[aria-pressed='true'],
 html.timer-night .timer-chip[aria-pressed='true'] {
   color: #1b1713;
-}
-
-html.intro-night body:has(.timer-page) {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-html.intro-night:has(.timer-page) .site-header {
-  background: color-mix(in srgb, var(--paper) calc(var(--header-mix, 1) * 100%), transparent);
-  border-bottom-color: color-mix(in srgb, var(--ink) calc(var(--header-mix, 1) * 16%), transparent);
-  color: var(--ink);
-}
-
-html.intro-night:has(.timer-page) .wordmark,
-html.intro-night:has(.timer-page) .theme-switch,
-html.intro-night:has(.timer-page) .header-nav .text-link,
-html.intro-night:has(.timer-page) .timer-page,
-html.intro-night:has(.timer-page) .timer-page .kicker,
-html.intro-night:has(.timer-page) .digital-clock,
-html.intro-night:has(.timer-page) .site-footer,
-html.intro-night:has(.timer-page) .site-footer a {
-  color: var(--ink);
-}
-
-html.intro-night:has(.timer-page) .site-footer p,
-html.intro-night:has(.timer-page) .timer-of,
-html.intro-night:has(.timer-page) .timer-hint,
-html.intro-night:has(.timer-page) .timer-status {
-  color: var(--ink-soft);
-}
-
-html.intro-night:has(.timer-page) .wordmark-mark { border-color: var(--clay); }
-
-html.intro-night:has(.timer-page) .button-solid,
-html.intro-night:has(.timer-page) .header-nav a[aria-current='page'].button-solid,
-html.intro-night:has(.timer-page) .timer-actions .button-solid {
-  background: var(--ink);
-  color: var(--paper-raised);
-  border-color: var(--ink);
 }
 
 @media (max-width: 720px) {

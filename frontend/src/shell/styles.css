@@ -15,6 +15,7 @@
   --font-body: 'Source Sans 3', sans-serif;
   color: var(--ink);
   background: var(--paper);
+  color-scheme: light;
   font-family: var(--font-body);
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -223,6 +224,10 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
   pointer-events: none;
   opacity: 0;
   mask-image: linear-gradient(#000 0%, #000 68%, transparent 100%);
+  background:
+    radial-gradient(120% 90% at 8% -20%, color-mix(in srgb, var(--wash-clay) 72%, var(--paper)) 0%, transparent 60%),
+    radial-gradient(90% 70% at 100% -10%, color-mix(in srgb, var(--wash-moss) 68%, var(--paper)) 0%, transparent 55%),
+    var(--paper);
 }
 
 .story-shade.is-steady { opacity: 1; }
@@ -273,65 +278,36 @@ h1 {
   font-weight: 600;
 }
 
-html.intro-night,
-html.intro-night body {
-  background: #000;
-  color: #fff;
+html[data-theme='dark'],
+html.timer-night {
+  --paper: #1b1713;
+  --paper-raised: #28221c;
+  --ink: #f6f0e6;
+  --ink-soft: #d4c7b6;
+  --clay: #f0b39f;
+  --clay-wash: #3d2b24;
+  --moss: #c5ddd0;
+  --moss-wash: #24312b;
+  --wash-clay: #6b4034;
+  --wash-moss: #3d5648;
+  --line: rgba(246, 240, 230, 0.2);
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: dark;
 }
 
-html.intro-night .site-header {
-  background: transparent;
-  border-bottom-color: transparent;
-  backdrop-filter: none;
-  color: #fff;
+html[data-theme='dark'] body,
+html.timer-night body {
+  background: var(--paper);
+  color: var(--ink);
 }
 
-html.intro-night .wordmark,
-html.intro-night .theme-switch,
-html.intro-night .header-nav .text-link,
-html.intro-night .kicker,
-html.intro-night h1,
-html.intro-night h2,
-html.intro-night h3,
-html.intro-night .lede,
-html.intro-night .opening-note,
-html.intro-night .opening-note a,
-html.intro-night .pin-copy p,
-html.intro-night .steps p,
-html.intro-night .steps li,
-html.intro-night .day,
-html.intro-night .site-footer,
-html.intro-night .site-footer a,
-html.intro-night .site-footer p {
-  color: #fff;
+html[data-theme='dark'] .day-hard,
+html[data-theme='dark'] .day-hard .day-minutes,
+html.timer-night .day-hard,
+html.timer-night .day-hard .day-minutes {
+  color: #1b1713;
 }
-
-html.intro-night .wordmark-mark { border-color: #fff; }
-
-html.intro-night .theme-switch:focus-visible { outline-color: #fff; }
-
-html.intro-night .button-solid,
-html.intro-night .header-nav a[aria-current='page'].button-solid {
-  background: transparent;
-  color: #fff;
-  border-color: #fff;
-}
-
-html.intro-night .week-sheet {
-  background: #0c0c0c;
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #fff;
-}
-
-html.intro-night .day-minutes,
-html.intro-night .day-hard,
-html.intro-night .day-hard .day-minutes,
-html.intro-night .day-buffer { color: #fff; }
-
-html.intro-night .day-hard { background: #2a1848; }
-html.intro-night .day-buffer { background: #1a1024; }
-
-html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
 
 .lede, .opening-note, .pin-copy p, .steps p, .account-copy p, .prose-page p {
   color: var(--ink-soft);
@@ -345,6 +321,13 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
   font-weight: 600;
 }
 
+.opening .lede,
+.opening .opening-note {
+  width: fit-content;
+  padding: 0.15rem 0.4rem;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+
 .opening-note { max-width: 36rem; }
 
 .pin-stage { height: 150vh; }
@@ -356,7 +339,7 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
   flex-direction: column;
   justify-content: center;
   gap: 1.5rem;
-  min-height: calc(100vh - var(--header-h));
+  min-height: calc(100svh - var(--header-h));
   padding: 1.5rem 1rem 2rem 1.25rem;
 }
 
@@ -395,7 +378,6 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
   min-width: 0;
   padding: 0.75rem 0.8rem;
   border-top: 1px solid var(--line);
-  opacity: calc(0.35 + var(--p, 0) * 0.65);
   transform: translateY(calc((1 - var(--p, 0)) * var(--lag)));
 }
 
@@ -468,7 +450,6 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
   max-width: 38rem;
   padding-top: 1rem;
   border-top: 1px solid var(--ink);
-  opacity: calc(0.2 + var(--p, 0) * 0.8);
   transform: translateY(calc((1 - var(--p, 0)) * var(--lag)));
 }
 
@@ -553,6 +534,35 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
 
 .provider:hover { background: var(--clay-wash); }
 
+.provider:disabled {
+  cursor: not-allowed;
+  color: var(--ink-soft);
+  border-color: var(--line);
+  background: transparent;
+}
+
+.provider:disabled:hover { background: transparent; }
+
+.provider:disabled .provider-mark {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.provider-note,
+.terms-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.98rem;
+}
+
+.terms-note a { font-weight: 600; }
+
+.provider-block {
+  display: grid;
+  gap: 0.65rem;
+  width: min(100%, 22rem);
+}
+
 .provider-mark {
   width: 1.35rem;
   height: 1.35rem;
@@ -627,6 +637,19 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
   font-weight: 600;
 }
 
+.form-alert:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.account-form button:disabled {
+  cursor: not-allowed;
+}
+
+#offices {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+
 .form-ready {
   padding: 1.25rem;
   background: var(--moss-wash);
@@ -638,6 +661,56 @@ html.intro-night .steps li { border-top-color: rgba(255, 255, 255, 0.35); }
 .prose-page { padding: 3rem 0 4rem; }
 
 .prose-page section { margin-top: 2.5rem; }
+
+@media (max-width: 799px) {
+  .pin-sticky {
+    min-height: 0;
+    gap: 0.7rem;
+    padding: 0.7rem 0.2rem 0.8rem 0.35rem;
+  }
+
+  .pin-copy h2 {
+    font-size: 1.65rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .pin-copy p {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .week { gap: 0.28rem; }
+
+  .week-sheet { padding: 0.4rem; }
+
+  .day {
+    grid-template-columns: 2.35rem minmax(0, 1fr) auto auto;
+    grid-template-areas: 'name subject level minutes';
+    align-items: center;
+    gap: 0.15rem 0.4rem;
+    padding: 0.32rem 0.45rem;
+  }
+
+  .day-subject { font-size: 1.05rem; }
+
+  .day-minutes,
+  .day-level { font-size: 0.78rem; }
+
+  .buffer-band {
+    margin-top: 0.3rem;
+    padding: 0.45rem 0.55rem;
+  }
+}
+
+@media (max-width: 799px) and (max-height: 700px) {
+  .pin-sticky {
+    min-height: 0;
+    justify-content: flex-start;
+    padding-top: 0.45rem;
+  }
+
+  .pin-copy h2 { font-size: 1.45rem; }
+}
 
 @media (min-width: 800px) {
   .opening { padding-top: 5.5rem; }

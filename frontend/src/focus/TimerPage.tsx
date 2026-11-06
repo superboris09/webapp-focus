@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { useTheme } from '../public/useTheme'
 import AnalogClock from './AnalogClock'
 import {
   PRESETS,
@@ -41,7 +40,6 @@ function unsaved(save: SaveState) {
 }
 
 export default function TimerPage() {
-  const { theme } = useTheme()
   const [analog, setAnalog] = useState(
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
@@ -65,21 +63,6 @@ export default function TimerPage() {
   const draft = resolveDuration(hours, minutes, seconds)
   const message = firstDurationError(draft)
   const running = phase === 'running'
-
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    root.classList.remove('intro-night')
-    root.classList.toggle('timer-night', theme === 'dark')
-    return () => root.classList.remove('timer-night')
-  }, [theme])
-
-  useEffect(() => {
-    const previous = document.title
-    document.title = 'Timer · Focus'
-    return () => {
-      document.title = previous
-    }
-  }, [])
 
   useEffect(() => {
     if (draft.total == null) return

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
 import { useTheme } from '../public/useTheme'
@@ -14,6 +14,18 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const { theme, toggleTheme } = useTheme()
   const dark = theme === 'dark'
   const onTimer = pathname === '/timer' || pathname === '/focus'
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const apply = () => {
+      document.documentElement.style.setProperty('--header-h', `${el.getBoundingClientRect().height}px`)
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const el = ref.current
