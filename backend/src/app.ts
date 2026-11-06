@@ -1,14 +1,14 @@
 /**
  * Composition root for one modular monolith.
- * Not a server. Nothing here listens, connects to a database, or starts a worker.
+ * This file does not listen. src/main.ts starts the HTTP API in this same process.
  *
  * Later, still inside this one process:
- * - a stateless HTTP API
  * - managed Postgres
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
  * The frontend public site, login, and signup stay in the frontend modules.
+ * Focus sessions are in memory until they belong to the logged-in student.
  */
 
 import { identity } from './identity'

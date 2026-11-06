@@ -1,0 +1,266 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+
+import { app } from '../app'
+import { FocusSessionError } from '../planning'
+
+const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
+const MAX_BODY_BYTES = 16 * 1024
+
+const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
+const SESSION_PATH = /^\/api\/focus-sessions\/([^/]+)$/
+
+class BodyError extends Error {
+  constructor(readonly code: 'empty' | 'invalid_json' | 'too_large') {
+    super(code)
+    this.name = 'BodyError'
+  }
+}
+
+/**
+ * Stateless HTTP API in the same process as the modules.
+ * Session state is the planning module's in-memory Map, not this file.
+ */
+export function startHttpServer(): Server {
+  return createServer((req, res) => {
+    void dispatch(req, res).catch((error: unknown) => {
+      console.error('request failed', error)
+      if (res.headersSent) {
+        res.end()
+        return
+      }
+      sendJson(res, 500, { error: 'internal' })
+    })
+  })
+}
+
+async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (req.method === 'OPTIONS') {
+    req.resume()
+    writeCors(res)
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  const pathname = pathnameOf(req)
+  if (pathname === null) {
+    req.resume()
+    sendJson(res, 400, { error: 'invalid_path' })
+    return
+  }
+
+  if (pathname === '/health') {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    sendJson(res, 200, { ok: true })
+    return
+  }
+
+  if (pathname === '/api/focus-sessions') {
+    if (req.method !== 'POST') {
+      req.resume()
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    await createSession(req, res)
+    return
+  }
+
+  const stopMatch = STOP_PATH.exec(pathname)
+  if (stopMatch) {
+    req.resume()
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const id = decodeId(stopMatch[1])
+    if (id === null) {
+      sendJson(res, 400, { error: 'invalid_path' })
+      return
+    }
+    stopSession(id, res)
+    return
+  }
+
+  const sessionMatch = SESSION_PATH.exec(pathname)
+  if (sessionMatch) {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const id = decodeId(sessionMatch[1])
+    if (id === null) {
+      sendJson(res, 400, { error: 'invalid_path' })
+      return
+    }
+    readSession(id, res)
+    return
+  }
+
+  req.resume()
+  sendJson(res, 404, { error: 'not_found' })
+}
+
+async function createSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown
+  try {
+    body = await readJson(req)
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+
+  const durationSeconds = readDuration(body)
+  if (durationSeconds === null) {
+    sendJson(res, 400, { error: 'invalid_body' })
+    return
+  }
+
+  try {
+    const session = app.planning.startFocusSession(durationSeconds)
+    sendJson(res, 201, session)
+  } catch (error) {
+    if (error instanceof FocusSessionError && error.code === 'invalid_duration') {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+}
+
+function stopSession(id: string, res: ServerResponse): void {
+  try {
+    const stopped = app.planning.endFocusSession(id)
+    sendJson(res, 200, stopped)
+  } catch (error) {
+    writeSessionError(res, error)
+  }
+}
+
+function readSession(id: string, res: ServerResponse): void {
+  try {
+    const session = app.planning.getFocusSession(id)
+    sendJson(res, 200, session)
+  } catch (error) {
+    writeSessionError(res, error)
+  }
+}
+
+function writeSessionError(res: ServerResponse, error: unknown): void {
+  if (!(error instanceof FocusSessionError)) {
+    throw error
+  }
+  if (error.code === 'not_found') {
+    sendJson(res, 404, { error: 'not_found' })
+    return
+  }
+  if (error.code === 'already_stopped') {
+    sendJson(res, 409, { error: 'already_stopped' })
+    return
+  }
+  sendJson(res, 400, { error: 'invalid_body' })
+}
+
+function readDuration(body: unknown): number | null {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return null
+  }
+  if (!Object.hasOwn(body, 'durationSeconds')) {
+    return null
+  }
+  const value = (body as { durationSeconds: unknown }).durationSeconds
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 86_400) {
+    return null
+  }
+  return value
+}
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    let failed = false
+
+    req.on('data', (chunk: Buffer) => {
+      if (failed) {
+        return
+      }
+      size += chunk.length
+      if (size > MAX_BODY_BYTES) {
+        failed = true
+        reject(new BodyError('too_large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+
+    req.on('end', () => {
+      if (failed) {
+        return
+      }
+      failed = true
+      const raw = Buffer.concat(chunks).toString('utf8').trim()
+      if (raw.length === 0) {
+        reject(new BodyError('empty'))
+        return
+      }
+      try {
+        resolve(JSON.parse(raw) as unknown)
+      } catch {
+        reject(new BodyError('invalid_json'))
+      }
+    })
+
+    req.on('error', () => {
+      if (failed) {
+        return
+      }
+      failed = true
+      reject(new BodyError('invalid_json'))
+    })
+  })
+}
+
+function pathnameOf(req: IncomingMessage): string | null {
+  try {
+    return new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+  } catch {
+    return null
+  }
+}
+
+function decodeId(raw: string | undefined): string | null {
+  if (raw === undefined || raw.length === 0) {
+    return null
+  }
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return null
+  }
+}
+
+function writeCors(res: ServerResponse): void {
+  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body)
+  writeCors(res)
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(payload),
+  })
+  res.end(payload)
+}

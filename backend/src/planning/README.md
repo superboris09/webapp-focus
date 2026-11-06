@@ -1,5 +1,7 @@
 # Planning
 
-Not implemented.
+This module owns ProposeWeek, AcceptWeek, StartFocusSession, EndFocusSession, and RebalanceWeek.
 
-This is the single module that will own ProposeWeek, AcceptWeek, EndFocusSession, and RebalanceWeek. Invariants for those commands live here. The planning engine is not implemented.
+ProposeWeek, AcceptWeek, and RebalanceWeek are not implemented.
+
+StartFocusSession and EndFocusSession are implemented as an in-memory map in this process. Sessions are not persisted and are lost on restart. Rows will later belong to the logged-in student. There is no auth in this slice. Remaining time is computed from `startedAt` when the session is read. There is no tick loop.

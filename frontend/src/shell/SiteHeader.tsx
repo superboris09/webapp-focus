@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
 import { useTheme } from '../public/useTheme'
 
@@ -10,8 +10,10 @@ function smoothstep(t: number) {
 
 export default function SiteHeader({ scene, open = false }: { scene?: MotionValue<number>; open?: boolean }) {
   const ref = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
   const { theme, toggleTheme } = useTheme()
   const dark = theme === 'dark'
+  const onTimer = pathname === '/timer' || pathname === '/focus'
 
   useEffect(() => {
     const el = ref.current
@@ -42,7 +44,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <span className="wordmark-mark" aria-hidden="true" />
         Focus
       </Link>
-      <nav className="header-nav" aria-label="Account">
+      <nav className="header-nav" aria-label="Site">
         <button
           type="button"
           className="theme-switch"
@@ -56,6 +58,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
           </span>
           {dark ? 'Dark' : 'Day'}
         </button>
+        <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
+          Timer
+        </Link>
         <NavLink className="text-link" to="/login">
           Log in
         </NavLink>

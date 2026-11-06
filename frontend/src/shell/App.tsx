@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
 import ContactPage from '../public/ContactPage'
@@ -34,6 +35,8 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<IntroPage />} />
+        <Route path="/timer" element={<TimerPage />} />
+        <Route path="/focus" element={<TimerPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/terms" element={<TermsPage />} />
