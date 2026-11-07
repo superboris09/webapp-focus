@@ -7,6 +7,7 @@ import IntroEffectsBoundary from './IntroEffectsBoundary'
 import PinnedWeek from './PinnedWeek'
 import SplitScrollText from './SplitScrollText'
 import { useScrollProgress } from './useScrollProgress'
+import { INTRO_GUEST_HREF, INTRO_GUEST_LABEL, INTRO_OPENING_LEAD } from './introCopy'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 import { useTheme } from './useTheme'
 
@@ -96,8 +97,8 @@ export default function IntroPage() {
             mode="fade"
           />
           <p className="opening-note">
-            The timer and the calendar open after you have an account.{' '}
-            <Link to="/signup">Create an account</Link> or <Link to="/login">log in</Link>.
+            {INTRO_OPENING_LEAD} <Link to={INTRO_GUEST_HREF}>{INTRO_GUEST_LABEL}</Link>,{' '}
+            <Link to="/signup">create an account</Link>, or <Link to="/login">log in</Link>.
           </p>
         </section>
 

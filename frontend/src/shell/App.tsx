@@ -1,30 +1,22 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import DashboardPage from '../dashboard/DashboardPage'
 import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
 import ContactPage from '../public/ContactPage'
 import IntroPage from '../public/IntroPage'
 import TermsPage from '../public/TermsPage'
+import { documentTitle } from './documentTitle'
 import NotFoundPage from './NotFoundPage'
 import { useScrollRestoration } from './useScrollRestoration'
-
-const TITLES: Record<string, string> = {
-  '/': 'Focus',
-  '/timer': 'Timer · Focus',
-  '/focus': 'Timer · Focus',
-  '/signup': 'Sign up · Focus',
-  '/login': 'Log in · Focus',
-  '/terms': 'Terms · Focus',
-  '/contact': 'Contact · Focus',
-}
 
 export default function App() {
   const { pathname } = useLocation()
   useScrollRestoration()
 
   useEffect(() => {
-    document.title = TITLES[pathname] ?? 'Page not found · Focus'
+    document.title = documentTitle(pathname)
   }, [pathname])
 
   useEffect(() => {
@@ -40,6 +32,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<IntroPage />} />
+      <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/timer" element={<TimerPage />} />
       <Route path="/focus" element={<TimerPage />} />
       <Route path="/signup" element={<SignupPage />} />

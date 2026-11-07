@@ -15,6 +15,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const { pathname } = useLocation()
   const { theme, toggleTheme } = useTheme()
   const dark = theme === 'dark'
+  const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
@@ -100,6 +101,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
           </span>
           {dark ? 'Dark' : 'Day'}
         </button>
+        <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
+          Dashboard
+        </Link>
         <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
           Timer
         </Link>
