@@ -1,10 +1,34 @@
 /**
- * Identity. Not implemented.
+ * Identity.
  *
  * Owns student accounts: who can sign up and sign in, and the student
  * boundary every later read and write must keep. Does not own week commands.
+ *
+ * Accounts and sessions are in memory for this process. Passwords are scrypt
+ * hashes. The session is an httpOnly, SameSite=Lax cookie.
  */
+
+import {
+  clearSessionCookie,
+  currentStudent,
+  login,
+  logout,
+  malformedAccountRequest,
+  requireStudent,
+  signup,
+} from './accounts'
+
+export { IdentityError, malformedAccountRequest } from './accounts'
+export type { AuthResult, StudentView } from './accounts'
+
 export const identity = {
   name: 'identity',
-  implemented: false,
+  implemented: true,
+  signup,
+  login,
+  logout,
+  currentStudent,
+  requireStudent,
+  clearSessionCookie,
+  malformedAccountRequest,
 } as const
