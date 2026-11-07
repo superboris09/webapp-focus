@@ -1,49 +1,23 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { INTRO_GUEST_HREF, INTRO_GUEST_LABEL, INTRO_OPENING_LEAD } from '../public/introCopy'
 import { documentTitle } from '../shell/documentTitle'
 import {
+  FEATURE_MENU,
+  INITIAL_FEATURE_ID,
+  POMODORO_ACTION,
   POMODORO_HREF,
-  dashboardHeading,
-  dashboardLede,
-  loadDashboard,
-  weekSummary,
+  POMODORO_TITLE,
+  applyFeatureInput,
+  puppySchedule,
 } from './dashboardHub'
-
-const ada = { id: 'student-1', username: 'ada', email: 'a@b.c' }
-
-const savedSession = {
-  id: 'session-1',
-  mode: 'work',
-  durationSeconds: 1500,
-  elapsedSeconds: 1500,
-  startedAt: '2026-11-07T12:00:00.000Z',
-  stoppedAt: '2026-11-07T12:25:00.000Z',
-  status: 'stopped',
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
-
-function mockFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
-  const fetchMock = vi.fn((url: unknown, init?: RequestInit) => handler(String(url), init))
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
 
 describe('dashboard access', () => {
   it('names the dashboard and keeps the timer public', () => {
     expect(documentTitle('/dashboard')).toBe('Dashboard · Focus')
     expect(documentTitle('/timer')).toBe('Timer · Focus')
     expect(POMODORO_HREF).toBe('/timer')
+    expect(POMODORO_TITLE).toBe('Pomodoro')
+    expect(POMODORO_ACTION).toBe('Open timer')
   })
 
   it('points the intro at the dashboard and drops the account-only claim', () => {
@@ -55,76 +29,76 @@ describe('dashboard access', () => {
   })
 })
 
-describe('dashboard week', () => {
-  it('keeps a guest on the empty week and does not ask for sessions', async () => {
-    const fetchMock = mockFetch((url) => {
-      if (url === '/api/me') return jsonResponse(401, { error: 'unauthorized' })
-      return jsonResponse(500, { error: 'unexpected' })
+describe('feature menu', () => {
+  it('lists Pomodoro first and keeps the later features visible but locked', () => {
+    expect(FEATURE_MENU.map((item) => item.id)).toEqual(['pomodoro', 'timetable', 'notes', 'quiz', 'chat'])
+    expect(FEATURE_MENU.map((item) => item.label)).toEqual(['Pomodoro', 'Timetable', 'Notes', 'Quiz', 'Chat'])
+    expect(FEATURE_MENU[0]).toEqual({
+      id: 'pomodoro',
+      label: POMODORO_TITLE,
+      available: true,
+      href: POMODORO_HREF,
     })
+    expect(FEATURE_MENU.filter((item) => item.id !== 'pomodoro').every((item) => !item.available)).toBe(true)
+    expect(INITIAL_FEATURE_ID).toBe('pomodoro')
+  })
 
-    const snapshot = await loadDashboard()
-
-    expect(snapshot.student).toBeNull()
-    expect(snapshot.week).toEqual({ kind: 'guest' })
-    expect(dashboardHeading(snapshot.student)).toBe('Start a session.')
-    expect(dashboardLede(snapshot.student)).toBe('Pomodoro is open. An account is optional.')
-    expect(weekSummary(snapshot.week)).toEqual({
-      line: 'No sessions yet.',
-      note: 'Sign in when you want this week kept.',
+  it('moves focus with the arrow keys and wraps at the ends', () => {
+    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('notes', { type: 'key', key: 'ArrowUp' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('chat', { type: 'key', key: 'ArrowDown' })).toEqual({
+      focusId: 'pomodoro',
+      navigateTo: null,
+      soon: false,
     })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/me',
-      expect.objectContaining({ method: 'GET', credentials: 'include' }),
+    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowUp' })).toEqual({
+      focusId: 'chat',
+      navigateTo: null,
+      soon: false,
+    })
+  })
+
+  it('moves focus on hover without opening the row', () => {
+    expect(applyFeatureInput('pomodoro', { type: 'hover', id: 'quiz' })).toEqual({
+      focusId: 'quiz',
+      navigateTo: null,
+      soon: false,
+    })
+    expect(applyFeatureInput('chat', { type: 'hover', id: 'timetable' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('pomodoro', { type: 'hover', id: 'missing' }).focusId).toBe('pomodoro')
+  })
+
+  it('opens Pomodoro and only shows soon for a locked row', () => {
+    expect(applyFeatureInput(INITIAL_FEATURE_ID, { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'pomodoro',
+      navigateTo: '/timer',
+      soon: false,
+    })
+    expect(applyFeatureInput('pomodoro', { type: 'key', key: ' ' }).navigateTo).toBe('/timer')
+
+    const hovered = applyFeatureInput('pomodoro', { type: 'hover', id: 'notes' })
+    expect(applyFeatureInput(hovered.focusId, { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'notes',
+      navigateTo: null,
+      soon: true,
+    })
+    expect(applyFeatureInput('quiz', { type: 'key', key: ' ' })).toEqual({
+      focusId: 'quiz',
+      navigateTo: null,
+      soon: true,
+    })
+    expect(
+      applyFeatureInput('timetable', { type: 'key', key: 'Enter' }, [
+        { id: 'timetable', label: 'Timetable', available: false, href: '/timetable' },
+      ]),
+    ).toEqual({ focusId: 'timetable', navigateTo: null, soon: true })
+  })
+
+  it('glances, tracks, then hops, and skips that motion when reduced', () => {
+    expect(puppySchedule(false).map((step) => step.beat)).toEqual(['glance', 'track', 'hop'])
+    expect(puppySchedule(true)).toEqual([{ beat: 'track', at: 0 }])
+    expect(puppySchedule(false).every((step, index, steps) => index === 0 || step.at > steps[index - 1].at)).toBe(
+      true,
     )
-  })
-
-  it('greets a signed-in student and summarizes the week from the existing list', async () => {
-    const fetchMock = mockFetch((url) => {
-      if (url === '/api/me') return jsonResponse(200, ada)
-      if (url === '/api/focus-sessions?range=week') return jsonResponse(200, { sessions: [savedSession] })
-      return jsonResponse(500, { error: 'unexpected' })
-    })
-
-    const snapshot = await loadDashboard()
-
-    expect(snapshot.student).toEqual(ada)
-    expect(dashboardHeading(snapshot.student)).toBe('Hello, ada.')
-    expect(dashboardLede(snapshot.student)).toBe('Pomodoro is open.')
-    expect(snapshot.week.kind).toBe('ready')
-    expect(weekSummary(snapshot.week).line).toBe('1 session · 25 min')
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/focus-sessions?range=week',
-      expect.objectContaining({ method: 'GET', credentials: 'include' }),
-    )
-  })
-
-  it('uses the same empty line when a signed-in week has no sessions', async () => {
-    mockFetch((url) => {
-      if (url === '/api/me') return jsonResponse(200, ada)
-      if (url === '/api/focus-sessions?range=week') return jsonResponse(200, { sessions: [] })
-      return jsonResponse(500, { error: 'unexpected' })
-    })
-
-    const snapshot = await loadDashboard()
-
-    expect(snapshot.week).toEqual({ kind: 'empty' })
-    expect(weekSummary(snapshot.week).line).toBe('No sessions yet.')
-  })
-
-  it('stays quiet when the week list does not answer', async () => {
-    mockFetch((url) => {
-      if (url === '/api/me') return jsonResponse(200, ada)
-      return jsonResponse(503, { error: 'unavailable' })
-    })
-
-    const snapshot = await loadDashboard()
-
-    expect(snapshot.student).toEqual(ada)
-    expect(snapshot.week).toEqual({ kind: 'unavailable' })
-    expect(weekSummary(snapshot.week)).toEqual({
-      line: 'This week could not be loaded.',
-      note: '',
-    })
   })
 })

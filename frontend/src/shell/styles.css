@@ -224,7 +224,6 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
 .steps,
 .prose-page,
 .account-page,
-.dashboard,
 .site-footer {
   width: min(100% - 2rem, 72rem);
   margin-inline: auto;
@@ -696,86 +695,152 @@ html.timer-night .day-hard .day-minutes {
 .form-ready h2 { margin: 0; font-size: 2rem; }
 
 .dashboard {
-  padding: 2.75rem 0 4.5rem;
-}
-
-.dashboard h1 {
-  max-width: 20ch;
-  margin: 0 0 0.75rem;
-  font-size: clamp(2.4rem, 5vw, 4.2rem);
-  overflow-wrap: anywhere;
-}
-
-.dashboard-lede {
-  max-width: 36rem;
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: none;
+  min-height: calc(100svh - var(--header-h));
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 1.2rem;
+  padding: 1.25rem clamp(1.25rem, 4vw, 4.5rem) 1.75rem clamp(1.5rem, 5vw, 5rem);
 }
 
-.hub-tiles {
+.select-stage {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 22rem));
-  gap: 1rem;
-  justify-content: start;
-  margin: 2.5rem 0 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(16rem, 1.15fr) minmax(14rem, 0.85fr);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3.5rem);
+  width: min(100%, 76rem);
+  margin-inline: auto;
 }
 
-.hub-tile {
+.select-menu {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.7rem;
-  min-height: 16rem;
-  padding: 1.2rem 1.25rem 1.3rem;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: inset 0 3px 0 var(--moss);
-}
-
-.hub-tile .kicker { margin: 0; }
-
-.hub-tile h2 {
+  gap: 0.2rem;
   margin: 0;
-  font-size: 2.35rem;
+  padding: 0.45rem 0;
 }
 
-.hub-tile p:not(.kicker) {
+.select-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 1.05rem;
+  padding: 0.06em 0.16em;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 62%, var(--paper));
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 5vw, 4.15rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
 }
 
-.hub-tile .button { margin-top: auto; }
-
-.hub-week {
-  max-width: 36rem;
-  margin-top: 2.75rem;
-  padding-top: 1.15rem;
-  border-top: 1px solid var(--line);
+.select-option.is-focused {
+  color: var(--ink);
+  font-weight: 600;
 }
 
-.hub-week h2 {
-  margin: 0 0 0.35rem;
-  font-size: 1.7rem;
+.select-option.is-locked {
+  color: color-mix(in srgb, var(--ink-soft) 72%, var(--paper));
 }
 
-.hub-week p {
-  margin: 0;
-  color: var(--ink-soft);
+.select-option.is-locked.is-focused {
+  color: color-mix(in srgb, var(--ink) 58%, var(--ink-soft));
+  font-weight: 600;
 }
 
-.hub-week-note {
-  margin-top: 0.35rem;
-  font-size: 0.98rem;
+.select-option:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 8px;
+}
+
+.select-mark {
+  width: 0.38em;
+  height: 0.38em;
+  border: 0.075em solid currentColor;
+  border-radius: 0.06em;
+  background: transparent;
+  flex: none;
+}
+
+.select-option.is-focused .select-mark {
+  background: var(--clay);
+  border-color: var(--clay);
+}
+
+.select-soon {
+  font-family: var(--font-body);
+  font-size: 0.22em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--clay);
+}
+
+.select-companion {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 18rem;
+}
+
+.select-companion::before {
+  content: '';
+  position: absolute;
+  width: min(88%, 20rem);
+  height: 46%;
+  bottom: 8%;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--wash-moss) 78%, transparent), transparent 72%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--wash-clay) 55%, transparent), transparent 74%);
+  pointer-events: none;
+}
+
+.puppy {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 22rem);
+}
+
+.puppy svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
 .prose-page { padding: 3rem 0 4rem; }
 
 .prose-page section { margin-top: 2.5rem; }
+
+@media (max-width: 720px) {
+  .dashboard {
+    align-items: center;
+    padding-inline: 1rem 0.8rem;
+  }
+
+  .select-stage {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 0.25rem;
+  }
+
+  .select-option { font-size: 2.05rem; }
+
+  .select-companion {
+    width: min(100%, 14rem);
+    min-height: 12rem;
+    justify-self: end;
+    margin-top: -1.5rem;
+  }
+}
 
 @media (max-width: 799px) {
   .site-header {
@@ -842,8 +907,6 @@ html.timer-night .day-hard .day-minutes {
 
 @media (min-width: 800px) {
   .opening { padding-top: 5.5rem; }
-
-  .dashboard { padding-top: 3.5rem; }
 
   .pin-sticky {
     gap: 2rem;
