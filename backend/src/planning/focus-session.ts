@@ -29,21 +29,32 @@ type StoredFocusSession = {
   startedAt: Date
   status: FocusSessionStatus
   stoppedAt: Date | null
+  /** Whole seconds captured on the first stop. Repeated stops return this value. */
+  elapsedSeconds: number | null
+  /** Null when the timer was started without a signed-in student. */
+  studentId: string | null
 }
 
-const MIN_DURATION_SECONDS = 1
-const MAX_DURATION_SECONDS = 86_400
+/** Matches the timer inputs: at least one second, at most 99:59:59. */
+export const MIN_DURATION_SECONDS = 1
+export const MAX_DURATION_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
+
+export type FocusSessionContext = {
+  now?: Date
+  studentId?: string | null
+}
 
 /**
  * Process-local rows. A restart drops every session.
  * There is no database in this slice.
  *
- * Each row will later belong to the logged-in student. There is no auth yet,
- * so a session is reachable by anyone who knows its id.
+ * A row started while a student is signed in stores that student's id.
+ * Other students get the same not-found result as a missing id.
+ * An anonymous row stays unattached and can be read or stopped by id.
  */
 const sessions = new Map<string, StoredFocusSession>()
 
-export type FocusSessionErrorCode = 'invalid_duration' | 'not_found' | 'already_stopped'
+export type FocusSessionErrorCode = 'invalid_duration' | 'not_found'
 
 export class FocusSessionError extends Error {
   constructor(readonly code: FocusSessionErrorCode) {
@@ -52,7 +63,10 @@ export class FocusSessionError extends Error {
   }
 }
 
-export function startFocusSession(durationSeconds: number, now = new Date()): RunningFocusSession {
+export function startFocusSession(
+  durationSeconds: number,
+  context: FocusSessionContext = {},
+): RunningFocusSession {
   if (!isValidDuration(durationSeconds)) {
     throw new FocusSessionError('invalid_duration')
   }
@@ -60,32 +74,32 @@ export function startFocusSession(durationSeconds: number, now = new Date()): Ru
   const session: StoredFocusSession = {
     id: randomUUID(),
     durationSeconds,
-    startedAt: now,
+    startedAt: context.now ?? new Date(),
     status: 'running',
     stoppedAt: null,
+    elapsedSeconds: null,
+    studentId: context.studentId ?? null,
   }
   sessions.set(session.id, session)
 
   return toRunning(session)
 }
 
-export function endFocusSession(id: string, now = new Date()): StoppedFocusSession {
-  const session = sessions.get(id)
-  if (!session) {
-    throw new FocusSessionError('not_found')
-  }
+/**
+ * Stop is idempotent. A session that is already stopped returns the elapsed
+ * time captured on the first stop, with status 200 at the HTTP edge.
+ */
+export function endFocusSession(id: string, context: FocusSessionContext = {}): StoppedFocusSession {
+  const session = requireSession(id, context.studentId ?? null)
   if (session.status === 'stopped') {
-    throw new FocusSessionError('already_stopped')
+    return toStopped(session)
   }
 
+  const now = context.now ?? new Date()
   session.status = 'stopped'
   session.stoppedAt = now
-
-  return {
-    id: session.id,
-    status: 'stopped',
-    elapsedSeconds: elapsedWholeSeconds(session.startedAt, now),
-  }
+  session.elapsedSeconds = elapsedWholeSeconds(session.startedAt, now)
+  return toStopped(session)
 }
 
 /**
@@ -93,11 +107,9 @@ export function endFocusSession(id: string, now = new Date()): StoppedFocusSessi
  * Nothing ticks in the background. A running session whose time is up stays
  * "running" with remainingSeconds 0 until EndFocusSession.
  */
-export function getFocusSession(id: string, now = new Date()): FocusSessionSnapshot {
-  const session = sessions.get(id)
-  if (!session) {
-    throw new FocusSessionError('not_found')
-  }
+export function getFocusSession(id: string, context: FocusSessionContext = {}): FocusSessionSnapshot {
+  const session = requireSession(id, context.studentId ?? null)
+  const now = context.now ?? new Date()
 
   return {
     id: session.id,
@@ -105,6 +117,22 @@ export function getFocusSession(id: string, now = new Date()): FocusSessionSnaps
     startedAt: session.startedAt.toISOString(),
     status: session.status,
     remainingSeconds: remainingSeconds(session, now),
+  }
+}
+
+function requireSession(id: string, studentId: string | null): StoredFocusSession {
+  const session = sessions.get(id)
+  if (!session || (session.studentId !== null && session.studentId !== studentId)) {
+    throw new FocusSessionError('not_found')
+  }
+  return session
+}
+
+function toStopped(session: StoredFocusSession): StoppedFocusSession {
+  return {
+    id: session.id,
+    status: 'stopped',
+    elapsedSeconds: session.elapsedSeconds ?? 0,
   }
 }
 

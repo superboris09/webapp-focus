@@ -1,5 +1,21 @@
 # Identity
 
-Not implemented.
+Student accounts for this process: signup, login, logout, and the current student. Week commands stay in planning. There is no OAuth and no confirmation email.
 
-Owns student accounts (signup and login) and the student boundary used by the rest of the monolith. Week commands stay in planning.
+Accounts and sessions are stored in memory. A restart drops every account and every signed-in session. Passwords are scrypt hashes, never plaintext. The session cookie is named `session`. It is httpOnly, SameSite=Lax, and is not marked Secure, because the app is served over HTTP on localhost. The browser calls these routes through the Vite `/api` proxy, so the cookie is same-origin.
+
+Routes:
+
+- `POST /api/signup` with `{ username, email, password }` creates a student, sets the cookie, and returns the student (`201`). Confirmation fields are ignored.
+- `POST /api/login` with `{ email, password }` sets the cookie and returns the student (`200`).
+- `POST /api/logout` clears the cookie.
+- `GET /api/me` returns the signed-in student.
+
+Field limits match the account form:
+
+- Username: 3–32 characters, `^[A-Za-z0-9_-]+$`, trimmed. Unique ignoring case.
+- Email: at most 254 characters, a normal address, trimmed. Unique ignoring case. The stored address keeps the trimmed casing.
+- Signup password: 8–128 characters, not trimmed.
+- Login password: nonempty and at most 128 characters, not trimmed. A short password is still accepted at login.
+
+Failures use `{ error, errors, message }`. `errors` maps a field name to a message. `400` and `409` use `error: "invalid"` and the message `Check the highlighted fields.` A failed login is `401` with `error: "invalid"`, an empty `errors` object, and a form message. `GET /api/me` without a session is `401` with `error: "unauthenticated"`.

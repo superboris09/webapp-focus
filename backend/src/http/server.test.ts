@@ -1,0 +1,338 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+
+import { startHttpServer } from './server'
+
+type ApiResult = {
+  status: number
+  body: unknown
+  cookies: string[]
+  headers: Headers
+}
+
+const server = startHttpServer()
+let base = ''
+
+async function api(path: string, init: RequestInit & { cookie?: string } = {}): Promise<ApiResult> {
+  const { cookie, ...rest } = init
+  const headers = new Headers(rest.headers)
+  if (rest.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  if (cookie) headers.set('cookie', cookie)
+  const response = await fetch(`${base}${path}`, { ...rest, headers })
+  const text = await response.text()
+  return {
+    status: response.status,
+    body: text ? (JSON.parse(text) as unknown) : null,
+    cookies: response.headers.getSetCookie(),
+    headers: response.headers,
+  }
+}
+
+function cookiePair(cookies: string[]): string {
+  const header = cookies[0]
+  assert.ok(header)
+  const parts = header.split(';').map((part) => part.trim())
+  const pair = parts[0]
+  assert.ok(pair)
+  assert.ok(parts.includes('HttpOnly'))
+  assert.ok(parts.includes('SameSite=Lax'))
+  assert.ok(parts.includes('Path=/'))
+  assert.equal(parts.includes('Secure'), false)
+  return pair
+}
+
+function studentOf(body: unknown): { id: string; username: string; email: string } {
+  assert.ok(body && typeof body === 'object')
+  const student = body as { id?: unknown; username?: unknown; email?: unknown; password?: unknown }
+  assert.equal(student.password, undefined)
+  assert.equal('passwordHash' in student, false)
+  if (typeof student.id !== 'string' || typeof student.username !== 'string' || typeof student.email !== 'string') {
+    assert.fail('student response was missing id, username, or email')
+  }
+  return { id: student.id, username: student.username, email: student.email }
+}
+
+describe('http api', { concurrency: false }, () => {
+  before(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => resolve())
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('expected a tcp port')
+    base = `http://127.0.0.1:${address.port}`
+  })
+
+  after(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  })
+
+  it('keeps health and does not allow credentialed CORS', async () => {
+    const health = await api('/health')
+    assert.equal(health.status, 200)
+    assert.deepEqual(health.body, { ok: true })
+
+    const options = await api('/api/signup', { method: 'OPTIONS' })
+    assert.equal(options.status, 204)
+    assert.equal(options.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173')
+    assert.equal(options.headers.get('access-control-allow-credentials'), null)
+  })
+
+  it('signs up, reads me, logs in, and logs out with a session cookie', async () => {
+    const created = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: '  ada_lovelace  ',
+        email: '  Ada@Example.com ',
+        password: 'correct horse',
+        confirm: 'ignored',
+      }),
+    })
+    assert.equal(created.status, 201)
+    const student = studentOf(created.body)
+    assert.equal(student.username, 'ada_lovelace')
+    assert.equal(student.email, 'Ada@Example.com')
+    const cookie = cookiePair(created.cookies)
+
+    const me = await api('/api/me', { cookie })
+    assert.equal(me.status, 200)
+    assert.deepEqual(studentOf(me.body), student)
+
+    const missing = await api('/api/me')
+    assert.equal(missing.status, 401)
+    assert.deepEqual(missing.body, {
+      error: 'unauthenticated',
+      errors: {},
+      message: 'Sign in to continue.',
+    })
+
+    const loggedIn = await api('/api/login', {
+      method: 'POST',
+      cookie,
+      body: JSON.stringify({ email: 'ada@example.com', password: 'correct horse' }),
+    })
+    assert.equal(loggedIn.status, 200)
+    assert.deepEqual(studentOf(loggedIn.body), student)
+    const nextCookie = cookiePair(loggedIn.cookies)
+    assert.notEqual(nextCookie, cookie)
+    assert.equal((await api('/api/me', { cookie })).status, 401)
+    assert.deepEqual(studentOf((await api('/api/me', { cookie: nextCookie })).body), student)
+
+    const loggedOut = await api('/api/logout', { method: 'POST', cookie: nextCookie })
+    assert.equal(loggedOut.status, 200)
+    assert.deepEqual(loggedOut.body, { ok: true })
+    assert.match(loggedOut.cookies[0] ?? '', /Max-Age=0/)
+    assert.equal((await api('/api/me', { cookie: nextCookie })).status, 401)
+  })
+
+  it('returns field errors for invalid signup and a form message for a bad login', async () => {
+    const invalid = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'no', email: 'a@b..c', password: 'short' }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(invalid.body, {
+      error: 'invalid',
+      errors: {
+        username: 'Use at least 3 characters.',
+        email: 'Enter an email address with a name and a domain.',
+        password: 'Use at least 8 characters.',
+      },
+      message: 'Check the highlighted fields.',
+    })
+    assert.equal(invalid.cookies.length, 0)
+
+    const created = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'taken_name', email: 'taken@example.com', password: 'correct horse' }),
+    })
+    assert.equal(created.status, 201)
+
+    const taken = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'Taken_Name', email: 'other@example.com', password: 'correct horse' }),
+    })
+    assert.equal(taken.status, 409)
+    assert.deepEqual(taken.body, {
+      error: 'invalid',
+      errors: { username: 'That username is already taken.' },
+      message: 'Check the highlighted fields.',
+    })
+
+    const malformed = await api('/api/login', {
+      method: 'POST',
+      body: '{',
+    })
+    assert.equal(malformed.status, 400)
+    assert.deepEqual(malformed.body, {
+      error: 'invalid',
+      errors: {},
+      message: 'Check the highlighted fields.',
+    })
+
+    const sameEmail = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'ada_two', email: 'Taken@Example.com', password: 'correct horse' }),
+    })
+    assert.equal(sameEmail.status, 409)
+    assert.deepEqual(
+      (sameEmail.body as { errors?: unknown }).errors,
+      { email: 'An account with that email already exists.' },
+    )
+
+    const rejected = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'ada@example.com', password: ' ' }),
+    })
+    assert.equal(rejected.status, 401)
+    assert.deepEqual(rejected.body, {
+      error: 'invalid',
+      errors: {},
+      message: 'The email or password does not match an account.',
+    })
+    assert.equal(rejected.cookies.length, 0)
+
+    const emptyPassword = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'ada@example.com', password: '' }),
+    })
+    assert.equal(emptyPassword.status, 400)
+    assert.equal((emptyPassword.body as { errors?: { password?: string } }).errors?.password, 'Enter your password.')
+
+    const longPassword = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'ada@example.com', password: 'a'.repeat(129) }),
+    })
+    assert.equal(longPassword.status, 400)
+    assert.equal(
+      (longPassword.body as { errors?: { password?: string } }).errors?.password,
+      'Use 128 characters or fewer.',
+    )
+  })
+
+  it('keeps an untrimmed signup password and still allows a short login password shape', async () => {
+    const created = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'spaced_pw', email: 'spaced@example.com', password: ' 1234567' }),
+    })
+    assert.equal(created.status, 201)
+    const cookie = cookiePair(created.cookies)
+    const wrong = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'spaced@example.com', password: '1234567' }),
+    })
+    assert.equal(wrong.status, 401)
+    const right = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'spaced@example.com', password: ' 1234567' }),
+    })
+    assert.equal(right.status, 200)
+    assert.equal((await api('/api/me', { cookie })).status, 200)
+  })
+
+  it('keeps focus-session JSON compatible, caps duration at 99:59:59, and stops idempotently', async () => {
+    const created = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 30 }),
+    })
+    assert.equal(created.status, 201)
+    const started = created.body as {
+      id?: unknown
+      durationSeconds?: unknown
+      startedAt?: unknown
+      status?: unknown
+    }
+    assert.equal(typeof started.id, 'string')
+    assert.deepEqual(Object.keys(started).sort(), ['durationSeconds', 'id', 'startedAt', 'status'])
+    assert.equal(started.durationSeconds, 30)
+    assert.equal(started.status, 'running')
+
+    const read = await api(`/api/focus-sessions/${encodeURIComponent(String(started.id))}`)
+    assert.equal(read.status, 200)
+    assert.deepEqual(Object.keys(read.body as object).sort(), [
+      'durationSeconds',
+      'id',
+      'remainingSeconds',
+      'startedAt',
+      'status',
+    ])
+
+    const firstStop = await api(`/api/focus-sessions/${encodeURIComponent(String(started.id))}/stop`, {
+      method: 'POST',
+    })
+    const secondStop = await api(`/api/focus-sessions/${encodeURIComponent(String(started.id))}/stop`, {
+      method: 'POST',
+    })
+    assert.equal(firstStop.status, 200)
+    assert.equal(secondStop.status, 200)
+    assert.deepEqual(secondStop.body, firstStop.body)
+    assert.equal((firstStop.body as { status?: string }).status, 'stopped')
+    assert.equal(typeof (firstStop.body as { elapsedSeconds?: unknown }).elapsedSeconds, 'number')
+
+    const day = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 86_401 }),
+    })
+    assert.equal(day.status, 201)
+    const longest = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 359_999 }),
+    })
+    assert.equal(longest.status, 201)
+    const tooLong = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 360_000 }),
+    })
+    assert.equal(tooLong.status, 400)
+    assert.deepEqual(tooLong.body, { error: 'invalid_body' })
+  })
+
+  it('attaches a focus session to the signed-in student and still allows an anonymous timer', async () => {
+    const owner = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'owner_one', email: 'owner@example.com', password: 'long-enough' }),
+    })
+    const other = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'other_one', email: 'other-student@example.com', password: 'long-enough' }),
+    })
+    const ownerCookie = cookiePair(owner.cookies)
+    const otherCookie = cookiePair(other.cookies)
+
+    const owned = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: ownerCookie,
+      body: JSON.stringify({ durationSeconds: 20 }),
+    })
+    assert.equal(owned.status, 201)
+    const ownedId = (owned.body as { id: string }).id
+    assert.equal(Object.hasOwn(owned.body as object, 'studentId'), false)
+
+    assert.equal((await api(`/api/focus-sessions/${ownedId}`)).status, 404)
+    assert.equal((await api(`/api/focus-sessions/${ownedId}`, { cookie: otherCookie })).status, 404)
+    assert.equal(
+      (await api(`/api/focus-sessions/${ownedId}/stop`, { method: 'POST', cookie: otherCookie })).status,
+      404,
+    )
+    assert.equal((await api(`/api/focus-sessions/${ownedId}`, { cookie: ownerCookie })).status, 200)
+    const stopped = await api(`/api/focus-sessions/${ownedId}/stop`, { method: 'POST', cookie: ownerCookie })
+    const stoppedAgain = await api(`/api/focus-sessions/${ownedId}/stop`, { method: 'POST', cookie: ownerCookie })
+    assert.equal(stopped.status, 200)
+    assert.deepEqual(stoppedAgain.body, stopped.body)
+
+    const anon = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: 'session=not-a-valid-session-token',
+      body: JSON.stringify({ durationSeconds: 15 }),
+    })
+    assert.equal(anon.status, 201)
+    const anonId = (anon.body as { id: string }).id
+    assert.equal((await api(`/api/focus-sessions/${anonId}`)).status, 200)
+    assert.equal((await api(`/api/focus-sessions/${anonId}/stop`, { method: 'POST' })).status, 200)
+    assert.equal((await api(`/api/focus-sessions/${anonId}/stop`, { method: 'POST', cookie: ownerCookie })).status, 200)
+  })
+})

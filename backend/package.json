@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test src/identity/fields.test.ts src/identity/passwords.test.ts src/planning/focus-session.test.ts src/http/server.test.ts",
     "dev": "tsx watch src/main.ts",
     "check": "tsc --noEmit"
   },
