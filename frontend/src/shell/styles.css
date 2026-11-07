@@ -224,7 +224,6 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
 .steps,
 .prose-page,
 .account-page,
-.dashboard,
 .site-footer {
   width: min(100% - 2rem, 72rem);
   margin-inline: auto;
@@ -696,86 +695,204 @@ html.timer-night .day-hard .day-minutes {
 .form-ready h2 { margin: 0; font-size: 2rem; }
 
 .dashboard {
-  padding: 2.75rem 0 4.5rem;
-}
-
-.dashboard h1 {
-  max-width: 20ch;
-  margin: 0 0 0.75rem;
-  font-size: clamp(2.4rem, 5vw, 4.2rem);
-  overflow-wrap: anywhere;
-}
-
-.dashboard-lede {
-  max-width: 36rem;
+  --stage-ink: #f6f1e8;
+  --stage-clay: #e7b5a4;
+  width: auto;
+  max-width: none;
+  min-height: calc(100svh - var(--header-h));
   margin: 0;
-  color: var(--ink-soft);
-  font-size: 1.2rem;
-}
-
-.hub-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 22rem));
-  gap: 1rem;
-  justify-content: start;
-  margin: 2.5rem 0 0;
   padding: 0;
-  list-style: none;
+  background: #0c0a08;
+  color: var(--stage-ink);
 }
 
-.hub-tile {
+.select-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(16.5rem, 40%) minmax(0, 60%);
+  min-height: calc(100svh - var(--header-h));
+  overflow: hidden;
+  background:
+    radial-gradient(70% 90% at 68% 46%, #4a3028 0%, #1a120e 46%, #0c0a08 78%);
+}
+
+.select-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(8, 6, 5, 0.72) 0%, rgba(8, 6, 5, 0.28) 34%, transparent 52%),
+    radial-gradient(120% 100% at 72% 50%, transparent 36%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.select-hero {
+  position: absolute;
+  z-index: 0;
+  top: -4%;
+  right: -6%;
+  bottom: -8%;
+  width: 68%;
+  pointer-events: none;
+}
+
+.puppy,
+.puppy svg {
+  width: 100%;
+  height: 100%;
+}
+
+.puppy svg {
+  display: block;
+}
+
+.select-lockup {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100svh - var(--header-h));
+  padding: 2.4rem 1.25rem 2rem clamp(1.6rem, 4vw, 3.4rem);
+}
+
+.select-kicker,
+.select-prompt {
+  margin: 0;
+  color: var(--stage-clay);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.select-title {
+  max-width: none;
+  margin: 0.28rem 0 0.4rem;
+  color: var(--stage-ink);
+  font-size: clamp(4.6rem, 8vw, 7.2rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
+}
+
+.select-subtitle {
+  max-width: 16rem;
+  margin: 0 0 1.8rem;
+  color: color-mix(in srgb, var(--stage-ink) 68%, transparent);
+  font-family: var(--font-body);
+  font-size: 1.02rem;
+}
+
+.select-menu {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+}
+
+.select-option {
+  display: inline-flex;
+  align-items: center;
   gap: 0.7rem;
-  min-height: 16rem;
-  padding: 1.2rem 1.25rem 1.3rem;
-  background: var(--paper-raised);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: inset 0 3px 0 var(--moss);
-}
-
-.hub-tile .kicker { margin: 0; }
-
-.hub-tile h2 {
   margin: 0;
-  font-size: 2.35rem;
+  padding: 0.18rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--stage-ink) 58%, transparent);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.15vw, 1.8rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
 }
 
-.hub-tile p:not(.kicker) {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 1.05rem;
+.select-option.is-focused {
+  color: var(--stage-ink);
+  font-weight: 600;
 }
 
-.hub-tile .button { margin-top: auto; }
-
-.hub-week {
-  max-width: 36rem;
-  margin-top: 2.75rem;
-  padding-top: 1.15rem;
-  border-top: 1px solid var(--line);
+.select-option.is-locked {
+  color: color-mix(in srgb, var(--stage-ink) 46%, transparent);
 }
 
-.hub-week h2 {
-  margin: 0 0 0.35rem;
-  font-size: 1.7rem;
+.select-option.is-locked.is-focused {
+  color: color-mix(in srgb, var(--stage-ink) 78%, transparent);
+  font-weight: 600;
 }
 
-.hub-week p {
-  margin: 0;
-  color: var(--ink-soft);
+.select-option:focus-visible {
+  outline: 2px solid var(--stage-ink);
+  outline-offset: 6px;
 }
 
-.hub-week-note {
-  margin-top: 0.35rem;
-  font-size: 0.98rem;
+.select-mark {
+  width: 0.62rem;
+  height: 0.62rem;
+  border: 1.5px solid currentColor;
+  border-radius: 1px;
+  background: transparent;
+  flex: none;
+}
+
+.select-option.is-focused .select-mark {
+  background: var(--stage-clay);
+  border-color: var(--stage-clay);
+}
+
+.select-star {
+  display: inline-flex;
+  width: 0.72rem;
+  height: 0.72rem;
+  color: var(--stage-clay);
+  flex: none;
+}
+
+.select-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.select-soon {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--stage-clay);
+}
+
+.select-prompt {
+  margin-top: 1.8rem;
+  color: color-mix(in srgb, var(--stage-ink) 55%, transparent);
+}
+
+.select-prompt span {
+  color: var(--stage-ink);
 }
 
 .prose-page { padding: 3rem 0 4rem; }
 
 .prose-page section { margin-top: 2.5rem; }
+
+@media (max-width: 800px) {
+  .select-stage { grid-template-columns: minmax(14rem, 46%) 1fr; }
+
+  .select-hero { width: 78%; }
+
+  .select-title { font-size: 3.6rem; }
+
+  .select-option { font-size: 1.25rem; }
+}
 
 @media (max-width: 799px) {
   .site-header {
@@ -842,8 +959,6 @@ html.timer-night .day-hard .day-minutes {
 
 @media (min-width: 800px) {
   .opening { padding-top: 5.5rem; }
-
-  .dashboard { padding-top: 3.5rem; }
 
   .pin-sticky {
     gap: 2rem;

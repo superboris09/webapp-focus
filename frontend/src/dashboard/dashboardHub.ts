@@ -1,74 +1,86 @@
-import { summarizeSessions } from '../focus/focusHistory'
-import { listFocusSessions, type ListedFocusSession } from '../focus/focusSession'
-import { readCurrentStudent, type Student } from '../identity/accountClient'
-
 export const POMODORO_HREF = '/timer'
 export const POMODORO_TITLE = 'Pomodoro'
 export const POMODORO_ACTION = 'Open timer'
 
-export type WeekState =
-  | { kind: 'pending' }
-  | { kind: 'guest' }
-  | { kind: 'empty' }
-  | { kind: 'ready'; sessions: ListedFocusSession[] }
-  | { kind: 'unavailable' }
-
-export type DashboardSnapshot = {
-  student: Student | null
-  week: WeekState
+export type FeatureOption = {
+  id: string
+  label: string
+  available: boolean
+  href: string
 }
 
-export const pendingDashboard: DashboardSnapshot = {
-  student: null,
-  week: { kind: 'pending' },
+/** Frontend-only select list. Locked rows stay visible and never navigate. */
+export const FEATURE_MENU: FeatureOption[] = [
+  { id: 'pomodoro', label: POMODORO_TITLE, available: true, href: POMODORO_HREF },
+  { id: 'timetable', label: 'Timetable', available: false, href: '' },
+  { id: 'notes', label: 'Notes', available: false, href: '' },
+  { id: 'quiz', label: 'Quiz', available: false, href: '' },
+  { id: 'chat', label: 'Chat', available: false, href: '' },
+]
+
+export const INITIAL_FEATURE_ID = FEATURE_MENU[0].id
+
+export type FeatureInput = { type: 'hover'; id: string } | { type: 'key'; key: string }
+
+export type FeatureResult = {
+  focusId: string
+  navigateTo: string | null
+  soon: boolean
 }
 
-export function dashboardHeading(student: Student | null) {
-  return student ? `Hello, ${student.username}.` : 'Start a session.'
-}
-
-export function dashboardLede(student: Student | null) {
-  return student ? 'Pomodoro is open.' : 'Pomodoro is open. An account is optional.'
-}
-
-export function weekSummary(week: WeekState) {
-  switch (week.kind) {
-    case 'pending':
-      return { line: 'Checking this week.', note: '' }
-    case 'guest':
-      return { line: 'No sessions yet.', note: 'Sign in when you want this week kept.' }
-    case 'empty':
-      return { line: 'No sessions yet.', note: 'Finished timers from the past seven days show up here.' }
-    case 'unavailable':
-      return { line: 'This week could not be loaded.', note: '' }
-    case 'ready':
-      return { line: summarizeSessions(week.sessions), note: '' }
-  }
-}
+export type PuppyBeat = 'glance' | 'track' | 'hop'
 
 /**
- * Same-origin `/api` only, through the existing clients (`credentials: 'include'`).
- * A guest stays on the empty week. The week list is requested only after `/api/me`
- * returns a student. No other product API is called.
+ * After the focused row changes, the portrait stops, glances at the camera,
+ * tracks that row, then returns to a quiet breath. Reduced motion snaps to the tracked pose.
  */
-export async function loadDashboard(signal?: AbortSignal): Promise<DashboardSnapshot> {
-  const student = await readCurrentStudent()
-  if (signal?.aborted) throw abortError()
-  if (!student) return { student: null, week: { kind: 'guest' } }
-  try {
-    const sessions = await listFocusSessions('week', signal)
-    if (sessions.length === 0) return { student, week: { kind: 'empty' } }
-    return { student, week: { kind: 'ready', sessions } }
-  } catch (error) {
-    if (isAbort(error)) throw error
-    return { student, week: { kind: 'unavailable' } }
+export function puppySchedule(reduced: boolean): Array<{ beat: PuppyBeat; at: number }> {
+  if (reduced) return [{ beat: 'track', at: 0 }]
+  return [
+    { beat: 'glance', at: 0 },
+    { beat: 'track', at: 500 },
+    { beat: 'hop', at: 960 },
+  ]
+}
+
+/** Shift the hero artwork toward the focused row. Reduced motion stays framed. */
+export function heroPan(
+  focusId: string,
+  reduced: boolean,
+  menu: readonly FeatureOption[] = FEATURE_MENU,
+): { x: number; y: number } {
+  if (reduced) return { x: 0, y: 0 }
+  const index = menu.findIndex((item) => item.id === focusId)
+  const current = index < 0 ? 0 : index
+  const centered = current / Math.max(1, menu.length - 1) - 0.5
+  const x = Math.round(centered * 72)
+  const y = Math.round(centered * -48)
+  return { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y }
+}
+
+export function applyFeatureInput(
+  focusId: string,
+  input: FeatureInput,
+  menu: readonly FeatureOption[] = FEATURE_MENU,
+): FeatureResult {
+  const stay = (id: string): FeatureResult => ({ focusId: id, navigateTo: null, soon: false })
+  const index = menu.findIndex((item) => item.id === focusId)
+  const current = index < 0 ? 0 : index
+
+  if (input.type === 'hover') {
+    const next = menu.find((item) => item.id === input.id)
+    return stay(next ? next.id : menu[current]?.id ?? focusId)
   }
-}
 
-function abortError() {
-  return new DOMException('The operation was aborted.', 'AbortError')
-}
+  if (input.key === 'ArrowDown') return stay(menu[(current + 1) % menu.length].id)
+  if (input.key === 'ArrowUp') return stay(menu[(current - 1 + menu.length) % menu.length].id)
 
-function isAbort(error: unknown) {
-  return error instanceof DOMException && error.name === 'AbortError'
+  if (input.key === 'Enter' || input.key === ' ') {
+    const item = menu[current]
+    if (!item) return stay(focusId)
+    if (item.available && item.href) return { focusId: item.id, navigateTo: item.href, soon: false }
+    return { focusId: item.id, navigateTo: null, soon: true }
+  }
+
+  return stay(menu[current]?.id ?? focusId)
 }
