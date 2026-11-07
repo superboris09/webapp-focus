@@ -77,33 +77,17 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
   scene.add(hub)
 
   const pointer = { x: 0, y: 0 }
-  const onPointer = (event: PointerEvent) => {
-    const rect = host.getBoundingClientRect()
-    pointer.x = ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1
-    pointer.y = ((event.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1
+
+  const updateHands = () => {
+    const now = new Date()
+    const hours = now.getHours() % 12
+    const minutes = now.getMinutes()
+    const seconds = now.getSeconds()
+    hourPivot.rotation.z = -((hours + minutes / 60) / 12) * Math.PI * 2
+    minutePivot.rotation.z = -((minutes + seconds / 60) / 60) * Math.PI * 2
   }
 
-  const resize = () => {
-    const width = host.clientWidth || 320
-    const height = host.clientHeight || 480
-    renderer.setSize(width, height, false)
-    camera.aspect = width / Math.max(height, 1)
-    const radius = 2.85
-    const vFov = (camera.fov * Math.PI) / 180
-    const distForHeight = radius / Math.tan(vFov / 2)
-    const distForWidth = radius / Math.tan(Math.atan(Math.tan(vFov / 2) * camera.aspect))
-    camera.position.z = Math.min(distForHeight, distForWidth) * 0.86
-    camera.updateProjectionMatrix()
-  }
-  resize()
-
-  let frame = 0
-  let stopped = false
-  const started = performance.now()
-  const tick = () => {
-    if (stopped) return
-    frame = requestAnimationFrame(tick)
-    const time = (performance.now() - started) / 1000
+  const placeBlocks = (time: number) => {
     for (let i = 0; i < total; i += 1) {
       const x = rest[i * 3]
       const y = rest[i * 3 + 1]
@@ -121,12 +105,87 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
       mesh.setMatrixAt(i, dummy.matrix)
     }
     mesh.instanceMatrix.needsUpdate = true
-    const now = new Date()
-    const hours = now.getHours() % 12
-    const minutes = now.getMinutes()
-    const seconds = now.getSeconds()
-    hourPivot.rotation.z = -((hours + minutes / 60) / 12) * Math.PI * 2
-    minutePivot.rotation.z = -((minutes + seconds / 60) / 60) * Math.PI * 2
+  }
+
+  const resize = () => {
+    const width = host.clientWidth || 320
+    const height = host.clientHeight || 480
+    renderer.setSize(width, height, false)
+    camera.aspect = width / Math.max(height, 1)
+    const radius = 2.85
+    const vFov = (camera.fov * Math.PI) / 180
+    const distForHeight = radius / Math.tan(vFov / 2)
+    const distForWidth = radius / Math.tan(Math.atan(Math.tan(vFov / 2) * camera.aspect))
+    camera.position.z = Math.min(distForHeight, distForWidth) * 0.86
+    camera.updateProjectionMatrix()
+  }
+
+  const dispose = () => {
+    geometry.dispose()
+    material.dispose()
+    handMat.dispose()
+    ;(hub.material as THREE.Material).dispose()
+    hub.geometry.dispose()
+    hour.geometry.dispose()
+    minute.geometry.dispose()
+    renderer.dispose()
+    renderer.domElement.remove()
+  }
+
+  resize()
+  placeBlocks(0)
+  updateHands()
+  camera.lookAt(0, 0, 0)
+  renderer.render(scene, camera)
+
+  if (reduced) {
+    let interval = 0
+    const draw = () => {
+      if (document.hidden) return
+      updateHands()
+      camera.lookAt(0, 0, 0)
+      renderer.render(scene, camera)
+    }
+    const arm = () => {
+      window.clearInterval(interval)
+      interval = 0
+      if (document.hidden) return
+      draw()
+      interval = window.setInterval(draw, 1000)
+    }
+    const onResize = () => {
+      resize()
+      draw()
+    }
+    arm()
+    window.addEventListener('resize', onResize)
+    document.addEventListener('visibilitychange', arm)
+    const observer = new ResizeObserver(onResize)
+    observer.observe(host)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('visibilitychange', arm)
+      observer.disconnect()
+      dispose()
+    }
+  }
+
+  const onPointer = (event: PointerEvent) => {
+    const rect = host.getBoundingClientRect()
+    pointer.x = ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1
+    pointer.y = ((event.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1
+  }
+
+  let frame = 0
+  let stopped = false
+  const started = performance.now()
+  const tick = () => {
+    if (stopped) return
+    frame = requestAnimationFrame(tick)
+    const time = (performance.now() - started) / 1000
+    placeBlocks(time)
+    updateHands()
     camera.position.x += (pointer.x * 0.35 - camera.position.x) * 0.05
     camera.position.y += (0.05 + -pointer.y * 0.2 - camera.position.y) * 0.05
     camera.lookAt(0, 0, 0)
@@ -144,15 +203,7 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
     window.removeEventListener('pointermove', onPointer)
     window.removeEventListener('resize', resize)
     observer.disconnect()
-    geometry.dispose()
-    material.dispose()
-    handMat.dispose()
-    ;(hub.material as THREE.Material).dispose()
-    hub.geometry.dispose()
-    hour.geometry.dispose()
-    minute.geometry.dispose()
-    renderer.dispose()
-    renderer.domElement.remove()
+    dispose()
   }
 }
 

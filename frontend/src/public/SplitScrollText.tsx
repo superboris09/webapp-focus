@@ -52,6 +52,7 @@ export default function SplitScrollText({
           to={to}
           gather={gather}
           mode={mode}
+          lockOpacity={mode === 'fade' || Tag === 'p'}
         />
       ))}
     </Tag>
@@ -67,6 +68,7 @@ function SplitWord({
   to,
   gather,
   mode,
+  lockOpacity,
 }: {
   word: string
   index: number
@@ -76,6 +78,7 @@ function SplitWord({
   to: number
   gather: boolean
   mode: 'split' | 'fade'
+  lockOpacity: boolean
 }) {
   const side = index % 2 === 0 ? -1 : 1
   const distance = mode === 'fade' ? 0 : 36 + (index % 4) * 22
@@ -88,7 +91,11 @@ function SplitWord({
   const y = useTransform(progress, [from, to], [startY, endY])
   const turn = mode === 'fade' ? 0 : side * 8
   const rotate = useTransform(progress, [from, to], gather ? [turn, 0] : [0, turn])
-  const opacity = useTransform(progress, [from, to], gather ? [0, 1] : [1, 0])
+  const opacity = useTransform(
+    progress,
+    [from, to],
+    lockOpacity ? [1, 1] : gather ? [0, 1] : [1, 0],
+  )
 
   return (
     <motion.span className="split-word" style={{ x, y, rotate, opacity }}>

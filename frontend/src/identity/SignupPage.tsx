@@ -1,6 +1,8 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { signupErrors, type AccountInput } from './accountFields'
+import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
+import AccountSummary from './AccountSummary'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
@@ -29,22 +31,32 @@ function FacebookMark() {
 }
 
 export default function SignupPage() {
+  const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const [input, setInput] = useState<AccountInput>(empty)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [ready, setReady] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [result, setResult] = useState<AccountResult>(idleAccount)
+  const busy = useRef(false)
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const next = signupErrors(input)
-    setErrors(next)
-    setReady(Object.keys(next).length === 0)
-    if (Object.keys(next).length === 0) setNotice('')
+  const update = (field: keyof AccountInput, value: string) => {
+    const next = { ...input, [field]: value }
+    setInput(next)
+    setResult((current) => reviseAccount(current, signupErrors(next)))
   }
 
-  const provider = (name: string) => {
-    setNotice(`${name} sign-in is not connected yet. Create the account with a username instead.`)
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (busy.current) return
+    const first = assessSignup(input)
+    setResult(first)
+    if (first.state !== 'submitting') return
+    busy.current = true
+    try {
+      const next = await requestSignup(input)
+      setResult(next)
+      if (next.state === 'authenticated') navigate('/timer')
+    } finally {
+      busy.current = false
+    }
   }
 
   return (
@@ -55,110 +67,97 @@ export default function SignupPage() {
           <p className="kicker">Sign up</p>
           <h1 id="signup-title">Create the account that holds your week.</h1>
           <p>Subjects, accepted weeks, and study time belong to this login. Another student cannot open them.</p>
-          {notice && (
-            <p className="form-alert" role="status">
-              {notice}
+          <form className="account-form" onSubmit={onSubmit} noValidate aria-busy={result.state === 'submitting'}>
+            <AccountSummary result={result} />
+            <label>
+              Username
+              <input
+                name="username"
+                autoComplete="username"
+                value={input.username}
+                aria-invalid={result.errors.username ? true : undefined}
+                aria-describedby={result.errors.username ? 'username-error' : undefined}
+                onChange={(event) => update('username', event.target.value)}
+              />
+              {result.errors.username && <span id="username-error">{result.errors.username}</span>}
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={input.email}
+                aria-invalid={result.errors.email ? true : undefined}
+                aria-describedby={result.errors.email ? 'email-error' : undefined}
+                onChange={(event) => update('email', event.target.value)}
+              />
+              {result.errors.email && <span id="email-error">{result.errors.email}</span>}
+            </label>
+            <label>
+              Confirm email
+              <input
+                name="confirmEmail"
+                type="email"
+                autoComplete="email"
+                value={input.confirmEmail}
+                aria-invalid={result.errors.confirmEmail ? true : undefined}
+                aria-describedby={result.errors.confirmEmail ? 'confirm-email-error' : undefined}
+                onChange={(event) => update('confirmEmail', event.target.value)}
+              />
+              {result.errors.confirmEmail && <span id="confirm-email-error">{result.errors.confirmEmail}</span>}
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                value={input.password}
+                aria-invalid={result.errors.password ? true : undefined}
+                aria-describedby={result.errors.password ? 'password-error' : undefined}
+                onChange={(event) => update('password', event.target.value)}
+              />
+              {result.errors.password && <span id="password-error">{result.errors.password}</span>}
+            </label>
+            <label>
+              Repeat password
+              <input
+                name="confirm"
+                type="password"
+                autoComplete="new-password"
+                value={input.confirm}
+                aria-invalid={result.errors.confirm ? true : undefined}
+                aria-describedby={result.errors.confirm ? 'confirm-error' : undefined}
+                onChange={(event) => update('confirm', event.target.value)}
+              />
+              {result.errors.confirm && <span id="confirm-error">{result.errors.confirm}</span>}
+            </label>
+            <p className="terms-note">
+              Read the <Link to="/terms">draft terms</Link>. Creating an account does not send a confirmation email.
             </p>
-          )}
-          <div className="provider-list">
-            <button className="provider" type="button" onClick={() => provider('Google')}>
-              <GoogleMark />
-              Continue with Google
+            <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
+              Create account
             </button>
-            <button className="provider" type="button" onClick={() => provider('Facebook')}>
-              <FacebookMark />
-              Continue with Facebook
-            </button>
-          </div>
-          <p className="signup-or">or choose your own</p>
-          {ready ? (
-            <div className="form-ready" role="status">
-              <h2>Check {input.email.trim()}.</h2>
-              <p>
-                {input.username.trim()}, the confirmation note is ready to send. The study week opens after that
-                address is confirmed. No message has been sent yet.
-              </p>
-              <Link to="/">Return to the introduction</Link>
-            </div>
-          ) : (
-            <form className="account-form" onSubmit={onSubmit} noValidate>
-              {Object.keys(errors).length > 0 && (
-                <p className="form-alert" role="alert">
-                  Check the highlighted fields.
-                </p>
-              )}
-              <label>
-                Username
-                <input
-                  name="username"
-                  autoComplete="username"
-                  value={input.username}
-                  aria-invalid={errors.username ? true : undefined}
-                  aria-describedby={errors.username ? 'username-error' : undefined}
-                  onChange={(event) => setInput({ ...input, username: event.target.value })}
-                />
-                {errors.username && <span id="username-error">{errors.username}</span>}
-              </label>
-              <label>
-                Email
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={input.email}
-                  aria-invalid={errors.email ? true : undefined}
-                  aria-describedby={errors.email ? 'email-error' : undefined}
-                  onChange={(event) => setInput({ ...input, email: event.target.value })}
-                />
-                {errors.email && <span id="email-error">{errors.email}</span>}
-              </label>
-              <label>
-                Confirm email
-                <input
-                  name="confirmEmail"
-                  type="email"
-                  autoComplete="email"
-                  value={input.confirmEmail}
-                  aria-invalid={errors.confirmEmail ? true : undefined}
-                  aria-describedby={errors.confirmEmail ? 'confirm-email-error' : undefined}
-                  onChange={(event) => setInput({ ...input, confirmEmail: event.target.value })}
-                />
-                {errors.confirmEmail && <span id="confirm-email-error">{errors.confirmEmail}</span>}
-              </label>
-              <label>
-                Password
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={input.password}
-                  aria-invalid={errors.password ? true : undefined}
-                  aria-describedby={errors.password ? 'password-error' : undefined}
-                  onChange={(event) => setInput({ ...input, password: event.target.value })}
-                />
-                {errors.password && <span id="password-error">{errors.password}</span>}
-              </label>
-              <label>
-                Repeat password
-                <input
-                  name="confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={input.confirm}
-                  aria-invalid={errors.confirm ? true : undefined}
-                  aria-describedby={errors.confirm ? 'confirm-error' : undefined}
-                  onChange={(event) => setInput({ ...input, confirm: event.target.value })}
-                />
-                {errors.confirm && <span id="confirm-error">{errors.confirm}</span>}
-              </label>
-              <button className="button button-solid" type="submit">
-                Create account
+            <p className="switch-page">
+              Already have an account? <Link to="/login">Log in</Link>
+            </p>
+          </form>
+          <div className="provider-block">
+            <p id="provider-note" className="provider-note">
+              Google and Facebook are not connected.
+            </p>
+            <div className="provider-list">
+              <button className="provider" type="button" disabled aria-describedby="provider-note">
+                <GoogleMark />
+                Continue with Google
               </button>
-              <p className="switch-page">
-                Already have an account? <Link to="/login">Log in</Link>
-              </p>
-            </form>
-          )}
+              <button className="provider" type="button" disabled aria-describedby="provider-note">
+                <FacebookMark />
+                Continue with Facebook
+              </button>
+            </div>
+          </div>
         </section>
         <div className="signup-stage">
           <Suspense fallback={null}>

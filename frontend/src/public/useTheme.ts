@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 
 export const THEME_KEY = 'focus-theme'
 export type FocusTheme = 'day' | 'dark'
@@ -13,11 +13,25 @@ export function readTheme(): FocusTheme {
   return 'dark'
 }
 
+export function applyTheme(theme: FocusTheme) {
+  const root = document.documentElement
+  root.dataset.theme = theme
+  root.classList.toggle('timer-night', theme === 'dark')
+}
+
 export function useTheme() {
   const [theme, setThemeState] = useState<FocusTheme>(readTheme)
 
+  useLayoutEffect(() => {
+    applyTheme(theme)
+  }, [theme])
+
   useEffect(() => {
-    const sync = () => setThemeState(readTheme())
+    const sync = () => {
+      const next = readTheme()
+      applyTheme(next)
+      setThemeState(next)
+    }
     window.addEventListener('storage', sync)
     window.addEventListener('focus-theme', sync)
     return () => {
@@ -32,6 +46,7 @@ export function useTheme() {
     } catch {
       /* storage unavailable */
     }
+    applyTheme(next)
     setThemeState(next)
     window.dispatchEvent(new Event('focus-theme'))
   }, [])
