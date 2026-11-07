@@ -1,6 +1,7 @@
 type AnalogClockProps = {
   remaining: number
   duration: number
+  mode?: 'work' | 'pause'
 }
 
 function polar(index: number, count: number, radius: number) {
@@ -11,7 +12,7 @@ function polar(index: number, count: number, radius: number) {
   }
 }
 
-export default function AnalogClock({ remaining, duration }: AnalogClockProps) {
+export default function AnalogClock({ remaining, duration, mode = 'work' }: AnalogClockProps) {
   const safe = Math.max(0, remaining)
   const hours = Math.floor(safe / 3600)
   const minutes = Math.floor((safe % 3600) / 60)
@@ -34,8 +35,9 @@ export default function AnalogClock({ remaining, duration }: AnalogClockProps) {
   }))
 
   return (
-    <svg className="analog-clock" viewBox="0 0 200 200" aria-hidden="true">
+    <svg className="analog-clock" data-mode={mode} viewBox="0 0 200 200" aria-hidden="true">
       <circle className="analog-face" cx="100" cy="100" r="97" />
+      <circle className="analog-wash" cx="100" cy="100" r="70" />
       <circle className="analog-track" cx="100" cy="100" r={ring} />
       <circle
         className="analog-progress"

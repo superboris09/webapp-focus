@@ -1,43 +1,120 @@
 .timer-page {
+  --timer-accent: var(--moss);
+  --timer-accent-wash: var(--moss-wash);
+  --timer-on-accent: var(--paper-raised);
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   min-height: calc(100svh - var(--header-h));
-  padding: 4.5rem 1.25rem 1.25rem;
+  padding: 0.85rem 1.25rem 2.25rem;
   background: var(--paper);
   color: var(--ink);
 }
 
-.timer-kicker {
-  position: absolute;
-  top: 1.15rem;
-  left: 1.5rem;
-  margin: 0;
+.timer-page[data-mode='pause'] {
+  --timer-accent: var(--clay);
+  --timer-accent-wash: var(--clay-wash);
+}
+
+html[data-theme='dark'] .timer-page,
+html.timer-night .timer-page {
+  --timer-on-accent: #1b1713;
+}
+
+.timer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  width: 100%;
+}
+
+.timer-stage {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer-mode,
+.timer-segment {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper-raised);
+}
+
+.timer-mode button,
+.timer-segment button {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 0.95rem/1 var(--font-body);
+  cursor: pointer;
+}
+
+.timer-mode button {
+  min-width: 4.6rem;
+}
+
+.timer-mode button:hover:not(:disabled):not([aria-pressed='true']),
+.timer-segment button:hover:not([aria-pressed='true']) {
+  background: var(--timer-accent-wash);
+}
+
+.timer-mode button[aria-pressed='true'] {
+  background: var(--timer-accent);
+  color: var(--timer-on-accent);
+}
+
+.timer-mode button:disabled {
+  cursor: not-allowed;
+}
+
+.timer-mode button:disabled:not([aria-pressed='true']) {
+  color: var(--ink-soft);
+  opacity: 0.55;
 }
 
 .timer-switch {
-  position: absolute;
-  top: 0.7rem;
-  right: 1.15rem;
-  z-index: 2;
   min-height: 2.75rem;
+  margin-left: auto;
 }
 
 .timer-readout {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 0.85rem;
-  pointer-events: none;
-  transform: translateY(-2.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.85rem 0 0.15rem;
+}
+
+.timer-mode-name {
+  margin: 0;
+  color: var(--timer-accent);
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.5vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .analog-clock {
-  width: min(78vw, 22rem, max(12rem, calc(100svh - 30rem)));
+  width: min(62vw, 17.5rem, max(11.5rem, calc(100svh - 38rem)));
   height: auto;
   display: block;
 }
@@ -48,28 +125,32 @@
   stroke-width: 1.5;
 }
 
+.analog-wash {
+  fill: var(--timer-accent-wash);
+}
+
 .analog-track,
 .analog-progress {
   fill: none;
-  stroke-width: 5;
+  stroke-width: 6;
 }
 
 .analog-track { stroke: var(--line); }
 
 .analog-progress {
-  stroke: var(--moss);
+  stroke: var(--timer-accent);
   stroke-linecap: butt;
 }
 
 .analog-tick {
   stroke: var(--ink-soft);
-  stroke-width: 1.25;
+  stroke-width: 1.15;
   stroke-linecap: round;
 }
 
 .analog-tick-major {
   stroke: var(--ink);
-  stroke-width: 2.25;
+  stroke-width: 2.1;
 }
 
 .analog-numeral {
@@ -88,22 +169,23 @@
 .analog-hour,
 .analog-minute { stroke: var(--ink); }
 
-.analog-hour { stroke-width: 4.5; }
+.analog-hour { stroke-width: 4.25; }
 
-.analog-minute { stroke-width: 3; }
+.analog-minute { stroke-width: 2.75; }
 
-.analog-second {
-  stroke: var(--clay);
-  stroke-width: 1.6;
-}
+.analog-second { stroke-width: 1.6; }
 
-.analog-hub { fill: var(--clay); }
+.timer-page[data-mode='work'] .analog-second { stroke: var(--clay); }
+
+.timer-page[data-mode='pause'] .analog-second { stroke: var(--moss); }
+
+.analog-hub { fill: var(--timer-accent); }
 
 .digital-clock {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(4.6rem, 14vw, 8.5rem);
+  font-size: clamp(4.2rem, 13vw, 7.4rem);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.045em;
@@ -122,7 +204,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--moss);
+  background: var(--timer-accent);
 }
 
 .timer-of {
@@ -135,10 +217,10 @@
   position: relative;
   z-index: 1;
   width: min(100%, 36rem);
-  margin-top: auto;
+  margin-top: 0.75rem;
   display: grid;
-  gap: 0.85rem;
-  padding: 0.9rem;
+  gap: 0.8rem;
+  padding: 0.95rem 1rem;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--paper-raised);
@@ -150,7 +232,7 @@
   padding: 0;
   border: 0;
   display: grid;
-  gap: 0.85rem;
+  gap: 0.8rem;
 }
 
 .timer-presets {
@@ -171,12 +253,12 @@
   cursor: pointer;
 }
 
-.timer-chip:hover:not(:disabled) { background: var(--moss-wash); }
+.timer-chip:hover:not(:disabled) { background: var(--timer-accent-wash); }
 
 .timer-chip[aria-pressed='true'] {
-  background: var(--moss);
-  border-color: var(--moss);
-  color: var(--paper-raised);
+  background: var(--timer-accent);
+  border-color: var(--timer-accent);
+  color: var(--timer-on-accent);
 }
 
 .timer-entry {
@@ -274,6 +356,102 @@
 
 .timer-status[data-tone='warn'] { color: var(--clay); }
 
+.timer-lapse {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.15rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--line);
+}
+
+.timer-lapse-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.timer-lapse h2 {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+.timer-segment button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+
+.timer-lapse-summary {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.timer-lapse-note,
+.timer-lapse-empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.timer-lapse-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 2.75rem;
+  padding: 0.28rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+}
+
+.timer-lapse-block {
+  min-width: 0.4rem;
+  border-radius: 3px;
+  background: var(--moss);
+}
+
+.timer-lapse-block[data-mode='pause'] { background: var(--clay); }
+
+.timer-lapse-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.timer-lapse-list li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.timer-lapse-mode {
+  font-weight: 600;
+}
+
+.timer-lapse-mode[data-mode='work'] { color: var(--moss); }
+
+.timer-lapse-mode[data-mode='pause'] { color: var(--clay); }
+
+.timer-lapse-when {
+  color: var(--ink-soft);
+}
+
+.timer-lapse-length {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -286,24 +464,30 @@
   border: 0;
 }
 
-html[data-theme='dark'] .timer-chip[aria-pressed='true'],
-html.timer-night .timer-chip[aria-pressed='true'] {
-  color: #1b1713;
-}
-
 @media (max-width: 720px) {
-  .timer-kicker { left: 1rem; }
-  .timer-switch { right: 0.65rem; }
-  .analog-clock { width: min(84vw, 18rem, max(11rem, calc(100svh - 32rem))); }
+  .timer-page { padding-inline: 1rem; }
+  .analog-clock { width: min(78vw, 18rem); }
+  .timer-lapse-list li {
+    grid-template-columns: 4.25rem minmax(0, 1fr);
+  }
+  .timer-lapse-length { grid-column: 2; }
 }
 
 @media (max-height: 760px) {
   .timer-readout {
-    position: static;
-    transform: none;
-    min-height: 14rem;
-    margin-bottom: 1rem;
+    min-height: 12rem;
+    padding-block: 0.75rem;
   }
 
-  .timer-dock { margin-top: 0; }
+  .analog-clock { width: min(62vw, 15rem); }
+
+  .digital-clock { font-size: clamp(3.2rem, 12vw, 5.4rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analog-progress,
+  .timer-lapse-block,
+  .theme-switch-thumb {
+    transition: none;
+  }
 }
