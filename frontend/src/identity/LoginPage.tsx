@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { loginErrors } from './accountFields'
 import { assessLogin, idleAccount, requestLogin, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
@@ -7,6 +7,7 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 
 export default function LoginPage() {
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [result, setResult] = useState<AccountResult>(idleAccount)
@@ -20,7 +21,9 @@ export default function LoginPage() {
     if (first.state !== 'submitting') return
     busy.current = true
     try {
-      setResult(await requestLogin())
+      const next = await requestLogin(email, password)
+      setResult(next)
+      if (next.state === 'authenticated') navigate('/timer')
     } finally {
       busy.current = false
     }
@@ -71,7 +74,6 @@ export default function LoginPage() {
             />
             {result.errors.password && <span id="login-password-error">{result.errors.password}</span>}
           </label>
-          <p className="terms-note">The account service is not connected yet.</p>
           <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
             Log in
           </button>

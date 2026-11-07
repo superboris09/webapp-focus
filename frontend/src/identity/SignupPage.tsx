@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { signupErrors, type AccountInput } from './accountFields'
 import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
@@ -31,6 +31,7 @@ function FacebookMark() {
 }
 
 export default function SignupPage() {
+  const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const [input, setInput] = useState<AccountInput>(empty)
   const [result, setResult] = useState<AccountResult>(idleAccount)
@@ -50,7 +51,9 @@ export default function SignupPage() {
     if (first.state !== 'submitting') return
     busy.current = true
     try {
-      setResult(await requestSignup())
+      const next = await requestSignup(input)
+      setResult(next)
+      if (next.state === 'authenticated') navigate('/timer')
     } finally {
       busy.current = false
     }
@@ -131,8 +134,7 @@ export default function SignupPage() {
               {result.errors.confirm && <span id="confirm-error">{result.errors.confirm}</span>}
             </label>
             <p className="terms-note">
-              The account service is not connected yet. Read the <Link to="/terms">draft terms</Link> before an
-              account can be created.
+              Read the <Link to="/terms">draft terms</Link>. Creating an account does not send a confirmation email.
             </p>
             <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
               Create account

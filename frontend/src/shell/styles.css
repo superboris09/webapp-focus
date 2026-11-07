@@ -162,8 +162,42 @@ input:focus-visible {
   backdrop-filter: none;
 }
 
+.header-student {
+  max-width: 14rem;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-alert {
+  color: var(--clay);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.header-nav .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .site-header-open .wordmark,
-.site-header-open .header-nav .text-link {
+.site-header-open .header-nav .text-link,
+.site-header-open .header-nav .header-student,
+.site-header-open .header-nav .header-alert {
   background: var(--paper);
 }
 
@@ -171,7 +205,9 @@ input:focus-visible {
   padding: 0.15rem 0.7rem 0.15rem 0.4rem;
 }
 
-.site-header-open .header-nav .text-link {
+.site-header-open .header-nav .text-link,
+.site-header-open .header-nav .header-student,
+.site-header-open .header-nav .header-alert {
   padding: 0.4rem 0.7rem;
 }
 

@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
+import { readCurrentStudent, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 
 function smoothstep(t: number) {
@@ -10,10 +11,39 @@ function smoothstep(t: number) {
 
 export default function SiteHeader({ scene, open = false }: { scene?: MotionValue<number>; open?: boolean }) {
   const ref = useRef<HTMLElement>(null)
+  const loggingOut = useRef(false)
   const { pathname } = useLocation()
   const { theme, toggleTheme } = useTheme()
   const dark = theme === 'dark'
   const onTimer = pathname === '/timer' || pathname === '/focus'
+  const [student, setStudent] = useState<Student | null>(null)
+  const [logoutBusy, setLogoutBusy] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    readCurrentStudent().then((next) => {
+      if (active) setStudent(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const onLogout = async () => {
+    if (loggingOut.current) return
+    loggingOut.current = true
+    setLogoutBusy(true)
+    setLogoutError(false)
+    try {
+      const ok = await requestLogout()
+      if (ok) setStudent(null)
+      else setLogoutError(true)
+    } finally {
+      loggingOut.current = false
+      setLogoutBusy(false)
+    }
+  }
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -73,12 +103,31 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
           Timer
         </Link>
-        <NavLink className="text-link" to="/login">
-          Log in
-        </NavLink>
-        <NavLink className="button button-solid" to="/signup">
-          Sign up
-        </NavLink>
+        {student ? (
+          <>
+            <span className="header-student">
+              <span className="sr-only">Signed in as </span>
+              {student.username}
+            </span>
+            <button type="button" className="button button-solid" onClick={onLogout} disabled={logoutBusy}>
+              Log out
+            </button>
+            {logoutError && (
+              <span className="header-alert" role="alert">
+                Could not log out. You are still signed in.
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <NavLink className="text-link" to="/login">
+              Log in
+            </NavLink>
+            <NavLink className="button button-solid" to="/signup">
+              Sign up
+            </NavLink>
+          </>
+        )}
       </nav>
     </header>
   )
