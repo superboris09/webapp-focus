@@ -41,10 +41,10 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
         </div>
       </div>
       <p className="timer-lapse-summary">
-        {view.pending ? 'Checking saved sessions.' : summarizeSessions(view.sessions)}
+        {view.pending && view.sessions.length === 0 ? 'Checking saved sessions.' : summarizeSessions(view.sessions)}
       </p>
       {note ? <p className="timer-lapse-note">{note}</p> : null}
-      {view.pending || view.sessions.length === 0 ? null : (
+      {view.sessions.length === 0 ? null : (
         <>
           <div className="timer-lapse-strip" aria-hidden="true">
             {view.sessions.map((session) => (

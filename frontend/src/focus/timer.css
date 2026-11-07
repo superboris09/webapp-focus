@@ -196,7 +196,8 @@ html.timer-night .timer-page {
   width: min(18rem, 76%);
   height: 0.4rem;
   border-radius: 999px;
-  background: var(--line);
+  background: var(--timer-accent-wash);
+  box-shadow: inset 0 0 0 1px var(--timer-accent);
   overflow: hidden;
 }
 

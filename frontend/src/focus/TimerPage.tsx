@@ -102,12 +102,16 @@ export default function TimerPage() {
   useEffect(() => {
     let active = true
     const controller = new AbortController()
-    setHistory((current) => ({
-      range,
-      source: current.range === range ? current.source : 'visit',
-      pending: true,
-      sessions: current.range === range ? current.sessions : [],
-    }))
+    setHistory((current) => {
+      const local = localHistory(range)
+      const sameRange = current.range === range
+      return {
+        range,
+        source: sameRange ? current.source : 'visit',
+        pending: true,
+        sessions: local.sessions.length > 0 ? local.sessions : sameRange ? current.sessions : [],
+      }
+    })
     void loadFocusHistory(range, controller.signal)
       .then((view) => {
         if (active) setHistory(view)

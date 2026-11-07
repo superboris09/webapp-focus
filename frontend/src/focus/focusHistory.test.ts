@@ -74,6 +74,8 @@ describe('visit history windows', () => {
     expect(week.reason).toBe('empty')
     expect(week.sessions.map((session) => session.id)).toEqual(['recent'])
     expect(month.sessions.map((session) => session.id)).toEqual(['last-week', 'recent'])
+    const weekAgain = await loadFocusHistory('week', undefined, now)
+    expect(weekAgain.sessions.map((session) => session.id)).toEqual(['recent'])
     expect(historyNote(week)).toBe('Timers from this visit. The past week list was empty.')
     expect(summarizeSessions(week.sessions)).toBe('1 session · 2 min')
   })
