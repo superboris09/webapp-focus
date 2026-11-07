@@ -2,7 +2,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import { app } from '../app'
 import { IdentityError } from '../identity'
-import { FocusSessionError, MAX_DURATION_SECONDS, MIN_DURATION_SECONDS } from '../planning'
+import {
+  FocusSessionError,
+  MAX_DURATION_SECONDS,
+  MIN_DURATION_SECONDS,
+  isFocusSessionMode,
+  type FocusSessionMode,
+} from '../planning'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
 const MAX_BODY_BYTES = 16 * 1024
@@ -20,7 +26,7 @@ class BodyError extends Error {
 /**
  * JSON HTTP API in the same process as the modules.
  * Account sessions are an httpOnly cookie resolved by identity.
- * Focus sessions stay in the planning module's in-memory Map.
+ * Focus sessions are the planning module's on-disk JSON file.
  * The browser calls these routes through the Vite dev proxy, so the
  * session cookie is same-origin. CORS does not allow credentials.
  */
@@ -69,6 +75,10 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
   }
 
   if (pathname === '/api/focus-sessions') {
+    if (req.method === 'GET') {
+      listSessions(req, res)
+      return
+    }
     if (req.method !== 'POST') {
       req.resume()
       sendJson(res, 405, { error: 'method_not_allowed' })
@@ -206,22 +216,40 @@ async function createSession(req: IncomingMessage, res: ServerResponse): Promise
     throw error
   }
 
-  const durationSeconds = readDuration(body)
-  if (durationSeconds === null) {
+  const created = readCreate(body)
+  if (created === null) {
     sendJson(res, 400, { error: 'invalid_body' })
     return
   }
 
   try {
-    const session = app.planning.startFocusSession(durationSeconds, { studentId: callerStudentId(req) })
+    const session = app.planning.startFocusSession(created.durationSeconds, {
+      studentId: callerStudentId(req),
+      mode: created.mode,
+    })
     sendJson(res, 201, session)
   } catch (error) {
-    if (error instanceof FocusSessionError && error.code === 'invalid_duration') {
+    if (error instanceof FocusSessionError && (error.code === 'invalid_duration' || error.code === 'invalid_mode')) {
       sendJson(res, 400, { error: 'invalid_body' })
       return
     }
     throw error
   }
+}
+
+function listSessions(req: IncomingMessage, res: ServerResponse): void {
+  req.resume()
+  const range = readRange(req)
+  if (range === null) {
+    sendJson(res, 400, { error: 'invalid_query' })
+    return
+  }
+  const studentId = callerStudentId(req)
+  if (studentId === null) {
+    sendJson(res, 200, { sessions: [] })
+    return
+  }
+  sendJson(res, 200, { sessions: app.planning.listFocusSessions(range, studentId) })
 }
 
 function stopSession(id: string, req: IncomingMessage, res: ServerResponse): void {
@@ -253,6 +281,15 @@ function writeSessionError(res: ServerResponse, error: unknown): void {
   sendJson(res, 400, { error: 'invalid_body' })
 }
 
+function readCreate(body: unknown): { durationSeconds: number; mode: FocusSessionMode } | null {
+  const durationSeconds = readDuration(body)
+  if (durationSeconds === null || body === null || typeof body !== 'object' || Array.isArray(body)) return null
+  if (!Object.hasOwn(body, 'mode')) return { durationSeconds, mode: 'work' }
+  const mode = (body as { mode: unknown }).mode
+  if (!isFocusSessionMode(mode)) return null
+  return { durationSeconds, mode }
+}
+
 function readDuration(body: unknown): number | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return null
@@ -270,6 +307,19 @@ function readDuration(body: unknown): number | null {
     return null
   }
   return value
+}
+
+function readRange(req: IncomingMessage): 'week' | 'month' | null {
+  let url: URL
+  try {
+    url = new URL(req.url ?? '/', 'http://127.0.0.1')
+  } catch {
+    return null
+  }
+  const values = url.searchParams.getAll('range')
+  const range = values.length === 1 ? values[0] : undefined
+  if (range === 'week' || range === 'month') return range
+  return null
 }
 
 function readJson(req: IncomingMessage): Promise<unknown> {

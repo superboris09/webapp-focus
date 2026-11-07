@@ -7,9 +7,10 @@
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Identity accounts and focus sessions are in memory in this process.
+ * Identity accounts are in memory in this process.
+ * Focus sessions are a JSON file in this process, not a separate database.
  * A focus session started with a session cookie belongs to that student.
- * Anonymous timers stay unattached. There is no database in this slice.
+ * Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 

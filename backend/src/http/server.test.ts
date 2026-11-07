@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
+import { FOCUS_SESSION_FILE, openFocusSessionStore } from '../planning'
 import { startHttpServer } from './server'
 
 type ApiResult = {
@@ -247,15 +248,17 @@ describe('http api', { concurrency: false }, () => {
       status?: unknown
     }
     assert.equal(typeof started.id, 'string')
-    assert.deepEqual(Object.keys(started).sort(), ['durationSeconds', 'id', 'startedAt', 'status'])
+    assert.deepEqual(Object.keys(started).sort(), ['durationSeconds', 'id', 'mode', 'startedAt', 'status'])
     assert.equal(started.durationSeconds, 30)
     assert.equal(started.status, 'running')
+    assert.equal((started as { mode?: unknown }).mode, 'work')
 
     const read = await api(`/api/focus-sessions/${encodeURIComponent(String(started.id))}`)
     assert.equal(read.status, 200)
     assert.deepEqual(Object.keys(read.body as object).sort(), [
       'durationSeconds',
       'id',
+      'mode',
       'remainingSeconds',
       'startedAt',
       'status',
@@ -270,7 +273,9 @@ describe('http api', { concurrency: false }, () => {
     assert.equal(firstStop.status, 200)
     assert.equal(secondStop.status, 200)
     assert.deepEqual(secondStop.body, firstStop.body)
+    assert.deepEqual(Object.keys(firstStop.body as object).sort(), ['elapsedSeconds', 'id', 'mode', 'status'])
     assert.equal((firstStop.body as { status?: string }).status, 'stopped')
+    assert.equal((firstStop.body as { mode?: string }).mode, 'work')
     assert.equal(typeof (firstStop.body as { elapsedSeconds?: unknown }).elapsedSeconds, 'number')
 
     const day = await api('/api/focus-sessions', {
@@ -334,5 +339,102 @@ describe('http api', { concurrency: false }, () => {
     assert.equal((await api(`/api/focus-sessions/${anonId}`)).status, 200)
     assert.equal((await api(`/api/focus-sessions/${anonId}/stop`, { method: 'POST' })).status, 200)
     assert.equal((await api(`/api/focus-sessions/${anonId}/stop`, { method: 'POST', cookie: ownerCookie })).status, 200)
+  })
+
+  it('lists a signed-in student’s week or month and reloads that history from disk', async () => {
+    const missing = await api('/api/focus-sessions')
+    assert.equal(missing.status, 400)
+    assert.deepEqual(missing.body, { error: 'invalid_query' })
+    const badRange = await api('/api/focus-sessions?range=year')
+    assert.equal(badRange.status, 400)
+    assert.deepEqual(badRange.body, { error: 'invalid_query' })
+    assert.deepEqual((await api('/api/focus-sessions?range=week')).body, { sessions: [] })
+
+    const invalidMode = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 20, mode: 'break' }),
+    })
+    assert.equal(invalidMode.status, 400)
+    assert.deepEqual(invalidMode.body, { error: 'invalid_body' })
+
+    const owner = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'history_owner', email: 'history@example.com', password: 'long-enough' }),
+    })
+    const other = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'history_other', email: 'history-other@example.com', password: 'long-enough' }),
+    })
+    const ownerCookie = cookiePair(owner.cookies)
+    const otherCookie = cookiePair(other.cookies)
+    const ownerId = studentOf(owner.body).id
+
+    const pause = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: ownerCookie,
+      body: JSON.stringify({ durationSeconds: 12, mode: 'pause' }),
+    })
+    assert.equal(pause.status, 201)
+    const pauseId = (pause.body as { id: string; mode?: string }).id
+    assert.equal((pause.body as { mode?: string }).mode, 'pause')
+
+    const anon = await api('/api/focus-sessions', {
+      method: 'POST',
+      body: JSON.stringify({ durationSeconds: 8 }),
+    })
+    const anonId = (anon.body as { id: string }).id
+
+    const listed = await api('/api/focus-sessions?range=week', { cookie: ownerCookie })
+    assert.equal(listed.status, 200)
+    const sessions = (listed.body as { sessions?: unknown }).sessions
+    assert.ok(Array.isArray(sessions))
+    const row = sessions.find((item) => (item as { id?: string }).id === pauseId) as {
+      id: string
+      mode: string
+      durationSeconds: number
+      elapsedSeconds: number
+      startedAt: string
+      stoppedAt: string | null
+      status: string
+    }
+    assert.ok(row)
+    assert.deepEqual(Object.keys(row).sort(), [
+      'durationSeconds',
+      'elapsedSeconds',
+      'id',
+      'mode',
+      'startedAt',
+      'status',
+      'stoppedAt',
+    ])
+    assert.equal(row.mode, 'pause')
+    assert.equal(row.durationSeconds, 12)
+    assert.equal(row.status, 'running')
+    assert.equal(row.stoppedAt, null)
+    assert.equal(typeof row.elapsedSeconds, 'number')
+    assert.equal(
+      sessions.some((item) => (item as { id?: string }).id === anonId),
+      false,
+    )
+
+    const otherList = await api('/api/focus-sessions?range=month', { cookie: otherCookie })
+    assert.equal(
+      ((otherList.body as { sessions?: { id: string }[] }).sessions ?? []).some((item) => item.id === pauseId),
+      false,
+    )
+
+    const stopped = await api(`/api/focus-sessions/${pauseId}/stop`, { method: 'POST', cookie: ownerCookie })
+    assert.equal((stopped.body as { mode?: string }).mode, 'pause')
+    const afterStop = await api('/api/focus-sessions?range=month', { cookie: ownerCookie })
+    const stoppedRow = ((afterStop.body as { sessions: { id: string; status: string; stoppedAt: string | null }[] }).sessions).find(
+      (item) => item.id === pauseId,
+    )
+    assert.equal(stoppedRow?.status, 'stopped')
+    assert.equal(typeof stoppedRow?.stoppedAt, 'string')
+
+    const reloaded = openFocusSessionStore(FOCUS_SESSION_FILE)
+    const fromDisk = reloaded.listFocusSessions('week', ownerId)
+    assert.equal(fromDisk.some((item) => item.id === pauseId && item.mode === 'pause' && item.status === 'stopped'), true)
+    assert.equal(fromDisk.some((item) => item.id === anonId), false)
   })
 })
