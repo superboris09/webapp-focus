@@ -9,6 +9,7 @@ import {
   INITIAL_FEATURE_ID,
   POMODORO_ACTION,
   applyFeatureInput,
+  heroPan,
   type FeatureResult,
 } from './dashboardHub'
 
@@ -85,79 +86,108 @@ export default function DashboardPage() {
     <>
       <SiteHeader />
       <main className="dashboard">
-        <h1 className="sr-only">Dashboard</h1>
         <p id="feature-menu-help" className="sr-only">
           Use the up and down arrow keys to move. Enter opens the selected feature. Locked features are coming later.
         </p>
         <div className="select-stage">
-          <div
-            className="select-menu"
-            role="listbox"
-            aria-label="Features"
-            aria-describedby="feature-menu-help"
-            aria-orientation="vertical"
-            onKeyDown={onKeyDown}
-          >
-            {FEATURE_MENU.map((item, index) => {
-              const focused = item.id === focusId
-              const locked = !item.available
-              return (
-                <motion.div
-                  key={item.id}
-                  role="presentation"
-                  initial={reduced ? false : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 420, damping: 30, delay: index * 0.045 }
-                  }
-                >
-                  <motion.button
-                    id={`feature-option-${item.id}`}
-                    type="button"
-                    role="option"
-                    className={optionClass(focused, locked)}
-                    aria-selected={focused}
-                    aria-disabled={locked || undefined}
-                    tabIndex={focused ? 0 : -1}
-                    ref={(node) => {
-                      if (node) optionRefs.current.set(item.id, node)
-                      else optionRefs.current.delete(item.id)
-                    }}
-                    animate={{ y: focused && !reduced ? -6 : 0 }}
+          <PuppyCompanion
+            focusId={focusId}
+            look={look}
+            reduced={reduced}
+            pan={heroPan(focusId, reduced)}
+            eyeRef={eyeRef}
+          />
+          <div className="select-lockup">
+            <p className="select-kicker">A paper hour</p>
+            <h1 className="select-title">Focus</h1>
+            <p className="select-subtitle">Stay with one quiet hour.</p>
+            <div
+              className="select-menu"
+              role="listbox"
+              aria-label="Features"
+              aria-describedby="feature-menu-help"
+              aria-orientation="vertical"
+              onKeyDown={onKeyDown}
+            >
+              {FEATURE_MENU.map((item, index) => {
+                const focused = item.id === focusId
+                const locked = !item.available
+                return (
+                  <motion.div
+                    key={item.id}
+                    role="presentation"
+                    initial={reduced ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={
                       reduced
                         ? { duration: 0 }
-                        : { type: 'spring', stiffness: 640, damping: 22, mass: 0.45 }
+                        : { type: 'spring', stiffness: 420, damping: 30, delay: index * 0.045 }
                     }
-                    onMouseEnter={() => run(applyFeatureInput(focusId, { type: 'hover', id: item.id }))}
-                    onFocus={() => {
-                      if (item.id !== focusId) run(applyFeatureInput(focusId, { type: 'hover', id: item.id }))
-                    }}
-                    onClick={() => run(applyFeatureInput(item.id, { type: 'key', key: 'Enter' }))}
                   >
-                    <span className="select-mark" aria-hidden="true" />
-                    <span className="select-label">{item.label}</span>
-                    {item.available ? <span className="sr-only">. {POMODORO_ACTION}</span> : null}
-                    {locked ? <span className="sr-only">, coming later</span> : null}
-                    {soonId === item.id ? (
-                      <span className="select-soon" aria-hidden="true">
-                        soon
-                      </span>
-                    ) : null}
-                  </motion.button>
-                </motion.div>
-              )
-            })}
+                    <motion.button
+                      id={`feature-option-${item.id}`}
+                      type="button"
+                      role="option"
+                      className={optionClass(focused, locked)}
+                      aria-selected={focused}
+                      aria-disabled={locked || undefined}
+                      tabIndex={focused ? 0 : -1}
+                      ref={(node) => {
+                        if (node) optionRefs.current.set(item.id, node)
+                        else optionRefs.current.delete(item.id)
+                      }}
+                      animate={{ y: focused && !reduced ? -6 : 0 }}
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 640, damping: 22, mass: 0.45 }
+                      }
+                      onMouseEnter={() => run(applyFeatureInput(focusId, { type: 'hover', id: item.id }))}
+                      onFocus={() => {
+                        if (item.id !== focusId) run(applyFeatureInput(focusId, { type: 'hover', id: item.id }))
+                      }}
+                      onClick={() => run(applyFeatureInput(item.id, { type: 'key', key: 'Enter' }))}
+                    >
+                      <span className="select-mark" aria-hidden="true" />
+                      <span className="select-label">{item.label}</span>
+                      <CursorStar focused={focused} reduced={reduced} />
+                      {item.available ? <span className="sr-only">. {POMODORO_ACTION}</span> : null}
+                      {locked ? <span className="sr-only">, coming later</span> : null}
+                      {soonId === item.id ? (
+                        <span className="select-soon" aria-hidden="true">
+                          soon
+                        </span>
+                      ) : null}
+                    </motion.button>
+                  </motion.div>
+                )
+              })}
+            </div>
+            <p className="select-prompt">
+              <span>[Enter]</span> Select
+            </p>
           </div>
-          <PuppyCompanion focusId={focusId} look={look} reduced={reduced} eyeRef={eyeRef} />
         </div>
         <p className="sr-only" role="status">
           {notice}
         </p>
       </main>
     </>
+  )
+}
+
+function CursorStar({ focused, reduced }: { focused: boolean; reduced: boolean }) {
+  return (
+    <motion.span
+      className="select-star"
+      aria-hidden="true"
+      animate={{ opacity: focused ? 1 : 0, scale: focused ? 1 : 0.4 }}
+      transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 18 }}
+    >
+      <svg viewBox="0 0 16 16">
+        <path d="M8 0.4 9.15 6.85 15.6 8 9.15 9.15 8 15.6 6.85 9.15 0.4 8 6.85 6.85 Z" />
+      </svg>
+    </motion.span>
   )
 }
 

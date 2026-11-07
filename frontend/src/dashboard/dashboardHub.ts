@@ -31,16 +31,31 @@ export type FeatureResult = {
 export type PuppyBeat = 'glance' | 'track' | 'hop'
 
 /**
- * After the focused row changes, the puppy stops and glances at the camera,
- * tracks that row, then hops. Reduced motion snaps to the tracked pose.
+ * After the focused row changes, the portrait stops, glances at the camera,
+ * tracks that row, then returns to a quiet breath. Reduced motion snaps to the tracked pose.
  */
 export function puppySchedule(reduced: boolean): Array<{ beat: PuppyBeat; at: number }> {
   if (reduced) return [{ beat: 'track', at: 0 }]
   return [
     { beat: 'glance', at: 0 },
-    { beat: 'track', at: 360 },
-    { beat: 'hop', at: 820 },
+    { beat: 'track', at: 500 },
+    { beat: 'hop', at: 960 },
   ]
+}
+
+/** Shift the hero artwork toward the focused row. Reduced motion stays framed. */
+export function heroPan(
+  focusId: string,
+  reduced: boolean,
+  menu: readonly FeatureOption[] = FEATURE_MENU,
+): { x: number; y: number } {
+  if (reduced) return { x: 0, y: 0 }
+  const index = menu.findIndex((item) => item.id === focusId)
+  const current = index < 0 ? 0 : index
+  const centered = current / Math.max(1, menu.length - 1) - 0.5
+  const x = Math.round(centered * 72)
+  const y = Math.round(centered * -48)
+  return { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y }
 }
 
 export function applyFeatureInput(

@@ -8,6 +8,7 @@ import {
   POMODORO_HREF,
   POMODORO_TITLE,
   applyFeatureInput,
+  heroPan,
   puppySchedule,
 } from './dashboardHub'
 
@@ -95,10 +96,24 @@ describe('feature menu', () => {
   })
 
   it('glances, tracks, then hops, and skips that motion when reduced', () => {
-    expect(puppySchedule(false).map((step) => step.beat)).toEqual(['glance', 'track', 'hop'])
+    expect(puppySchedule(false)).toEqual([
+      { beat: 'glance', at: 0 },
+      { beat: 'track', at: 500 },
+      { beat: 'hop', at: 960 },
+    ])
     expect(puppySchedule(true)).toEqual([{ beat: 'track', at: 0 }])
     expect(puppySchedule(false).every((step, index, steps) => index === 0 || step.at > steps[index - 1].at)).toBe(
       true,
     )
+  })
+
+  it('shifts the portrait toward the focused row and holds still when reduced', () => {
+    const top = heroPan('pomodoro', false)
+    const bottom = heroPan('chat', false)
+    expect(top.y).toBeGreaterThan(0)
+    expect(bottom.y).toBeLessThan(0)
+    expect(bottom.x).toBeGreaterThan(top.x)
+    expect(heroPan('notes', false)).toEqual({ x: 0, y: 0 })
+    expect(heroPan('chat', true)).toEqual({ x: 0, y: 0 })
   })
 })
