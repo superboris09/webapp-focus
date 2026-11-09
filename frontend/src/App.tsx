@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import DemoLayout from './components/demo/DemoLayout'
+import ModulesPage from './pages/demo/ModulesPage'
+import ModuleDetailPage from './pages/demo/ModuleDetailPage'
+import ModuleEditorPage from './pages/demo/ModuleEditorPage'
 import ContactPage from './pages/ContactPage'
 import IntroPage from './pages/IntroPage'
 import LoginPage from './pages/LoginPage'
@@ -38,6 +42,14 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/demo" element={<DemoLayout />}>
+          <Route index element={<Navigate to="modules" replace />} />
+          <Route path="modules" element={<ModulesPage />} />
+          <Route path="modules/new" element={<ModuleEditorPage />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage />} />
+          <Route path="*" element={<Navigate to="/demo/modules" replace />} />
+        </Route>
       </Routes>
     </>
   )
