@@ -4,10 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
-    "test": "tsx --test src/modules/health/health.routes.test.ts"
+    "start": "node dist/main.js",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --import ./test/setup.mjs --test src/modules/health/health.routes.test.ts src/identity/fields.test.ts src/identity/passwords.test.ts src/planning/focus-session.test.ts src/http/server.test.ts"
   },
   "dependencies": {
     "fastify": "^5.6.1"

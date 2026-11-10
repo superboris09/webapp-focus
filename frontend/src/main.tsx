@@ -5,8 +5,11 @@ import '@fontsource/newsreader/500.css'
 import '@fontsource/newsreader/600.css'
 import '@fontsource/source-sans-3/400.css'
 import '@fontsource/source-sans-3/600.css'
-import App from './App'
-import './styles.css'
+import { applyTheme, readTheme } from './public/useTheme'
+import App from './shell/App'
+import './shell/styles.css'
+
+applyTheme(readTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

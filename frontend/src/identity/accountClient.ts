@@ -1,0 +1,201 @@
+import { loginErrors, signupErrors, type AccountInput } from './accountFields'
+
+/**
+ * `submitting` means the field shape is acceptable and a request is in flight.
+ * `authenticated` means the account service accepted the attempt and set a session.
+ * `unavailable` means the service did not answer, so nothing was signed in or created.
+ */
+export type AccountState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'authenticated'
+
+export type AccountResult = {
+  state: AccountState
+  errors: Record<string, string>
+  message: string
+}
+
+export type Student = {
+  id: string
+  username: string
+  email: string
+}
+
+export const INVALID_MESSAGE = 'Check the highlighted fields.'
+
+export const LOGIN_UNAVAILABLE =
+  'The account service is not connected. You were not signed in.'
+
+export const SIGNUP_UNAVAILABLE =
+  'The account service is not connected. No account was created, and no confirmation email was sent.'
+
+const LOGIN_REJECTED = 'The email or password does not match an account.'
+
+const SIGNUP_REJECTED = 'The account could not be created.'
+
+const ACCOUNT_TIMEOUT_MS = 15_000
+
+export const idleAccount: AccountResult = { state: 'idle', errors: {}, message: '' }
+
+export function assessLogin(email: string, password: string): AccountResult {
+  const errors = loginErrors(email, password)
+  if (Object.keys(errors).length > 0) return { state: 'invalid', errors, message: INVALID_MESSAGE }
+  return { state: 'submitting', errors: {}, message: '' }
+}
+
+export function assessSignup(input: AccountInput): AccountResult {
+  const errors = signupErrors(input)
+  if (Object.keys(errors).length > 0) return { state: 'invalid', errors, message: INVALID_MESSAGE }
+  return { state: 'submitting', errors: {}, message: '' }
+}
+
+/**
+ * Same-origin `/api` only. `credentials: 'include'` stores and sends the
+ * httpOnly session cookie. The account service does not allow credentialed
+ * cross-origin calls, so the browser must stay on the Vite proxy.
+ */
+export function requestLogin(email: string, password: string): Promise<AccountResult> {
+  return postAccount(
+    '/api/login',
+    { email: email.trim(), password },
+    { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED },
+  )
+}
+
+export function requestSignup(input: AccountInput): Promise<AccountResult> {
+  return postAccount(
+    '/api/signup',
+    {
+      username: input.username.trim(),
+      email: input.email.trim(),
+      password: input.password,
+    },
+    { unavailable: SIGNUP_UNAVAILABLE, rejected: SIGNUP_REJECTED },
+  )
+}
+
+export async function readCurrentStudent(): Promise<Student | null> {
+  try {
+    const response = await fetch('/api/me', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+    if (!response.ok) return null
+    return await readStudent(response)
+  } catch {
+    return null
+  }
+}
+
+export async function requestLogout(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+export function reviseAccount(current: AccountResult, errors: Record<string, string>): AccountResult {
+  if (current.state === 'submitting' || current.state === 'authenticated') return current
+  if (current.state !== 'invalid' && current.state !== 'unavailable') return current
+  if (Object.keys(errors).length === 0) return idleAccount
+  return { state: 'invalid', errors, message: INVALID_MESSAGE }
+}
+
+type FailureCopy = {
+  unavailable: string
+  rejected: string
+}
+
+async function postAccount(path: string, body: unknown, copy: FailureCopy): Promise<AccountResult> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+  } catch {
+    return { state: 'unavailable', errors: {}, message: copy.unavailable }
+  }
+
+  if (response.status === 200 || response.status === 201) {
+    const student = await readStudent(response)
+    if (!student) return { state: 'unavailable', errors: {}, message: copy.unavailable }
+    return { state: 'authenticated', errors: {}, message: '' }
+  }
+
+  if (response.status === 401) {
+    const failure = await readFailure(response)
+    return {
+      state: 'invalid',
+      errors: failure.errors,
+      message: failure.message || copy.rejected,
+    }
+  }
+
+  if (response.status === 400 || response.status === 409) {
+    const failure = await readFailure(response)
+    return {
+      state: 'invalid',
+      errors: failure.errors,
+      message: failure.message || INVALID_MESSAGE,
+    }
+  }
+
+  return { state: 'unavailable', errors: {}, message: copy.unavailable }
+}
+
+async function readStudent(response: Response): Promise<Student | null> {
+  const body = await readBody(response)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const record = body as Record<string, unknown>
+  if (typeof record.id !== 'string' || record.id.length === 0) return null
+  if (typeof record.username !== 'string' || record.username.length === 0) return null
+  if (typeof record.email !== 'string' || record.email.length === 0) return null
+  return { id: record.id, username: record.username, email: record.email }
+}
+
+async function readFailure(response: Response): Promise<{ errors: Record<string, string>; message: string }> {
+  const body = await readBody(response)
+  return {
+    errors: fieldErrors(body),
+    message: failureMessage(body),
+  }
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch {
+    return undefined
+  }
+}
+
+function fieldErrors(body: unknown): Record<string, string> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {}
+  const errors = (body as { errors?: unknown }).errors
+  if (!errors || typeof errors !== 'object' || Array.isArray(errors)) return {}
+  const mapped: Record<string, string> = {}
+  for (const [field, message] of Object.entries(errors)) {
+    if (typeof message === 'string' && message.trim().length > 0) mapped[field] = message
+  }
+  return mapped
+}
+
+function failureMessage(body: unknown): string {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return ''
+  const message = (body as { message?: unknown }).message
+  return typeof message === 'string' ? message.trim() : ''
+}

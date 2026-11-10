@@ -1,16 +1,18 @@
-import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import SiteFooter from '../components/SiteFooter'
-import SiteHeader from '../components/SiteHeader'
-import PinnedWeek from '../components/PinnedWeek'
-import SplitScrollText from '../components/SplitScrollText'
-import { useScrollProgress } from '../useScrollProgress'
-import { usePrefersReducedMotion } from '../usePrefersReducedMotion'
-import { useTheme } from '../useTheme'
+import SiteFooter from '../shell/SiteFooter'
+import SiteHeader from '../shell/SiteHeader'
+import IntroEffectsBoundary from './IntroEffectsBoundary'
+import PinnedWeek from './PinnedWeek'
+import SplitScrollText from './SplitScrollText'
+import { useScrollProgress } from './useScrollProgress'
+import { INTRO_GUEST_HREF, INTRO_GUEST_LABEL, INTRO_OPENING_LEAD } from './introCopy'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useTheme } from './useTheme'
 
-const PaperGradient = lazy(() => import('../components/PaperGradient'))
-const ParticleField = lazy(() => import('../components/ParticleField'))
+const PaperGradient = lazy(() => import('./PaperGradient'))
+const ParticleField = lazy(() => import('./ParticleField'))
 
 const steps = [
   {
@@ -34,13 +36,8 @@ export default function IntroPage() {
   const reduced = usePrefersReducedMotion()
   const { theme } = useTheme()
   const night = theme === 'dark'
+  const [shadeReady, setShadeReady] = useState(false)
   useScrollProgress(stepsRef, 'enter')
-
-  useLayoutEffect(() => {
-    if (!night) return
-    document.documentElement.classList.add('intro-night')
-    return () => document.documentElement.classList.remove('intro-night')
-  }, [night])
 
   const { scrollYProgress: openingProgress } = useScroll({
     target: openingRef,
@@ -51,19 +48,39 @@ export default function IntroPage() {
     offset: ['start end', 'start 0.35'],
   })
 
+  useEffect(() => {
+    if (reduced) return
+    const opening = openingRef.current
+    if (!opening) return
+    const sync = () => {
+      if (opening.getBoundingClientRect().top < -24) setShadeReady(true)
+    }
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    return () => window.removeEventListener('scroll', sync)
+  }, [reduced])
+
   return (
     <>
       <SiteHeader scene={reduced ? undefined : openingProgress} />
-      {reduced ? null : (
-        <Suspense fallback={null}>
-          <ParticleField openingRef={openingRef} shadeRef={shadeRef} night={night} />
-        </Suspense>
-      )}
-      <div className={reduced ? 'story-shade is-steady' : 'story-shade'} ref={shadeRef} aria-hidden="true">
-        <Suspense fallback={null}>
-          <PaperGradient animate={!reduced} />
-        </Suspense>
-      </div>
+      <IntroEffectsBoundary>
+        {reduced ? (
+          <div className="story-shade is-steady" aria-hidden="true" />
+        ) : (
+          <>
+            <Suspense fallback={null}>
+              <ParticleField openingRef={openingRef} shadeRef={shadeRef} night={night} />
+            </Suspense>
+            <div className="story-shade" ref={shadeRef} aria-hidden="true">
+              {shadeReady ? (
+                <Suspense fallback={null}>
+                  <PaperGradient key={theme} animate theme={theme} />
+                </Suspense>
+              ) : null}
+            </div>
+          </>
+        )}
+      </IntroEffectsBoundary>
       <main>
         <section className="opening" ref={openingRef}>
           <p className="kicker">Study week</p>
@@ -80,8 +97,8 @@ export default function IntroPage() {
             mode="fade"
           />
           <p className="opening-note">
-            The timer and the calendar open after you have an account.{' '}
-            <Link to="/signup">Create an account</Link> or <Link to="/login">log in</Link>.
+            {INTRO_OPENING_LEAD} <Link to={INTRO_GUEST_HREF}>{INTRO_GUEST_LABEL}</Link>,{' '}
+            <Link to="/signup">create an account</Link>, or <Link to="/login">log in</Link>.
           </p>
         </section>
 

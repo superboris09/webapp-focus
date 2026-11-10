@@ -1,0 +1,13 @@
+# Planning
+
+This module owns ProposeWeek, AcceptWeek, StartFocusSession, EndFocusSession, and RebalanceWeek.
+
+ProposeWeek, AcceptWeek, and RebalanceWeek are not implemented.
+
+StartFocusSession and EndFocusSession are stored in `backend/data/focus-sessions.json` in this process. There is no separate database service. A restart reloads the file. Login accounts stay in memory, so a saved student id matches a caller again only while that same id is signed in.
+
+Each session has `mode`: `work` or `pause`. `pause` is break mode, not a stopped clock. Omitted mode means `work`. An invalid mode is rejected. Start, read, and stop responses include `mode`.
+
+`GET /api/focus-sessions?range=week|month` lists one student's rows. `week` is a rolling 7 days and `month` is a rolling 30 days, measured from `startedAt`. The list is `{ sessions: [{ id, mode, durationSeconds, elapsedSeconds, startedAt, stoppedAt, status }] }`, newest first. A running row has `stoppedAt: null` and `elapsedSeconds` as time so far. A signed-in caller sees only their rows. No cookie returns `{ sessions: [] }` and does not list anonymous sessions. A missing or invalid range is `400`.
+
+A session started with a signed-in student stores that student's id. Reading or stopping an owned session requires that same student; anyone else gets not found. Anonymous sessions stay unattached and can still be started, read, and stopped without a cookie. Duration is a whole number of seconds from 1 through 359999 (99:59:59). Stopping a session that is already stopped returns that stopped session again. Remaining time is computed from `startedAt` when a running session is read. There is no tick loop.

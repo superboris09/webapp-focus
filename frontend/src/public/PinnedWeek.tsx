@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import { useScroll } from 'framer-motion'
 import SplitScrollText from './SplitScrollText'
-import { useScrollProgress } from '../useScrollProgress'
+import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useScrollProgress } from './useScrollProgress'
 
 const days = [
   { name: 'Mon', subject: 'Algebra', level: 'Hard', minutes: '90 min', lag: '36px' },
@@ -15,6 +16,7 @@ const days = [
 
 export default function PinnedWeek() {
   const stageRef = useRef<HTMLElement>(null)
+  const reduced = usePrefersReducedMotion()
   useScrollProgress(stageRef, 'pin')
   const { scrollYProgress } = useScroll({
     target: stageRef,
@@ -35,8 +37,8 @@ export default function PinnedWeek() {
             to={1}
           />
           <p>
-            The other days stay lighter. The open band is the three-hour buffer. Scroll back up and
-            the week returns to where it started.
+            The other days stay lighter. The open band is the three-hour buffer.
+            {reduced ? '' : ' Scroll back up and the week returns to where it started.'}
           </p>
         </div>
         <div className="week-sheet" aria-label="Sample week">
