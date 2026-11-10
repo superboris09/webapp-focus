@@ -1,0 +1,45 @@
+.timetable-page .week-calendar { margin-block: 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.timetable-page .week-calendar h2 { font: 500 2rem/1.2 var(--font-display); }
+.timetable-page .week-range { font-weight: 600; }
+.timetable-page .week-calendar .module-actions { margin-bottom: 1rem; }
+.timetable-page .week-calendar-help { color: var(--ink-soft); font-size: 0.9rem; }
+.timetable-page .week-navigation button, .timetable-page .week-calendar button[aria-pressed] { background: transparent; color: var(--ink); border-color: var(--line); }
+.timetable-page .week-calendar button[aria-pressed='true'] { background: var(--moss-wash); border-color: var(--moss); }
+.timetable-page .week-scroll { max-height: min(44rem, 75vh); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; border: 1px solid var(--line); margin-top: 1rem; }
+.timetable-page .week-headers, .timetable-page .week-columns { display: grid; grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr)); }
+.timetable-page .week-headers { position: sticky; top: 0; z-index: 2; background: var(--paper-raised); text-align: center; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.timetable-page .week-headers strong { padding: 0.75rem 0.2rem; overflow-wrap: anywhere; }
+.timetable-page .week-hours { position: relative; height: 1152px; font-size: 0.75rem; background: var(--paper-raised); }
+.timetable-page .week-hours span { position: absolute; left: 0.25rem; }
+.timetable-page .week-day { position: relative; min-width: 0; height: 1152px; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0, transparent 47px, var(--line) 47px, var(--line) 48px); }
+.timetable-page .week-day h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.timetable-page .week-day.week-today { background-color: var(--moss-wash); }
+.timetable-page .week-day .week-block { position: absolute; top: var(--block-top); height: max(1px, var(--block-height)); left: 2px; width: calc(100% - 4px); padding: 0 0.3rem; border-radius: 0; border: 1px solid var(--moss); background: var(--moss-wash); color: var(--ink); text-align: left; font-size: 0.8rem; overflow: hidden; }
+.timetable-page .week-block span, .timetable-page .week-block strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timetable-page .week-block:hover:not(:disabled), .timetable-page .week-block:focus-visible { border-color: var(--clay); z-index: 1; }
+.timetable-page .week-empty-day { display: none; }
+.timetable-page .learning-block-panel { padding: 1.5rem; margin: 1.5rem 0; background: var(--paper-raised); border: 1px solid var(--line); }
+.timetable-page .learning-block-panel h3 { font: 500 1.65rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.timetable-page .learning-block-panel p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.timetable-page .learning-block-panel textarea { width: 100%; padding: 0.85rem; font: inherit; resize: vertical; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
+.timetable-page .learning-block-panel textarea[aria-invalid='true'] { border-color: var(--clay); }
+.timetable-page .learning-block-panel :is(textarea, h3):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+.timetable-page .week-list-view { max-height: none; overflow: visible; scrollbar-gutter: auto; }
+.timetable-page .week-list-view .week-headers, .timetable-page .week-list-view .week-hours { display: none; }
+.timetable-page .week-list-view .week-columns { display: block; }
+.timetable-page .week-list-view .week-day { height: auto; padding: 1rem; border: 0; border-bottom: 1px solid var(--line); background-image: none; }
+.timetable-page .week-list-view .week-day h3 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 1rem; margin-top: 0; }
+.timetable-page .week-list-view .week-block { position: static; width: 100%; height: auto; min-height: 3rem; padding: 0.75rem; margin: 0.4rem 0; }
+.timetable-page .week-list-view .week-block :is(span, strong) { white-space: normal; overflow-wrap: anywhere; }
+.timetable-page .week-list-view .week-empty-day { display: block; color: var(--ink-soft); }
+@media (max-width: 50rem) {
+  .timetable-page .week-scroll { max-height: none; overflow: visible; scrollbar-gutter: auto; }
+  .timetable-page .week-headers, .timetable-page .week-hours { display: none; }
+  .timetable-page .week-columns { display: block; }
+  .timetable-page .week-day { height: auto; padding: 1rem; border: 0; border-bottom: 1px solid var(--line); background-image: none; }
+  .timetable-page .week-day h3 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 1rem; margin-top: 0; }
+  .timetable-page .week-day .week-block { position: static; width: 100%; height: auto; min-height: 3rem; padding: 0.75rem; margin: 0.4rem 0; }
+  .timetable-page .week-block :is(span, strong) { white-space: normal; overflow-wrap: anywhere; }
+  .timetable-page .week-empty-day { display: block; color: var(--ink-soft); }
+  .timetable-page .learning-block-panel { padding: 1rem; }
+}

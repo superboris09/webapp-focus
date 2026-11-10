@@ -16,11 +16,12 @@ import SiteHeader from '../shell/SiteHeader'
 import App from '../shell/App'
 import { documentTitle } from '../shell/documentTitle'
 import * as reducedMotion from '../public/usePrefersReducedMotion'
+import UpcomingExams from './UpcomingExams'
 
 const id = '00000000-0000-4000-8000-000000000001'
 let store: ModuleStore
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
 beforeEach(async () => {
   const data = new Map<string, string>()
@@ -54,6 +55,7 @@ describe('Timetable und Demo verwenden dieselben Modulansichten', () => {
       for (const text of ['Mathematik', '28.02.2027', '5,5', 'Prüfungsversuch 2', 'Schwer']) expect(html).toContain(text)
       expect(html).toContain(`href="${navigation.detail(id)}"`)
       expect(html).toContain(`href="${navigation.edit(id)}"`)
+      expect(html).toContain('aria-label="Modul Mathematik löschen"')
     })
 
     it(`${name}: Detailseite zeigt das gespeicherte Modul`, async () => {
@@ -64,6 +66,7 @@ describe('Timetable und Demo verwenden dieselben Modulansichten', () => {
       expect(html).toContain('Mathematik')
       expect(html).toContain(`href="${navigation.edit(id)}"`)
       expect(html).toContain(`href="${navigation.overview}"`)
+      expect(html).toContain('aria-label="Modul Mathematik löschen"')
     })
 
     it(`${name}: Bearbeiten übernimmt die Werte und das richtige Abbrechen-Ziel`, async () => {
@@ -116,6 +119,41 @@ describe('Timetable und Demo verwenden dieselben Modulansichten', () => {
 })
 
 describe('Einbindung in die Focus-Navigation', () => {
+  it('zeigt heute fällige Prüfungen mit Datum und CP aus dem gemeinsamen Zustand', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 1, 28, 12))
+    await createModule()
+    const html = render(createElement(UpcomingExams))
+    for (const text of ['Kommende Prüfungen', 'Mathematik', '28.02.2027', '5,5 CP', 'Heute']) expect(html).toContain(text)
+    expect(html).toContain(`href="/timetable/modules/${id}"`)
+    expect(html).toMatch(/datetime="2027-02-28"/i)
+  })
+
+  it('aktualisiert die Prüfungsübersicht nach Bearbeitung und Löschung ohne zweiten Datenbestand', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 1, 27, 23, 59))
+    await createModule()
+    expect(render(createElement(UpcomingExams))).toContain('In 1 Tag')
+    await store.update(id, { name: 'Physik', examDate: '2027-03-01', creditPoints: 6, examAttempt: 1, difficulty: 'easy' })
+    const updated = render(createElement(UpcomingExams))
+    expect(updated).toContain('Physik')
+    expect(updated).toContain('In 2 Tagen')
+    expect(updated).not.toContain('Mathematik')
+    await store.remove(id)
+    expect(render(createElement(UpcomingExams))).toContain('Keine kommenden Prüfungen eingetragen')
+  })
+
+  it('zeigt vergangene und fehlende Termine nicht als kommende Prüfungen, erhält aber die Module', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 2, 1))
+    await createModule()
+    expect(render(createElement(UpcomingExams))).not.toContain('Mathematik')
+    expect(render(createElement(ModulesPage))).toContain('Mathematik')
+    await store.update(id, { name: 'Ohne Termin', examDate: null, creditPoints: 5, examAttempt: 1, difficulty: 'medium' })
+    expect(render(createElement(UpcomingExams))).toContain('Keine kommenden Prüfungen eingetragen')
+    expect(render(createElement(ModulesPage))).toContain('Ohne Termin')
+  })
+
   it('zeigt Timetable im echten Dashboard als verfügbar und Notes weiterhin gesperrt', () => {
     vi.spyOn(reducedMotion, 'usePrefersReducedMotion').mockReturnValue(true)
     const html = render(createElement(App), '/dashboard')

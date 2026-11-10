@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { ModuleDifficulty, StudyModule } from '../../modules/module.types'
 import { demoModuleNavigation, type ModuleNavigation } from '../../modules/moduleNavigation'
+import DeleteModuleButton from './DeleteModuleButton'
 
 export const difficultyLabels: Record<ModuleDifficulty, string> = { easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' }
 
@@ -22,6 +23,7 @@ export default function ModuleList({ modules, navigation = demoModuleNavigation 
       <div className="module-actions">
         <Link to={navigation.detail(module.id)}>Details anzeigen</Link>
         <Link to={navigation.edit(module.id)}>Bearbeiten</Link>
+        <DeleteModuleButton module={module} />
       </div>
     </li>)}
   </ul>

@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import DeleteModuleButton from '../../components/modules/DeleteModuleButton'
 import { difficultyLabels, formatExamDate } from '../../components/modules/ModuleList'
 import { useModules } from '../../modules/useModules'
 import { demoModuleNavigation, type ModuleNavigation } from '../../modules/moduleNavigation'
@@ -12,6 +13,7 @@ export function ModuleNotFound({ navigation = demoModuleNavigation }: { navigati
 
 export default function ModuleDetailPage({ navigation = demoModuleNavigation }: { navigation?: ModuleNavigation }) {
   const { moduleId } = useParams()
+  const navigate = useNavigate()
   const { modules } = useModules()
   const module = modules.find(item => item.id === moduleId)
   if (!module) return <ModuleNotFound navigation={navigation} />
@@ -26,6 +28,7 @@ export default function ModuleDetailPage({ navigation = demoModuleNavigation }: 
     <div className="module-actions">
       <Link className="module-button" to={navigation.edit(module.id)}>Modul bearbeiten</Link>
       <Link to={navigation.overview}>Zur Modulübersicht</Link>
+      <DeleteModuleButton module={module} onDeleted={() => navigate(navigation.overview)} />
     </div>
   </section>
 }
