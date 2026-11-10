@@ -7,9 +7,10 @@ type Props = {
   initialModule?: StudyModule
   busy: boolean
   onSave: (input: ModuleInput) => Promise<void>
+  cancelTo?: string
 }
 
-export default function ModuleForm({ initialModule, busy, onSave }: Props) {
+export default function ModuleForm({ initialModule, busy, onSave, cancelTo = '/demo/modules' }: Props) {
   const [values, setValues] = useState(() => ({
     name: initialModule?.name ?? '', examDate: initialModule?.examDate ?? '',
     creditPoints: initialModule ? String(initialModule.creditPoints) : '',
@@ -42,7 +43,7 @@ export default function ModuleForm({ initialModule, busy, onSave }: Props) {
   }
 
   function fieldError(field: string) {
-    return errors[field] ? <span className="focus-demo-field-error" id={`module-${field}-error`}>{errors[field]}</span> : null
+    return errors[field] ? <span className="module-field-error" id={`module-${field}-error`}>{errors[field]}</span> : null
   }
 
   function accessibility(field: string) {
@@ -50,8 +51,8 @@ export default function ModuleForm({ initialModule, busy, onSave }: Props) {
       'aria-describedby': errors[field] ? `module-${field}-error` : undefined }
   }
 
-  return <form className="focus-demo-form" onSubmit={submit} noValidate>
-    {(Object.keys(errors).length > 0 || saveError) && <div className="focus-demo-error" role="alert" tabIndex={-1} ref={alertRef}>
+  return <form className="module-form" onSubmit={submit} noValidate>
+    {(Object.keys(errors).length > 0 || saveError) && <div className="module-error" role="alert" tabIndex={-1} ref={alertRef}>
       {saveError || 'Bitte prüfe die markierten Felder.'}
       {saveError && <p>Deine Eingaben bleiben erhalten. Du kannst das Speichern erneut versuchen.</p>}
     </div>}
@@ -83,6 +84,6 @@ export default function ModuleForm({ initialModule, busy, onSave }: Props) {
       {fieldError('difficulty')}
       <button type="submit">{busy ? 'Bitte warten …' : initialModule ? 'Änderungen speichern' : 'Modul erstellen'}</button>
     </fieldset>
-    <Link to="/demo/modules">Abbrechen und zur Übersicht</Link>
+    <Link to={cancelTo}>Abbrechen und zur Übersicht</Link>
   </form>
 }

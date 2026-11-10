@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
 }
 
 export function documentTitle(pathname: string) {
+  if (pathname === '/timetable' || pathname.startsWith('/timetable/')) return 'Timetable · Focus'
   if (pathname === '/demo' || pathname.startsWith('/demo/')) return 'Module · Focus Demo'
   return TITLES[pathname] ?? 'Page not found · Focus'
 }

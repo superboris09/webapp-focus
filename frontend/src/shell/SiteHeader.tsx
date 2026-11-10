@@ -17,6 +17,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const dark = theme === 'dark'
   const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
+  const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
@@ -106,6 +107,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         </Link>
         <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
           Timer
+        </Link>
+        <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
+          Timetable
         </Link>
         {student ? (
           <>

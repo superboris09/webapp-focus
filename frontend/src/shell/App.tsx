@@ -14,6 +14,10 @@ import TermsPage from '../public/TermsPage'
 import { documentTitle } from './documentTitle'
 import NotFoundPage from './NotFoundPage'
 import { useScrollRestoration } from './useScrollRestoration'
+import { ModuleProvider } from '../modules/ModuleProvider'
+import { timetableModuleNavigation } from '../modules/moduleNavigation'
+import TimetableLayout from '../timetable/TimetableLayout'
+import TimetablePage from '../timetable/TimetablePage'
 
 export default function App() {
   const { pathname } = useLocation()
@@ -34,24 +38,33 @@ export default function App() {
   }, [])
 
   return (
-    <Routes>
-      <Route path="/" element={<IntroPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
-      <Route path="/timer" element={<TimerPage />} />
-      <Route path="/focus" element={<TimerPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/terms" element={<TermsPage />} />
-      <Route path="/contact" element={<ContactPage />} />
-      <Route path="/demo" element={<DemoLayout />}>
-        <Route index element={<Navigate to="modules" replace />} />
-        <Route path="modules" element={<ModulesPage />} />
-        <Route path="modules/new" element={<ModuleEditorPage />} />
-        <Route path="modules/:moduleId" element={<ModuleDetailPage />} />
-        <Route path="modules/:moduleId/edit" element={<ModuleEditorPage />} />
-        <Route path="*" element={<Navigate to="/demo/modules" replace />} />
-      </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <ModuleProvider>
+      <Routes>
+        <Route path="/" element={<IntroPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/timer" element={<TimerPage />} />
+        <Route path="/focus" element={<TimerPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/timetable" element={<TimetableLayout />}>
+          <Route index element={<TimetablePage />} />
+          <Route path="modules/new" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage navigation={timetableModuleNavigation} />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
+          <Route path="*" element={<Navigate to="/timetable" replace />} />
+        </Route>
+        <Route path="/demo" element={<DemoLayout />}>
+          <Route index element={<Navigate to="modules" replace />} />
+          <Route path="modules" element={<ModulesPage />} />
+          <Route path="modules/new" element={<ModuleEditorPage />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage />} />
+          <Route path="*" element={<Navigate to="/demo/modules" replace />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </ModuleProvider>
   )
 }

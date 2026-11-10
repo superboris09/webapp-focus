@@ -1,0 +1,26 @@
+.timetable-page { max-width: 72rem; margin: 0 auto; padding: 3rem 2rem 5rem; color: var(--ink); }
+.timetable-page .timetable-heading { border-bottom: 1px solid var(--line); padding-bottom: 2rem; }
+.timetable-page .timetable-heading h1 { max-width: 15ch; margin: 0.5rem 0 1rem; font: 500 clamp(2.6rem, 6vw, 4.8rem)/1.06 var(--font-display); letter-spacing: -0.035em; }
+.timetable-page .timetable-lead { max-width: 42rem; color: var(--ink-soft); font-size: 1.15rem; }
+.timetable-page .timetable-nav { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; padding-top: 0.5rem; }
+.timetable-page .timetable-storage { margin-top: 1.5rem; padding: 1rem 1.25rem; background: var(--moss-wash); border-left: 3px solid var(--moss); }
+.timetable-page .timetable-storage strong { color: var(--moss); }
+.timetable-page .timetable-storage p { margin: 0.5rem 0 0; }
+.timetable-page section > h1 { font: 500 2rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.timetable-page .module-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem; margin-top: 1.75rem; }
+.timetable-page .module-card { border-radius: 0; border-top: 3px solid var(--clay); padding: 1.5rem; }
+.timetable-page .module-card h2 { font: 500 1.65rem/1.2 var(--font-display); }
+.timetable-page .module-card h2 a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.timetable-page .module-card p { color: var(--ink-soft); }
+.timetable-page .module-actions { padding-top: 0.5rem; }
+.timetable-page .module-toolbar button { background: transparent; color: var(--ink); border-color: var(--line); }
+.timetable-page .module-button, .timetable-page .module-form button { border-radius: 2rem; padding-inline: 1.5rem; }
+.timetable-page .module-button:hover, .timetable-page .module-form button:hover:not(:disabled) { background: var(--clay); border-color: var(--clay); }
+.timetable-page .module-form fieldset { border: 0; border-top: 1px solid var(--line); padding: 1.5rem 0; gap: 0.75rem; }
+.timetable-page .module-form legend { padding-right: 1rem; color: var(--ink-soft); }
+.timetable-page .module-form input, .timetable-page .module-form select { border-radius: 0; border-color: var(--line); padding: 0.85rem; }
+.timetable-page .module-form [aria-invalid='true'] { border-color: var(--clay); }
+@media (max-width: 40rem) {
+  .timetable-page { padding: 2rem 1rem 3rem; }
+  .timetable-page .module-card { padding: 1rem; }
+}

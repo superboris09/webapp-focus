@@ -10,6 +10,8 @@ import {
   applyFeatureInput,
   heroPan,
   puppySchedule,
+  featureAction,
+  TIMETABLE_HREF,
 } from './dashboardHub'
 
 describe('dashboard access', () => {
@@ -31,7 +33,17 @@ describe('dashboard access', () => {
 })
 
 describe('feature menu', () => {
-  it('lists Pomodoro first and keeps the later features visible but locked', () => {
+  it('opens Timetable with Enter or Space and names its screenreader action', () => {
+    const timetable = FEATURE_MENU.find(item => item.id === 'timetable')!
+    for (const key of ['Enter', ' ']) {
+      expect(applyFeatureInput('timetable', { type: 'key', key })).toEqual({
+        focusId: 'timetable', navigateTo: '/timetable', soon: false,
+      })
+    }
+    expect(featureAction(timetable)).toBe('Open Timetable')
+    expect(featureAction(FEATURE_MENU[0])).toBe('Open timer')
+  })
+  it('lists Pomodoro first, enables Timetable and keeps the other features locked', () => {
     expect(FEATURE_MENU.map((item) => item.id)).toEqual(['pomodoro', 'timetable', 'notes', 'quiz', 'chat'])
     expect(FEATURE_MENU.map((item) => item.label)).toEqual(['Pomodoro', 'Timetable', 'Notes', 'Quiz', 'Chat'])
     expect(FEATURE_MENU[0]).toEqual({
@@ -40,7 +52,10 @@ describe('feature menu', () => {
       available: true,
       href: POMODORO_HREF,
     })
-    expect(FEATURE_MENU.filter((item) => item.id !== 'pomodoro').every((item) => !item.available)).toBe(true)
+    expect(FEATURE_MENU.find(item => item.id === 'timetable')).toEqual({
+      id: 'timetable', label: 'Timetable', available: true, href: TIMETABLE_HREF,
+    })
+    expect(FEATURE_MENU.filter((item) => !['pomodoro', 'timetable'].includes(item.id)).every((item) => !item.available)).toBe(true)
     expect(INITIAL_FEATURE_ID).toBe('pomodoro')
   })
 

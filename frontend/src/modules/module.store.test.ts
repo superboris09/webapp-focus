@@ -27,6 +27,28 @@ function setup() {
 }
 
 describe('Gemeinsamer Modulzustand', () => {
+  it('teilt erfolgreiche Änderungen und Fehler zwischen mehreren Ansichten', async () => {
+    const { store, repository } = setup()
+    const timetable: ReturnType<typeof store.getSnapshot>[] = []
+    const demo: ReturnType<typeof store.getSnapshot>[] = []
+    const unsubscribeTimetable = store.subscribe(() => timetable.push(store.getSnapshot()))
+    const unsubscribeDemo = store.subscribe(() => demo.push(store.getSnapshot()))
+    await store.ensureLoaded()
+    await store.create(input)
+    assert.equal(timetable.at(-1), demo.at(-1))
+    assert.deepEqual(demo.at(-1)!.modules, [module])
+    await store.update(module.id, { ...input, name: 'Physik' })
+    assert.equal(timetable.at(-1)!.modules[0].name, 'Physik')
+    assert.equal(timetable.at(-1), demo.at(-1))
+    const error = new ModuleStorageError('Speicher voll')
+    repository.update = async () => { throw error }
+    await assert.rejects(store.update(module.id, input), cause => cause === error)
+    assert.equal(timetable.at(-1)!.error, error)
+    assert.equal(timetable.at(-1), demo.at(-1))
+    assert.equal(demo.at(-1)!.modules[0].name, 'Physik')
+    unsubscribeTimetable()
+    unsubscribeDemo()
+  })
   it('lädt initial nur einmal und unterstützt explizites erneutes Laden', async () => {
     const { store, repository } = setup()
     let reads = 0

@@ -1,23 +1,8 @@
 .focus-demo { min-height: 100vh; color: var(--ink); background: var(--paper); }
 .focus-demo .focus-demo-header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--line); }
-.focus-demo nav, .focus-demo .focus-demo-actions, .focus-demo .focus-demo-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.focus-demo nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .focus-demo .focus-demo-main { max-width: 64rem; margin: 0 auto; padding: 1.5rem; }
 .focus-demo .focus-demo-notice { padding: 1rem; border: 2px solid var(--clay); border-radius: 0.5rem; margin-bottom: 1.5rem; }
-.focus-demo .focus-demo-notice p { margin-bottom: 0; }
+.focus-demo .focus-demo-notice p:last-child { margin-bottom: 0; }
 .focus-demo h1 { font-size: 2rem; overflow-wrap: anywhere; }
 .focus-demo h2 { font-size: 1.3rem; overflow-wrap: anywhere; }
-.focus-demo .focus-demo-module-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
-.focus-demo .focus-demo-card { padding: 1.25rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 0.5rem; }
-.focus-demo button, .focus-demo .focus-demo-button { display: inline-block; padding: 0.65rem 1rem; border: 1px solid var(--ink); border-radius: 0.35rem; font: inherit; color: var(--paper-raised); background: var(--ink); cursor: pointer; text-decoration: none; }
-.focus-demo button:disabled { opacity: 0.6; cursor: wait; }
-.focus-demo .focus-demo-error { padding: 1rem; border: 2px solid var(--clay); margin: 1rem 0; }
-.focus-demo .focus-demo-field-error { color: var(--clay); }
-.focus-demo .focus-demo-form { max-width: 36rem; }
-.focus-demo fieldset { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 1rem; min-width: 0; border: 1px solid var(--line); }
-.focus-demo label { margin-top: 0.5rem; font-weight: 600; }
-.focus-demo input, .focus-demo select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--ink-soft); border-radius: 0.25rem; font: inherit; color: var(--ink); background: var(--paper-raised); }
-.focus-demo input[aria-invalid='true'], .focus-demo select[aria-invalid='true'] { border: 2px solid var(--clay); }
-.focus-demo fieldset button { margin-top: 1rem; }
-.focus-demo .focus-demo-details dt { font-weight: 600; }
-.focus-demo .focus-demo-details dd { margin: 0.25rem 0 1rem; }
-.focus-demo :is(a, button, input, select):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
