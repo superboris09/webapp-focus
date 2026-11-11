@@ -2,9 +2,11 @@
 
 This module stores a student's documents and builds private previews for them. It is mounted from `src/app.ts` in the same process as identity and planning.
 
-Metadata goes through `NoteRepository`. The shipped implementation is in memory. It does not choose SQLite or Postgres, and it does not persist accounts. A restart drops the rows.
+Metadata goes through `NoteRepository`. The process default is `SqliteNoteRepository`, which reads and writes the `notes` table created by migration `0003_notes.sql`. SQL stays in that adapter. `MemoryNoteRepository` remains for tests that do not need a database. `0003` already stores status, preview flags, size, checksum, and `deleted_at`, so this branch does not add another migration.
 
-Before the process accepts requests, `prepare()` sweeps `backend/data/notes/`. A `{studentId}/{documentId}/` folder is kept only when `repository.get` returns a live row. With the in-memory repository that means every folder is an orphan, so the sweep deletes the uploaded files. That is intentional until a persistent repository keeps the rows across restarts. The same sweep then removes only true orphans. Set `NOTES_ORPHAN_SWEEP=0` to turn the sweep off (`false`, `off`, and `no` also disable it). Any other value, including leaving it unset, leaves it on.
+Before the process accepts requests, `prepare()` sweeps `backend/data/notes/`. A `{studentId}/{documentId}/` folder is kept only when `repository.get` returns a live row. With SQLite that means a restart keeps uploaded files whose rows are still in the database file, and the sweep deletes only real orphans (including a folder left behind when unlinking failed after a soft delete). Set `NOTES_ORPHAN_SWEEP=0` to turn the sweep off (`false`, `off`, and `no` also disable it). Any other value, including leaving it unset, leaves it on.
+
+`topicId` on an upload is stored when it is a UUID. `0003_notes.sql` has no topics table, so the server cannot yet check that the topic belongs to the signed-in student. A non-UUID `topicId` is still rejected.
 
 Deleting a document marks the metadata row deleted first, so a read is `not_found` immediately, then unlinks the folder. A failed unlink is logged and left for the next startup sweep. The sweep does not follow symlinks, and it only removes a real directory whose resolved path is inside the notes root.
 

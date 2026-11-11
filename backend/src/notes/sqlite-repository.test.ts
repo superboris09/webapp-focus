@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, it } from 'node:test'
+
+import type { NoteDocument } from './domain'
+import { resetLibreOfficeGate } from './libreoffice'
+import { openNotesService } from './service'
+import { SqliteNoteRepository } from './sqlite-repository'
+import { migrate } from '../storage/migrate'
+import { migrationsDirectory } from '../storage/paths'
+import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
+
+const STUDENT = '00000000-0000-4000-8000-0000000000c1'
+const OTHER = '00000000-0000-4000-8000-0000000000c2'
+const DOCUMENT = '00000000-0000-4000-8000-0000000000d1'
+const ORPHAN = '00000000-0000-4000-8000-0000000000d2'
+
+function note(id = DOCUMENT, studentId = STUDENT): NoteDocument {
+  return {
+    id,
+    studentId,
+    topicId: null,
+    originalName: 'lecture.pdf',
+    storedName: 'original.pdf',
+    ext: 'pdf',
+    mime: 'application/pdf',
+    sizeBytes: 8,
+    checksumSha256: 'abc',
+    status: 'processing',
+    pageCount: null,
+    thumbAvailable: false,
+    previewPdfAvailable: false,
+    previewSource: null,
+    createdAt: '2026-11-11T07:00:00.000Z',
+    updatedAt: '2026-11-11T07:00:00.000Z',
+    deletedAt: null,
+  }
+}
+
+describe('sqlite note repository', () => {
+  const directories: string[] = []
+
+  afterEach(async () => {
+    resetLibreOfficeGate()
+    await Promise.all(directories.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+  })
+
+  it('isolates rows by student and hides a soft delete', async () => {
+    const db = await openMigrated()
+    try {
+      insertAccount(db, STUDENT, 'ada')
+      insertAccount(db, OTHER, 'grace')
+      const repository = new SqliteNoteRepository(db)
+      const owned = note()
+      await repository.insert(owned)
+      assert.equal((await repository.get(OTHER, owned.id))?.id, undefined)
+      assert.deepEqual(await repository.list(OTHER), [])
+      assert.equal(
+        await repository.update(OTHER, owned.id, {
+          status: 'ready',
+          pageCount: 2,
+          thumbAvailable: true,
+          previewPdfAvailable: false,
+          previewSource: 'pdf',
+          updatedAt: '2026-11-11T08:00:00.000Z',
+        }),
+        null,
+      )
+      assert.equal((await repository.get(STUDENT, owned.id))?.status, 'processing')
+      const removed = await repository.softDelete(STUDENT, owned.id, '2026-11-11T09:00:00.000Z')
+      assert.equal(removed?.deletedAt, '2026-11-11T09:00:00.000Z')
+      assert.equal(await repository.get(STUDENT, owned.id), null)
+      assert.deepEqual(await repository.list(STUDENT), [])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('keeps an uploaded file across a reopen and deletes only real orphans', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'notes-sqlite-restart-'))
+    directories.push(directory)
+    const dbPath = join(directory, 'app.db')
+    const notesRoot = join(directory, 'notes')
+    const first = openSqliteDatabase(dbPath)
+    migrate(first, migrationsDirectory)
+    insertAccount(first, STUDENT, 'ada')
+    await new SqliteNoteRepository(first).insert(note())
+    await writeOriginal(notesRoot, STUDENT, DOCUMENT, 'kept')
+    await writeOriginal(notesRoot, OTHER, ORPHAN, 'orphan')
+    first.close()
+
+    const second = openSqliteDatabase(dbPath)
+    try {
+      const reopened = new SqliteNoteRepository(second)
+      const service = openNotesService({
+        rootDir: notesRoot,
+        repository: reopened,
+        tools: {
+          async pdfToPng() {
+            throw new Error('unused')
+          },
+          async officeToPdf() {
+            throw new Error('unused')
+          },
+          async rasterToPng() {
+            throw new Error('unused')
+          },
+        },
+      })
+      await service.prepare({ NOTES_ORPHAN_SWEEP: '1' }, async () => {
+        const error = new Error('missing') as NodeJS.ErrnoException
+        error.code = 'ENOENT'
+        throw error
+      })
+      const saved = await reopened.get(STUDENT, DOCUMENT)
+      assert.equal(saved?.originalName, 'lecture.pdf')
+      assert.equal(saved?.status, 'processing')
+      assert.equal(await readFile(join(notesRoot, STUDENT, DOCUMENT, 'original.pdf'), 'utf8'), 'kept')
+      assert.equal(existsSync(join(notesRoot, OTHER, ORPHAN)), false)
+      assert.equal(existsSync(join(notesRoot, OTHER)), false)
+    } finally {
+      second.close()
+    }
+  })
+
+  async function openMigrated(): Promise<SqliteDatabase> {
+    const directory = await mkdtemp(join(tmpdir(), 'notes-sqlite-'))
+    directories.push(directory)
+    const db = openSqliteDatabase(join(directory, 'app.db'))
+    migrate(db, migrationsDirectory)
+    return db
+  }
+})
+
+function insertAccount(db: SqliteDatabase, id: string, name: string): void {
+  db.run(
+    `INSERT INTO accounts (
+       id, username, username_key, email, email_key, password_hash, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, name, name, `${name}@example.com`, `${name}@example.com`, 'scrypt$s$k', '2026-11-11T07:00:00.000Z'],
+  )
+}
+
+async function writeOriginal(root: string, studentId: string, documentId: string, body: string): Promise<void> {
+  const dir = join(root, studentId, documentId)
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'original.pdf'), body)
+}

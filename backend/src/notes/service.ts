@@ -153,6 +153,7 @@ async function commitCandidates(
       await removeDocumentDir(rootDir, studentId, id).catch(() => undefined)
       throw error
     }
+    // topicId is not checked against an owned topic: migration 0003 has no topics table.
     const document: NoteDocument = {
       id,
       studentId,
