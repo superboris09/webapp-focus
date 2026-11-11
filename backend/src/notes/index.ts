@@ -3,8 +3,9 @@
  *
  * Document bytes are files under backend/data/notes/{studentId}/{documentId}/.
  * Metadata goes through NoteRepository. The process-local memory repository is
- * the stand-in until a database is chosen. Accounts stay in memory too, so a
- * restart orphans the files until that later persistence lands.
+ * the stand-in until a database is chosen. Accounts stay in memory too. On
+ * startup the orphan sweep therefore deletes every notes folder. That is
+ * intentional until a persistent repository keeps the rows.
  *
  * Uploads and previews are implemented. Topics, progress, study sessions, and
  * share links are not.
@@ -24,6 +25,8 @@ export const notes = {
   implemented: true,
   uploadDocuments: notesService.upload,
   getDocument: notesService.getDocument,
+  deleteDocument: notesService.deleteDocument,
+  prepare: notesService.prepare,
   whenIdle: notesService.whenIdle,
 } as const
 

@@ -5,14 +5,22 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { isPdf } from './sniff'
+import {
+  currentLibreOfficeGate,
+  isLibreOfficeBlockReason,
+  LIBREOFFICE_VERSION_TIMEOUT_MS,
+  type VersionProbe,
+} from './libreoffice'
 import { renderTypographicPng, scalePngBytes } from './png'
+import { isPdf } from './sniff'
 
 export const SOFFICE_TIMEOUT_MS = 60_000
 export const PDF_TOOL_TIMEOUT_MS = 30_000
 
+const OFFICE_EXTENSIONS = new Set(['docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt', 'odt', 'ods', 'odp'])
+
 export class PreviewToolError extends Error {
-  constructor(readonly code: 'missing' | 'failed' | 'timeout') {
+  constructor(readonly code: 'missing' | 'failed' | 'timeout' | 'libreoffice_missing' | 'libreoffice_version_unparsed' | 'libreoffice_version_too_old') {
     super(code)
     this.name = 'PreviewToolError'
   }
@@ -167,10 +175,17 @@ export function createDefaultTools(exec: CommandExecutor = spawnCommand): Previe
     },
 
     async officeToPdf(inputPath, pdfPath) {
+      const gate = currentLibreOfficeGate()
+      if (!gate.allowed) {
+        const reason = isLibreOfficeBlockReason(gate.reason) ? gate.reason : 'libreoffice_version_unparsed'
+        throw new PreviewToolError(reason)
+      }
+      const ext = extensionOfPath(inputPath)
+      // LibreOffice's PDF import is the vulnerable surface. Only Office and ODF reach soffice.
+      if (!OFFICE_EXTENSIONS.has(ext)) throw new PreviewToolError('failed')
       const work = await mkdtemp(join(tmpdir(), 'focus-notes-lo-'))
       const profile = await mkdtemp(join(tmpdir(), 'focus-notes-profile-'))
       try {
-        const ext = extensionOfPath(inputPath)
         const source = join(work, `source.${ext}`)
         const outDir = join(work, 'out')
         await copyFile(inputPath, source)
@@ -371,4 +386,30 @@ async function readNoFollow(filePath: string): Promise<Buffer> {
 
 function isEnoent(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
+/** One `soffice --version` (then `libreoffice`) with a timeout. Never throws. */
+export async function versionProbeFromExec(exec: CommandExecutor): Promise<VersionProbe> {
+  const soffice = await readVersion(exec, 'soffice')
+  if (soffice.status !== 'missing') return soffice
+  return readVersion(exec, 'libreoffice')
+}
+
+async function readVersion(exec: CommandExecutor, command: string): Promise<VersionProbe> {
+  try {
+    const result = await exec({
+      command,
+      args: ['--version'],
+      cwd: tmpdir(),
+      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', LANG: 'C' },
+      timeoutMs: LIBREOFFICE_VERSION_TIMEOUT_MS,
+      isolateNetwork: false,
+    })
+    if (result.code !== 0) return { status: 'unparsed' }
+    return { status: 'ok', stdout: result.stdout }
+  } catch (error) {
+    if (error instanceof PreviewToolError) return { status: 'unparsed' }
+    if (isEnoent(error)) return { status: 'missing' }
+    return { status: 'unparsed' }
+  }
 }

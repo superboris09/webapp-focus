@@ -2,7 +2,11 @@
 
 This module stores a student's documents and builds private previews for them. It is mounted from `src/app.ts` in the same process as identity and planning.
 
-Metadata goes through `NoteRepository`. The shipped implementation is in memory. It does not choose SQLite or Postgres, and it does not persist accounts. A restart drops the rows. Files already written under `backend/data/notes/` stay on disk and are not reattached, because the student ids that owned them lived only in memory. The database choice, durable accounts, and a reaper for those leftover directories are a later change.
+Metadata goes through `NoteRepository`. The shipped implementation is in memory. It does not choose SQLite or Postgres, and it does not persist accounts. A restart drops the rows.
+
+Before the process accepts requests, `prepare()` sweeps `backend/data/notes/`. A `{studentId}/{documentId}/` folder is kept only when `repository.get` returns a live row. With the in-memory repository that means every folder is an orphan, so the sweep deletes the uploaded files. That is intentional until a persistent repository keeps the rows across restarts. The same sweep then removes only true orphans. Set `NOTES_ORPHAN_SWEEP=0` to turn the sweep off (`false`, `off`, and `no` also disable it). Any other value, including leaving it unset, leaves it on.
+
+Deleting a document marks the metadata row deleted first, so a read is `not_found` immediately, then unlinks the folder. A failed unlink is logged and left for the next startup sweep. The sweep does not follow symlinks, and it only removes a real directory whose resolved path is inside the notes root.
 
 Topics, reading progress, study sessions, and share links are not in this slice. `topicId` on an upload is stored when it is a UUID, and it is not checked against a topic the student owns.
 
@@ -50,7 +54,11 @@ An in-process queue runs after the upload response. A document starts as `proces
 | Office and OpenDocument | LibreOffice `soffice --headless --convert-to pdf`, then the PDF thumbnail. |
 | iWork (`pages`, `numbers`, `key`) | Embedded preview, in order: `QuickLook/Thumbnail.jpg`, `QuickLook/Preview.pdf`, `preview.jpg`, `preview-micro.jpg`, `preview-web.jpg`. LibreOffice is not used. |
 
-LibreOffice gets its own user-profile directory, a 60 second timeout, and a private working directory. The command is an argument array, not a shell string. When `unshare` can create a network namespace, the conversion runs there. If that namespace cannot be created, the conversion runs once more without it. A missing tool or a failed conversion sets `preview_failed`.
+LibreOffice is used only for Office and OpenDocument files. PDFs go to Poppler, and iWork uses its embedded preview. The conversion does not ask LibreOffice to import a PDF. Each conversion gets a private user-profile directory (`-env:UserInstallation`), a 60 second timeout, and a private working directory. The command is an argument array, not a shell string. When `unshare` can create a network namespace, the conversion runs there. If that namespace cannot be created, the conversion runs once more without it. A missing tool or a failed conversion sets `preview_failed`.
+
+At startup the process runs `soffice --version` once, with a 15 second timeout, and caches the parsed version. Office and OpenDocument previews require LibreOffice `>= 26.2.5` (`NOTES_LIBREOFFICE_MIN_VERSION`, default `26.2.5`). That release fixes CVE-2026-63273 and CVE-2026-63274, heap overflows in LibreOffice's PDF import. Below the minimum, or when `soffice` is missing or the version cannot be parsed, those previews go straight to `preview_failed`. The log line uses a stable reason: `libreoffice_missing`, `libreoffice_version_unparsed`, or `libreoffice_version_too_old`. PDF, image, text, and iWork previews are unchanged. A bad version probe does not stop the server.
+
+Distro packages sometimes backport those fixes and keep an older version number, so this check cannot see the patch. Ubuntu 22.04's fix is `1:7.3.7-0ubuntu0.22.04.13` and Debian 13's is `4:25.2.3-2+deb13u7`, both of which report a version below 26.2.5. Set `NOTES_LIBREOFFICE_ALLOW_PATCHED=1` only when you know that build contains the fix. The variable does not help when `soffice` is missing or its version line cannot be parsed.
 
 ## Local preview tools
 
@@ -71,4 +79,4 @@ macOS:
 brew install libreoffice poppler ffmpeg
 ```
 
-LibreOffice should be available as `soffice` (or `libreoffice`) on `PATH`.
+LibreOffice should be available as `soffice` (or `libreoffice`) on `PATH`, at version 26.2.5 or newer unless `NOTES_LIBREOFFICE_ALLOW_PATCHED=1` is set for a backported distro build.

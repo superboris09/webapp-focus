@@ -14,10 +14,12 @@ import {
   type NoteDocument,
   type UploadFileError,
 } from './domain'
+import { evaluateLibreOfficeProbe, logLibreOfficeGate, setLibreOfficeGate } from './libreoffice'
 import { PreviewQueue, runPreview, type PreviewDeps } from './preview'
 import { MemoryNoteRepository, type NoteRepository } from './repository'
 import { commitOriginal, removeDocumentDir, usageBytes } from './storage'
-import { createDefaultTools, type PreviewTools } from './tools'
+import { deleteNoteDocument, orphanSweepEnabled, sweepOrphanFolders } from './sweep'
+import { createDefaultTools, spawnCommand, versionProbeFromExec, type CommandExecutor, type PreviewTools } from './tools'
 import { parseUpload, type UploadCandidate } from './upload'
 
 export type UploadResponse =
@@ -27,6 +29,8 @@ export type UploadResponse =
 export type NotesService = {
   upload(studentId: string, headers: IncomingHttpHeaders, stream: Readable): Promise<UploadResponse>
   getDocument(studentId: string, documentId: string): Promise<DocumentView | null>
+  deleteDocument(studentId: string, documentId: string): Promise<boolean>
+  prepare(env?: NodeJS.ProcessEnv, exec?: CommandExecutor): Promise<void>
   whenIdle(): Promise<void>
 }
 
@@ -92,6 +96,30 @@ export function openNotesService(options: NotesOptions): NotesService {
       if (!isUuid(studentId.toLowerCase()) || !isUuid(documentId.toLowerCase())) return null
       const document = await repository.get(studentId.toLowerCase(), documentId.toLowerCase())
       return document ? toDocumentView(document) : null
+    },
+
+    deleteDocument(studentId, documentId) {
+      return deleteNoteDocument({
+        rootDir: options.rootDir,
+        repository,
+        studentId,
+        documentId,
+        now,
+      })
+    },
+
+    async prepare(env = process.env, exec = spawnCommand) {
+      try {
+        const gate = evaluateLibreOfficeProbe(await versionProbeFromExec(exec), env)
+        setLibreOfficeGate(gate)
+        logLibreOfficeGate(gate)
+      } catch {
+        const gate = evaluateLibreOfficeProbe({ status: 'unparsed' }, env)
+        setLibreOfficeGate(gate)
+        logLibreOfficeGate(gate)
+      }
+      if (!orphanSweepEnabled(env)) return
+      await sweepOrphanFolders(options.rootDir, repository)
     },
 
     whenIdle() {

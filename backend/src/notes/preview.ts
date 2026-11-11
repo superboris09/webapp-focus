@@ -11,6 +11,7 @@ import {
   type NoteDocument,
   type PreviewSource,
 } from './domain'
+import { isLibreOfficeBlockReason } from './libreoffice'
 import { renderTypographicPng } from './png'
 import type { NoteRepository } from './repository'
 import { isJpeg, isPdf } from './sniff'
@@ -122,10 +123,14 @@ async function generate(document: NoteDocument, rootDir: string, work: string, t
     if (family === 'pdf') return await fromPdf(originalPath(rootDir, document), work, tools, 'pdf', null)
     if (family === 'text') return await fromText(document, rootDir, work)
     if (family === 'image') return await fromImage(document, rootDir, work, tools)
+    // Office and OpenDocument only. PDFs stay on the Poppler path above.
     if (family === 'office') return await fromOffice(document, rootDir, work, tools)
     return await fromIwork(document, rootDir, work, tools)
   } catch (error) {
     if (error instanceof PreviewToolError) {
+      if (isLibreOfficeBlockReason(error.code)) {
+        console.error(`notes preview ${error.code} document ${document.id}`)
+      }
       return { failed: true, source: 'none', pageCount: null, thumb: null, previewPdf: null }
     }
     throw error
