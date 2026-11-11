@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import DashboardPage from '../dashboard/DashboardPage'
 import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
+import NotesPage from '../notes/NotesPage'
+import SharePage from '../notes/SharePage'
 import ContactPage from '../public/ContactPage'
 import IntroPage from '../public/IntroPage'
 import TermsPage from '../public/TermsPage'
@@ -15,7 +17,7 @@ export default function App() {
   const { pathname } = useLocation()
   useScrollRestoration()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = documentTitle(pathname)
   }, [pathname])
 
@@ -35,6 +37,10 @@ export default function App() {
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/timer" element={<TimerPage />} />
       <Route path="/focus" element={<TimerPage />} />
+      <Route path="/notes" element={<NotesPage />}>
+        <Route path="d/:documentId" element={null} />
+      </Route>
+      <Route path="/share/n/:token" element={<SharePage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/terms" element={<TermsPage />} />

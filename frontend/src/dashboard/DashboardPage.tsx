@@ -8,6 +8,7 @@ import {
   FEATURE_MENU,
   INITIAL_FEATURE_ID,
   POMODORO_ACTION,
+  POMODORO_HREF,
   applyFeatureInput,
   heroPan,
   type FeatureResult,
@@ -151,7 +152,11 @@ export default function DashboardPage() {
                       <span className="select-mark" aria-hidden="true" />
                       <span className="select-label">{item.label}</span>
                       <CursorStar focused={focused} reduced={reduced} />
-                      {item.available ? <span className="sr-only">. {POMODORO_ACTION}</span> : null}
+                      {item.available ? (
+                        <span className="sr-only">
+                          . {item.href === POMODORO_HREF ? POMODORO_ACTION : `Open ${item.label}`}
+                        </span>
+                      ) : null}
                       {locked ? <span className="sr-only">, coming later</span> : null}
                       {soonId === item.id ? (
                         <span className="select-soon" aria-hidden="true">
