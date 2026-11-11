@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { notesViewerTitle } from '../shell/documentTitle'
 import { renderMarkdown } from './renderMarkdown'
 import { useReadingProgress, useStudyHeartbeat } from './viewerSession'
+import { PDF_ANNOTATION_MODE_DISABLE, pdfGetDocumentParams } from './pdfSafety'
 import {
   highWaterPercent,
   imagePercent,
@@ -185,7 +186,13 @@ function PdfStage({
 
   useEffect(() => {
     let cancelled = false
-    let loading: { destroy: () => Promise<void>; promise: Promise<PDFDocumentProxy> } | null = null
+    let loading: PDFDocumentLoadingTask | null = null
+    const release = () => {
+      const task = loading
+      loading = null
+      docRef.current = null
+      if (task && !task.destroyed) void task.destroy()
+    }
     setError(null)
     void (async () => {
       try {
@@ -194,10 +201,14 @@ function PdfStage({
           const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
           pdfjs.GlobalWorkerOptions.workerSrc = worker.default
         }
-        loading = pdfjs.getDocument({ url, withCredentials: true })
+        if (!pdfjs.GlobalWorkerOptions.rendererSrc) {
+          const renderer = await import('pdfjs-dist/build/pdf.renderer.min.mjs?url')
+          pdfjs.GlobalWorkerOptions.rendererSrc = renderer.default
+        }
+        loading = pdfjs.getDocument(pdfGetDocumentParams(url))
         const doc = await loading.promise
         if (cancelled) {
-          await doc.destroy()
+          release()
           return
         }
         const start = Math.min(Math.max(1, initialRef.current), doc.numPages)
@@ -213,9 +224,7 @@ function PdfStage({
     })()
     return () => {
       cancelled = true
-      void loading?.destroy()
-      void docRef.current?.destroy()
-      docRef.current = null
+      release()
       setPdf(null)
     }
   }, [url])
@@ -229,15 +238,18 @@ function PdfStage({
       if (cancelled) return
       const canvas = canvasRef.current
       const frame = frameRef.current
-      const context = canvas?.getContext('2d')
-      if (!canvas || !context) return
+      if (!canvas) return
       const unscaled = pdfPage.getViewport({ scale: 1 })
       const width = frame?.clientWidth ?? unscaled.width
       const scale = Math.min(1.7, Math.max(0.4, (width - 8) / unscaled.width))
       const viewport = pdfPage.getViewport({ scale })
       canvas.width = Math.floor(viewport.width)
       canvas.height = Math.floor(viewport.height)
-      const renderTask = pdfPage.render({ canvasContext: context, viewport })
+      const renderTask = pdfPage.render({
+        canvas,
+        viewport,
+        annotationMode: PDF_ANNOTATION_MODE_DISABLE,
+      })
       task = renderTask
       try {
         await renderTask.promise
