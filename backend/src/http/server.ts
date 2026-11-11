@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { App } from '../app'
 import { IdentityError } from '../identity'
+import { handleNotesRequest } from '../notes/http'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -11,6 +12,7 @@ import {
 } from '../planning'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
+/** JSON bodies only. Multipart note uploads use their own reader. */
 const MAX_BODY_BYTES = 16 * 1024
 
 const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
@@ -120,8 +122,31 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
+  if (pathname.startsWith('/api/notes/')) {
+    await dispatchNotes(application, req, res)
+    return
+  }
+
   req.resume()
   sendJson(res, 404, { error: 'not_found' })
+}
+
+async function dispatchNotes(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let studentId: string
+  try {
+    studentId = application.identity.requireStudent(cookieHeader(req)).id
+  } catch (error) {
+    req.resume()
+    if (error instanceof IdentityError && error.code === 'unauthenticated') {
+      sendJson(res, 401, { error: 'unauthenticated', message: error.message })
+      return
+    }
+    throw error
+  }
+  await handleNotesRequest(req, res, studentId, {
+    upload: application.notes.uploadDocuments,
+    getDocument: application.notes.getDocument,
+  }, sendJson)
 }
 
 async function dispatchAccount(

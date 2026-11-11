@@ -15,6 +15,7 @@
 
 import { createIdentity } from './identity'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository'
+import { notes } from './notes'
 import { createPlanning } from './planning'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
 import { publicSite } from './public'
@@ -30,6 +31,7 @@ export function createApp(db: SqlDatabase) {
     },
     planning: createPlanning(new SqliteFocusSessionRepository(db)),
     public: publicSite,
+    notes,
   }
 }
 
