@@ -4,7 +4,7 @@ This module owns ProposeWeek, AcceptWeek, StartFocusSession, EndFocusSession, an
 
 ProposeWeek, AcceptWeek, and RebalanceWeek are not implemented.
 
-StartFocusSession and EndFocusSession are stored in `backend/data/focus-sessions.json` in this process. There is no separate database service. A restart reloads the file. Login accounts stay in memory, so a saved student id matches a caller again only while that same id is signed in.
+StartFocusSession and EndFocusSession are stored in SQLite through a focus-session repository. A restart reloads those rows. A session started for a signed-in student stores that student's id, and that id still matches after a restart because the account is stored too. An existing `backend/data/focus-sessions.json` is imported once, on startup, when `focus_sessions` is empty, and the file is renamed to `focus-sessions.json.imported`.
 
 Each session has `mode`: `work` or `pause`. `pause` is break mode, not a stopped clock. Omitted mode means `work`. An invalid mode is rejected. Start, read, and stop responses include `mode`.
 

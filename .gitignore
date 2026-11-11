@@ -1,2 +1,3 @@
 node_modules/
+# SQLite database, WAL sidecars, and the one-time focus-sessions.json import.
 backend/data/

@@ -4,31 +4,13 @@
  * Owns student accounts: who can sign up and sign in, and the student
  * boundary every later read and write must keep. Does not own week commands.
  *
- * Accounts and sessions are in memory for this process. Passwords are scrypt
- * hashes. The session is an httpOnly, SameSite=Lax cookie.
+ * Accounts and login sessions are stored through repositories. The process
+ * default is SQLite. Passwords are scrypt hashes. The session is an httpOnly,
+ * SameSite=Lax cookie. The raw token is not stored; the repository keeps its
+ * SHA-256 hash.
  */
 
-import {
-  clearSessionCookie,
-  currentStudent,
-  login,
-  logout,
-  malformedAccountRequest,
-  requireStudent,
-  signup,
-} from './accounts'
-
-export { IdentityError, malformedAccountRequest } from './accounts'
-export type { AuthResult, StudentView } from './accounts'
-
-export const identity = {
-  name: 'identity',
-  implemented: true,
-  signup,
-  login,
-  logout,
-  currentStudent,
-  requireStudent,
-  clearSessionCookie,
-  malformedAccountRequest,
-} as const
+export { IdentityError, createIdentity, malformedAccountRequest } from './accounts'
+export type { AuthResult, IdentityService, StudentView } from './accounts'
+export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository'
+export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository'

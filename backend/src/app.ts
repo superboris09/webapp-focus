@@ -1,26 +1,36 @@
 /**
  * Composition root for one modular monolith.
- * This file does not listen. src/main.ts starts the HTTP API in this same process.
+ * This file does not listen. src/main.ts opens the database and starts the HTTP API.
  *
  * Later, still inside this one process:
- * - managed Postgres
+ * - a Postgres driver behind the same repository interfaces
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Identity accounts are in memory in this process.
- * Focus sessions are a JSON file in this process, not a separate database.
- * A focus session started with a session cookie belongs to that student.
- * Anonymous timers stay unattached.
+ * Accounts, login sessions, and focus sessions are repositories. SQL stays in
+ * the storage adapters. A focus session started with a session cookie belongs
+ * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
-import { identity } from './identity'
-import { planning } from './planning'
+import { createIdentity } from './identity'
+import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository'
+import { createPlanning } from './planning'
+import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
 import { publicSite } from './public'
+import type { SqlDatabase } from './storage/sql'
 
 /** Modules composed into the single application. */
-export const app = {
-  identity,
-  planning,
-  public: publicSite,
+export function createApp(db: SqlDatabase) {
+  return {
+    identity: {
+      name: 'identity' as const,
+      implemented: true as const,
+      ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db)),
+    },
+    planning: createPlanning(new SqliteFocusSessionRepository(db)),
+    public: publicSite,
+  }
 }
+
+export type App = ReturnType<typeof createApp>

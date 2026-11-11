@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
-import { app } from '../app'
+import type { App } from '../app'
 import { IdentityError } from '../identity'
 import {
   FocusSessionError,
@@ -26,13 +26,13 @@ class BodyError extends Error {
 /**
  * JSON HTTP API in the same process as the modules.
  * Account sessions are an httpOnly cookie resolved by identity.
- * Focus sessions are the planning module's on-disk JSON file.
+ * Focus sessions are the planning module's repository.
  * The browser calls these routes through the Vite dev proxy, so the
  * session cookie is same-origin. CORS does not allow credentials.
  */
-export function startHttpServer(): Server {
+export function startHttpServer(application: App): Server {
   return createServer((req, res) => {
-    void dispatch(req, res).catch((error: unknown) => {
+    void dispatch(application, req, res).catch((error: unknown) => {
       console.error('request failed', error)
       if (res.headersSent) {
         res.end()
@@ -43,7 +43,7 @@ export function startHttpServer(): Server {
   })
 }
 
-async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function dispatch(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method === 'OPTIONS') {
     req.resume()
     writeCors(res)
@@ -70,13 +70,13 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
   }
 
   if (pathname === '/api/signup' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/me') {
-    await dispatchAccount(pathname, req, res)
+    await dispatchAccount(application, pathname, req, res)
     return
   }
 
   if (pathname === '/api/focus-sessions') {
     if (req.method === 'GET') {
-      listSessions(req, res)
+      listSessions(application, req, res)
       return
     }
     if (req.method !== 'POST') {
@@ -84,7 +84,7 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    await createSession(req, res)
+    await createSession(application, req, res)
     return
   }
 
@@ -100,7 +100,7 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    stopSession(id, req, res)
+    stopSession(application, id, req, res)
     return
   }
 
@@ -116,7 +116,7 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    readSession(id, req, res)
+    readSession(application, id, req, res)
     return
   }
 
@@ -125,6 +125,7 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
 }
 
 async function dispatchAccount(
+  application: App,
   pathname: string,
   req: IncomingMessage,
   res: ServerResponse,
@@ -136,7 +137,7 @@ async function dispatchAccount(
       return
     }
     try {
-      sendJson(res, 200, app.identity.requireStudent(cookieHeader(req)))
+      sendJson(res, 200, application.identity.requireStudent(cookieHeader(req)))
     } catch (error) {
       writeIdentityError(res, error)
     }
@@ -149,8 +150,8 @@ async function dispatchAccount(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    app.identity.logout(cookieHeader(req))
-    sendJson(res, 200, { ok: true }, app.identity.clearSessionCookie())
+    application.identity.logout(cookieHeader(req))
+    sendJson(res, 200, { ok: true }, application.identity.clearSessionCookie())
     return
   }
 
@@ -160,26 +161,30 @@ async function dispatchAccount(
     return
   }
 
-  const body = await readAccountBody(req, res)
+  const body = await readAccountBody(application, req, res)
   if (body === undefined) return
 
   try {
     const result =
       pathname === '/api/signup'
-        ? await app.identity.signup(body, cookieHeader(req))
-        : await app.identity.login(body, cookieHeader(req))
+        ? await application.identity.signup(body, cookieHeader(req))
+        : await application.identity.login(body, cookieHeader(req))
     sendJson(res, pathname === '/api/signup' ? 201 : 200, result.student, result.setCookie)
   } catch (error) {
     writeIdentityError(res, error)
   }
 }
 
-async function readAccountBody(req: IncomingMessage, res: ServerResponse): Promise<unknown> {
+async function readAccountBody(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<unknown> {
   try {
     return await readJson(req)
   } catch (error) {
     if (error instanceof BodyError) {
-      writeIdentityError(res, app.identity.malformedAccountRequest())
+      writeIdentityError(res, application.identity.malformedAccountRequest())
       return undefined
     }
     throw error
@@ -195,8 +200,8 @@ function writeIdentityError(res: ServerResponse, error: unknown): void {
   })
 }
 
-function callerStudentId(req: IncomingMessage): string | null {
-  return app.identity.currentStudent(cookieHeader(req))?.id ?? null
+function callerStudentId(application: App, req: IncomingMessage): string | null {
+  return application.identity.currentStudent(cookieHeader(req))?.id ?? null
 }
 
 function cookieHeader(req: IncomingMessage): string | undefined {
@@ -204,7 +209,7 @@ function cookieHeader(req: IncomingMessage): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-async function createSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function createSession(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let body: unknown
   try {
     body = await readJson(req)
@@ -223,8 +228,8 @@ async function createSession(req: IncomingMessage, res: ServerResponse): Promise
   }
 
   try {
-    const session = app.planning.startFocusSession(created.durationSeconds, {
-      studentId: callerStudentId(req),
+    const session = application.planning.startFocusSession(created.durationSeconds, {
+      studentId: callerStudentId(application, req),
       mode: created.mode,
     })
     sendJson(res, 201, session)
@@ -237,33 +242,33 @@ async function createSession(req: IncomingMessage, res: ServerResponse): Promise
   }
 }
 
-function listSessions(req: IncomingMessage, res: ServerResponse): void {
+function listSessions(application: App, req: IncomingMessage, res: ServerResponse): void {
   req.resume()
   const range = readRange(req)
   if (range === null) {
     sendJson(res, 400, { error: 'invalid_query' })
     return
   }
-  const studentId = callerStudentId(req)
+  const studentId = callerStudentId(application, req)
   if (studentId === null) {
     sendJson(res, 200, { sessions: [] })
     return
   }
-  sendJson(res, 200, { sessions: app.planning.listFocusSessions(range, studentId) })
+  sendJson(res, 200, { sessions: application.planning.listFocusSessions(range, studentId) })
 }
 
-function stopSession(id: string, req: IncomingMessage, res: ServerResponse): void {
+function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
   try {
-    const stopped = app.planning.endFocusSession(id, { studentId: callerStudentId(req) })
+    const stopped = application.planning.endFocusSession(id, { studentId: callerStudentId(application, req) })
     sendJson(res, 200, stopped)
   } catch (error) {
     writeSessionError(res, error)
   }
 }
 
-function readSession(id: string, req: IncomingMessage, res: ServerResponse): void {
+function readSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
   try {
-    const session = app.planning.getFocusSession(id, { studentId: callerStudentId(req) })
+    const session = application.planning.getFocusSession(id, { studentId: callerStudentId(application, req) })
     sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
