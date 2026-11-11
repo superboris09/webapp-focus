@@ -133,15 +133,17 @@ export type ShareLink = {
   expiresAt: string
 }
 
+/** Public `GET /api/share/n/:token` body. The document is always nested. */
 export type SharedNote = {
-  name: string
-  ext: string
-  mime: string
-  status: DocumentStatus
-  pageCount: number | null
-  previewAvailable: boolean
-  downloadAllowed: boolean
-  expiresAt: string | null
+  document: {
+    name: string
+    ext: string
+    mime: string
+    status: DocumentStatus
+    previewPdfAvailable: boolean
+    thumbAvailable: boolean
+  }
+  expiresAt: string
 }
 
 export type ProgressWrite = {

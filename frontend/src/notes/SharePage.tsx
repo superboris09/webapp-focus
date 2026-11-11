@@ -4,7 +4,7 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import DocumentViewer, { type ViewerDocument } from './DocumentViewer'
 import { loadSharedNote, sharedFileUrl } from './notesClient'
-import { streamKind, viewerKind, type SharedNote } from './notesModel'
+import { streamKind, type SharedNote } from './notesModel'
 import './notes.css'
 
 export default function SharePage() {
@@ -44,7 +44,7 @@ export default function SharePage() {
           <DocumentViewer
             document={viewer}
             fileUrl={sharedFileUrl(token, streamKind(viewer))}
-            downloadUrl={note.downloadAllowed ? sharedFileUrl(token, 'original') : null}
+            downloadUrl={sharedFileUrl(token, 'original')}
             variant="page"
             readOnly
             trackStudy={false}
@@ -57,15 +57,13 @@ export default function SharePage() {
 }
 
 function toViewer(token: string, note: SharedNote): ViewerDocument {
-  const withoutPreview = viewerKind({ ext: note.ext, previewPdfAvailable: false })
-  const previewPdfAvailable = note.previewAvailable && withoutPreview === 'unavailable'
   return {
     id: token,
-    name: note.name,
-    ext: note.ext,
-    status: note.status,
-    pageCount: note.pageCount,
-    previewPdfAvailable,
+    name: note.document.name,
+    ext: note.document.ext,
+    status: note.document.status,
+    pageCount: null,
+    previewPdfAvailable: note.document.previewPdfAvailable,
     progress: null,
   }
 }

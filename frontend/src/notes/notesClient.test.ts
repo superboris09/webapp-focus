@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createShareLink,
   deleteDocument,
+  loadSharedNote,
   deleteDocuments,
   deleteTopic,
   listTopics,
@@ -208,5 +209,32 @@ describe('notes client', () => {
     const result = await createShareLink('doc-1')
     expect(result.ok && result.data.expiresAt).toBe('2026-11-18T08:00:00.000Z')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/notes/documents/doc-1/share')
+  })
+
+  it('reads public share metadata only from the nested document', async () => {
+    const shared = {
+      document: {
+        name: 'lecture-03.docx',
+        ext: 'DOCX',
+        mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        status: 'ready',
+        previewPdfAvailable: true,
+        thumbAvailable: false,
+      },
+      expiresAt: '2026-11-18T08:00:00.000Z',
+    }
+    mockFetch(() => jsonResponse(200, shared))
+    const result = await loadSharedNote('token')
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data).toEqual({
+        document: { ...shared.document, ext: 'docx' },
+        expiresAt: shared.expiresAt,
+      })
+    }
+
+    mockFetch(() => jsonResponse(200, { name: 'lecture-03.docx', ext: 'docx', expiresAt: shared.expiresAt }))
+    const flat = await loadSharedNote('token')
+    expect(flat).toMatchObject({ ok: false, kind: 'unavailable' })
   })
 })

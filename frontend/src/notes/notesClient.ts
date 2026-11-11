@@ -14,7 +14,6 @@ import {
   type StudyDay,
   type StudyWeek,
   type UploadFileError,
-  type DocumentStatus,
 } from './notesModel'
 
 /**
@@ -412,22 +411,24 @@ function parseShareLink(value: unknown): ShareLink | null {
 }
 
 function parseSharedNote(value: unknown): SharedNote | null {
-  const source = isRecord(value) && isRecord(value.document) ? value.document : value
-  if (!isRecord(source) || typeof source.name !== 'string') return null
+  if (!isRecord(value) || !isRecord(value.document)) return null
+  if (typeof value.expiresAt !== 'string' || value.expiresAt.length === 0) return null
+  const source = value.document
   const status = source.status
-  const safeStatus: DocumentStatus =
-    status === 'processing' || status === 'ready' || status === 'preview_failed' ? status : 'ready'
-  const parentExpiry = isRecord(value) && typeof value.expiresAt === 'string' ? value.expiresAt : null
-  const ownExpiry = typeof source.expiresAt === 'string' ? source.expiresAt : null
+  if (status !== 'processing' && status !== 'ready' && status !== 'preview_failed') return null
+  if (typeof source.name !== 'string' || source.name.length === 0) return null
+  if (typeof source.ext !== 'string' || typeof source.mime !== 'string') return null
+  if (typeof source.previewPdfAvailable !== 'boolean' || typeof source.thumbAvailable !== 'boolean') return null
   return {
-    name: source.name,
-    ext: typeof source.ext === 'string' ? source.ext.toLowerCase() : '',
-    mime: typeof source.mime === 'string' ? source.mime : '',
-    status: safeStatus,
-    pageCount: typeof source.pageCount === 'number' ? source.pageCount : null,
-    previewAvailable: source.previewAvailable === true || source.previewPdfAvailable === true || source.ext === 'pdf',
-    downloadAllowed: source.downloadAllowed !== false,
-    expiresAt: ownExpiry ?? parentExpiry,
+    document: {
+      name: source.name,
+      ext: source.ext.toLowerCase(),
+      mime: source.mime,
+      status,
+      previewPdfAvailable: source.previewPdfAvailable,
+      thumbAvailable: source.thumbAvailable,
+    },
+    expiresAt: value.expiresAt,
   }
 }
 
