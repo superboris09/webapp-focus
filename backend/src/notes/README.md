@@ -2,15 +2,15 @@
 
 This module stores a student's documents and builds private previews for them. It is mounted from `src/app.ts` in the same process as identity and planning.
 
-Metadata goes through `NoteRepository`. The process default is `SqliteNoteRepository`, which reads and writes the `notes` table created by migration `0003_notes.sql`. SQL stays in that adapter. `MemoryNoteRepository` remains for tests that do not need a database. `0003` already stores status, preview flags, size, checksum, and `deleted_at`, so this branch does not add another migration.
+Metadata goes through `NoteRepository`. The process default is `SqliteNoteRepository`. Document rows use the `notes` table from migration `0003_notes.sql`. Topics, reading progress, and share-link hashes use migration `0004_note_library.sql`. SQL stays in that adapter. `MemoryNoteRepository` remains for tests that do not need a database.
 
 Before the process accepts requests, `prepare()` sweeps `backend/data/notes/`. A `{studentId}/{documentId}/` folder is kept only when `repository.get` returns a live row. With SQLite that means a restart keeps uploaded files whose rows are still in the database file, and the sweep deletes only real orphans (including a folder left behind when unlinking failed after a soft delete). Set `NOTES_ORPHAN_SWEEP=0` to turn the sweep off (`false`, `off`, and `no` also disable it). Any other value, including leaving it unset, leaves it on.
 
-`topicId` on an upload is stored when it is a UUID. `0003_notes.sql` has no topics table, so the server cannot yet check that the topic belongs to the signed-in student. A non-UUID `topicId` is still rejected.
+An upload `topicId` must be a topic that student owns. A non-UUID `topicId` is rejected.
 
-Deleting a document marks the metadata row deleted first, so a read is `not_found` immediately, then unlinks the folder. A failed unlink is logged and left for the next startup sweep. The sweep does not follow symlinks, and it only removes a real directory whose resolved path is inside the notes root.
+Deleting a document marks the metadata row deleted first, so a read is `not_found` immediately, then unlinks the folder. A failed unlink is logged and left for the next startup sweep. The sweep does not follow symlinks, and it only removes a real directory whose resolved path is inside the notes root. Deleting a note also revokes its share links.
 
-Topics, reading progress, study sessions, and share links are not in this slice. `topicId` on an upload is stored when it is a UUID, and it is not checked against a topic the student owns.
+Viewer heartbeats and `GET /api/notes/study-week` are planning routes. Notes does not store focus sessions. Share links last 7 days (`SHARE_TTL_MS`). The raw token is not stored; the repository keeps its SHA-256 hash. Set `NOTES_PUBLIC_ORIGIN` to the site origin used in the absolute share URL; otherwise the request `Origin` is used, and if that is missing the URL is the path `/share/n/{token}`.
 
 ## Data directory
 
@@ -40,7 +40,28 @@ Limits:
 
 The type check is the extension allowlist plus magic bytes. The client MIME type is ignored. Zip magic is accepted only for Office, OpenDocument, and iWork. `doc`, `xls`, and `ppt` also accept the OLE compound-file signature.
 
-`GET /api/notes/documents/:id` returns one document for the signed-in owner. List, patch, delete, file streaming, topics, progress, and share routes are not implemented yet. When those routes use `PUT`, `PATCH`, or `DELETE`, CORS `Access-Control-Allow-Methods` (today `GET, POST, OPTIONS`) has to grow with them.
+Owner routes require a signed-in student. Another student's id is `404 { "error": "not_found" }`. A guest is `401 { "error": "unauthenticated", "message": "Sign in to continue." }`.
+
+| Route | Body |
+| --- | --- |
+| `GET /api/notes/topics` | `{ topics }` |
+| `POST /api/notes/topics` | topic `{ id, name, sortOrder, documentCount }` |
+| `PATCH /api/notes/topics/:id` | same topic shape |
+| `DELETE /api/notes/topics/:id` | `{ ok, movedDocumentCount }` and notes in that topic become uncategorized |
+| `GET /api/notes/documents` | `{ documents }`. `topicId=uncategorized` or a topic uuid filters the list |
+| `GET /api/notes/documents/:id` | one document, including `progress` |
+| `PATCH /api/notes/documents/:id` | `{ topicId, name }` |
+| `DELETE /api/notes/documents/:id` | `{ ok: true }` |
+| `POST /api/notes/documents/delete` | `{ ids }` → `{ deleted }` |
+| `PUT /api/notes/documents/:id/progress` | `{ page, pageCount, scrollRatio }` → `{ percent, maxPercent, page, pageCount, scrollRatio }` |
+| `POST /api/notes/documents/:id/share` | `{}` → `{ url, expiresAt }` |
+| `DELETE /api/notes/documents/:id/share` | `{ ok: true }` revokes every link for that note |
+| `GET /api/notes/documents/:id/file?kind=original\|preview` | bytes |
+| `GET /api/notes/documents/:id/thumb` | PNG bytes |
+| `GET /api/share/n/:token` | `{ document: { name, ext, mime, status, previewPdfAvailable, thumbAvailable }, expiresAt }` with no cookie |
+| `GET /api/share/n/:token/file?kind=original\|preview` | bytes for that note only |
+
+`GET /api/notes/study-week` and `POST /api/notes/study-sessions/heartbeat` are served by planning. CORS allows `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
 
 ## Previews
 

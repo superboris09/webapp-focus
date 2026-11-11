@@ -141,6 +141,7 @@ describe('legacy focus session import', () => {
         markStopped: (id, stoppedAt, elapsedSeconds) => repo.markStopped(id, stoppedAt, elapsedSeconds),
         findById: (id) => repo.findById(id),
         listByStudentSince: (studentId, startedAtInclusive) => repo.listByStudentSince(studentId, startedAtInclusive),
+        listByStudent: (studentId) => repo.listByStudent(studentId),
         count: () => repo.count(),
       }
       assert.throws(() => importLegacyFocusSessions(boom, db, failing), /boom/)

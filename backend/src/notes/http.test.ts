@@ -96,7 +96,15 @@ describe('notes http', () => {
     assert.equal(found.status, 200)
     assert.equal((found.body as { id?: string }).id, id)
 
-    const method = await api('/api/notes/documents', { cookie: owner.cookie })
+    const listed = await api('/api/notes/documents', { cookie: owner.cookie })
+    assert.equal(listed.status, 200)
+    const documents = (listed.body as { documents?: Array<{ id?: string }> }).documents
+    assert.equal(documents?.some((document) => document.id === id), true)
+    const hidden = await api('/api/notes/documents', { cookie: other.cookie })
+    assert.equal(hidden.status, 200)
+    const hiddenDocuments = (hidden.body as { documents?: Array<{ id?: string }> }).documents
+    assert.equal(hiddenDocuments?.some((document) => document.id === id), false)
+    const method = await api('/api/notes/documents', { method: 'PUT', cookie: owner.cookie })
     assert.equal(method.status, 405)
     assert.deepEqual(method.body, { error: 'method_not_allowed' })
   })

@@ -32,7 +32,7 @@ function withDatabase(run: (db: SqliteDatabase, directory: string) => void): voi
 describe('migrations', () => {
   it('uses standard SQL in the numbered files', () => {
     const files = readdirSync(migrationsDirectory).filter((name) => name.endsWith('.sql')).sort()
-    assert.deepEqual(files, ['0001_identity.sql', '0002_focus_sessions.sql', '0003_notes.sql'])
+    assert.deepEqual(files, ['0001_identity.sql', '0002_focus_sessions.sql', '0003_notes.sql', '0004_note_library.sql'])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
       assert.equal(pattern.test(sql), false, pattern.source)
@@ -42,11 +42,11 @@ describe('migrations', () => {
   it('applies every migration on a fresh database and does nothing on a re-run', () => {
     withDatabase((db) => {
       const first = migrate(db, migrationsDirectory)
-      assert.deepEqual(first, ['0001_identity', '0002_focus_sessions', '0003_notes'])
+      assert.deepEqual(first, ['0001_identity', '0002_focus_sessions', '0003_notes', '0004_note_library'])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
         applied.map((row) => row.version),
-        ['0001_identity', '0002_focus_sessions', '0003_notes'],
+        ['0001_identity', '0002_focus_sessions', '0003_notes', '0004_note_library'],
       )
 
       const second = migrate(db, migrationsDirectory)
@@ -56,7 +56,16 @@ describe('migrations', () => {
       const tables = db
         .all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .map((row) => row.name)
-      assert.deepEqual(tables, ['accounts', 'focus_sessions', 'login_sessions', 'notes', 'schema_migrations'])
+      assert.deepEqual(tables, [
+        'accounts',
+        'focus_sessions',
+        'login_sessions',
+        'note_progress',
+        'note_share_links',
+        'note_topics',
+        'notes',
+        'schema_migrations',
+      ])
 
       assert.equal(db.get('PRAGMA foreign_keys')?.foreign_keys, 1)
       assert.equal(db.get('PRAGMA busy_timeout')?.timeout, 5000)

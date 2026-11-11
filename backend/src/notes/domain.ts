@@ -42,6 +42,10 @@ export const MAX_FILE_BYTES = 25 * 1024 * 1024
 export const MAX_FILES_PER_REQUEST = 20
 export const QUOTA_BYTES = 1024 * 1024 * 1024
 export const MAX_DISPLAY_NAME_CHARS = 255
+export const TOPIC_NAME_MAX = 80
+export const MAX_BULK_DELETE = 100
+export const SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+export const SCROLL_END_EPSILON = 0.02
 export const THUMB_NAME = 'thumb.png'
 export const PREVIEW_PDF_NAME = 'preview.pdf'
 export const THUMB_MAX_SIDE = 480
@@ -221,7 +225,7 @@ export type UploadFileError = {
   error: UploadFileErrorCode
 }
 
-const EMPTY_PROGRESS: DocumentProgressView = {
+export const EMPTY_PROGRESS: DocumentProgressView = {
   percent: 0,
   maxPercent: 0,
   page: null,
@@ -229,8 +233,114 @@ const EMPTY_PROGRESS: DocumentProgressView = {
   scrollRatio: null,
 }
 
-/** Progress writes are a later PR. The view still carries the agreed empty shape. */
-export function toDocumentView(document: NoteDocument): DocumentView {
+export type NoteTopic = {
+  id: string
+  studentId: string
+  name: string
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type TopicView = {
+  id: string
+  name: string
+  sortOrder: number
+  documentCount: number
+}
+
+export type StoredProgress = {
+  studentId: string
+  documentId: string
+  percent: number
+  maxPercent: number
+  page: number | null
+  pageCount: number | null
+  scrollRatio: number | null
+}
+
+export type ShareRecord = {
+  tokenHash: string
+  studentId: string
+  documentId: string
+  expiresAt: string
+  createdAt: string
+  revokedAt: string | null
+}
+
+export type SharedNoteView = {
+  document: {
+    name: string
+    ext: Extension
+    mime: string
+    status: DocumentStatus
+    previewPdfAvailable: boolean
+    thumbAvailable: boolean
+  }
+  expiresAt: string
+}
+
+export type ProgressWrite = {
+  page: number | null
+  pageCount: number | null
+  scrollRatio: number | null
+}
+
+export type DocumentFilter = { kind: 'all' } | { kind: 'uncategorized' } | { kind: 'topic'; id: string }
+
+/** Paged docs: page 1 of N is at least round(100/N); 100 only on the last page. */
+export function pagedPercent(maxPageReached: number, pageCount: number): number {
+  if (!Number.isFinite(pageCount) || pageCount <= 0) return 0
+  if (!Number.isFinite(maxPageReached) || maxPageReached <= 0) return 0
+  const page = Math.min(pageCount, Math.floor(maxPageReached))
+  if (page >= pageCount) return 100
+  const percent = Math.round((100 * page) / pageCount)
+  const opened = Math.round(100 / pageCount)
+  return Math.max(percent, opened)
+}
+
+export function scrollPercent(scrollRatio: number, epsilon = SCROLL_END_EPSILON): number {
+  if (!Number.isFinite(scrollRatio) || scrollRatio <= 0) return 0
+  if (scrollRatio >= 1 - epsilon) return 100
+  return clampPercent(100 * Math.min(1, scrollRatio))
+}
+
+export function readingPercent(write: ProgressWrite): number {
+  if (typeof write.page === 'number' && typeof write.pageCount === 'number') {
+    return pagedPercent(write.page, write.pageCount)
+  }
+  if (typeof write.scrollRatio === 'number') return scrollPercent(write.scrollRatio)
+  return 0
+}
+
+function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(100, Math.max(0, Math.round(value)))
+}
+
+export function cleanTopicName(name: string): { ok: true; value: string } | { ok: false; message: string } {
+  const trimmed = name.trim()
+  if (trimmed.length === 0 || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return { ok: false, message: 'Enter a topic name.' }
+  }
+  if ([...trimmed].length > TOPIC_NAME_MAX) {
+    return { ok: false, message: 'Keep the topic name under 80 characters.' }
+  }
+  return { ok: true, value: trimmed }
+}
+
+export function cleanNoteName(name: string): { ok: true; value: string } | { ok: false; message: string } {
+  const trimmed = name.replace(/[\u0000-\u001f\u007f]/g, '').trim()
+  if (trimmed.length === 0 || trimmed === '.' || trimmed === '..') {
+    return { ok: false, message: 'Enter a note name.' }
+  }
+  if ([...trimmed].length > MAX_DISPLAY_NAME_CHARS) {
+    return { ok: false, message: 'Keep the note name under 255 characters.' }
+  }
+  return { ok: true, value: trimmed }
+}
+
+export function toDocumentView(document: NoteDocument, progress?: DocumentProgressView): DocumentView {
   return {
     id: document.id,
     topicId: document.topicId,
@@ -243,9 +353,19 @@ export function toDocumentView(document: NoteDocument): DocumentView {
     thumbAvailable: document.thumbAvailable,
     previewPdfAvailable: document.previewPdfAvailable,
     previewSource: document.previewSource,
-    progress: { ...EMPTY_PROGRESS },
+    progress: progress ? { ...progress } : { ...EMPTY_PROGRESS },
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
+  }
+}
+
+export function toProgressView(progress: StoredProgress): DocumentProgressView {
+  return {
+    percent: progress.percent,
+    maxPercent: progress.maxPercent,
+    page: progress.page,
+    pageCount: progress.pageCount,
+    scrollRatio: progress.scrollRatio,
   }
 }
 

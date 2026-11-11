@@ -14,6 +14,7 @@ import {
   type NoteDocument,
   type UploadFileError,
 } from './domain'
+import { createLibrary, presentDocument, type Library } from './library'
 import { evaluateLibreOfficeProbe, logLibreOfficeGate, setLibreOfficeGate } from './libreoffice'
 import { PreviewQueue, runPreview, type PreviewDeps } from './preview'
 import { MemoryNoteRepository, type NoteRepository } from './repository'
@@ -26,7 +27,7 @@ export type UploadResponse =
   | { status: 400; body: { error: 'invalid_body'; message: string } }
   | { status: 201 | 400; body: { documents: DocumentView[]; errors: UploadFileError[] } }
 
-export type NotesService = {
+export type NotesService = Library & {
   upload(studentId: string, headers: IncomingHttpHeaders, stream: Readable): Promise<UploadResponse>
   getDocument(studentId: string, documentId: string): Promise<DocumentView | null>
   deleteDocument(studentId: string, documentId: string): Promise<boolean>
@@ -53,6 +54,7 @@ export function openNotesService(options: NotesOptions): NotesService {
   const now = options.now ?? (() => new Date())
   const withLock = createLock()
   const queue = new PreviewQueue()
+  const library = createLibrary({ rootDir: options.rootDir, repository, now, withLock })
   const preview: PreviewDeps = {
     rootDir: options.rootDir,
     repository,
@@ -72,9 +74,17 @@ export function openNotesService(options: NotesOptions): NotesService {
       }
 
       try {
-        const stored = await withLock(owner, () =>
-          commitCandidates(options.rootDir, repository, owner, parsed.topicId, parsed.candidates, quotaBytes, now),
-        )
+        const stored = await withLock(owner, async () => {
+          if (parsed.topicId) {
+            const topic = await repository.getTopic(owner, parsed.topicId)
+            if (!topic) return null
+          }
+          const candidates = [...parsed.candidates].sort((left, right) => left.index - right.index)
+          return commitCandidates(options.rootDir, repository, owner, parsed.topicId, candidates, quotaBytes, now)
+        })
+        if (!stored) {
+          return { status: 400, body: { error: 'invalid_body', message: 'Choose a topic from your library.' } }
+        }
         const errors = [...parsed.errors, ...stored.errors].sort((left, right) => left.index - right.index)
         const documents = stored.documents.map((document) => toDocumentView(document))
         for (const document of stored.documents) {
@@ -94,8 +104,11 @@ export function openNotesService(options: NotesOptions): NotesService {
 
     async getDocument(studentId, documentId) {
       if (!isUuid(studentId.toLowerCase()) || !isUuid(documentId.toLowerCase())) return null
-      const document = await repository.get(studentId.toLowerCase(), documentId.toLowerCase())
-      return document ? toDocumentView(document) : null
+      const owner = studentId.toLowerCase()
+      const id = documentId.toLowerCase()
+      const document = await repository.get(owner, id)
+      if (!document) return null
+      return presentDocument(repository, owner, document)
     },
 
     deleteDocument(studentId, documentId) {
@@ -125,6 +138,8 @@ export function openNotesService(options: NotesOptions): NotesService {
     whenIdle() {
       return queue.drain()
     },
+
+    ...library,
   }
 }
 

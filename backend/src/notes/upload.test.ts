@@ -46,9 +46,18 @@ describe('note uploads', () => {
 
   it('stores an allowlisted file under uuid paths and reports per-file errors', async () => {
     const { service, repository } = await open()
+    const topicId = '00000000-0000-4000-8000-0000000000cc'
+    await repository.insertTopic({
+      id: topicId,
+      studentId: STUDENT_A,
+      name: 'Biology',
+      sortOrder: 0,
+      createdAt: '2026-11-11T07:00:00.000Z',
+      updatedAt: '2026-11-11T07:00:00.000Z',
+    })
     const body = pdfBytes('lecture')
     const result = await uploadParts(service, STUDENT_A, [
-      { kind: 'field', name: 'topicId', value: '00000000-0000-4000-8000-0000000000cc' },
+      { kind: 'field', name: 'topicId', value: topicId },
       { kind: 'file', filename: '../../Lecture Notes.PDF', content: body, mime: 'application/x-msdownload' },
       { kind: 'file', filename: 'virus.exe', content: Buffer.from('MZ') },
       { kind: 'file', filename: 'fake.pdf', content: Buffer.from([0x50, 0x4b, 0x03, 0x04]) },
@@ -84,6 +93,25 @@ describe('note uploads', () => {
     assert.equal((await readFile(join(dir, 'original.pdf'))).equals(body), true)
     const other = await service.getDocument(STUDENT_B, document.id)
     assert.equal(other, null)
+  })
+
+  it('rejects a topic owned by someone else', async () => {
+    const { service, repository } = await open()
+    const topicId = '00000000-0000-4000-8000-0000000000cd'
+    await repository.insertTopic({
+      id: topicId,
+      studentId: STUDENT_B,
+      name: 'Theirs',
+      sortOrder: 0,
+      createdAt: '2026-11-11T07:00:00.000Z',
+      updatedAt: '2026-11-11T07:00:00.000Z',
+    })
+    const result = await uploadParts(service, STUDENT_A, [
+      { kind: 'field', name: 'topicId', value: topicId },
+      { kind: 'file', filename: 'lecture.pdf', content: pdfBytes('owned') },
+    ])
+    assert.equal(result.status, 400)
+    assert.deepEqual(result.body, { error: 'invalid_body', message: 'Choose a topic from your library.' })
   })
 
   it('rejects the 21st file, a file over the size cap, and a file over the quota', async () => {

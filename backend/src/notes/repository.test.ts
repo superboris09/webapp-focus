@@ -70,4 +70,52 @@ describe('note repository isolation', () => {
     first.originalName = 'changed'
     assert.equal((await repository.get(A, owned.id))?.originalName, 'lecture.pdf')
   })
+
+  it('keeps topics, progress, and share links inside the owning student', async () => {
+    const repository = new MemoryNoteRepository()
+    const owned = document(A, '00000000-0000-4000-8000-0000000000c3')
+    await repository.insert(owned)
+    await repository.insertTopic({
+      id: '00000000-0000-4000-8000-0000000000d1',
+      studentId: A,
+      name: 'Biology',
+      sortOrder: 0,
+      createdAt: '2026-11-11T07:00:00.000Z',
+      updatedAt: '2026-11-11T07:00:00.000Z',
+    })
+    await repository.saveProgress({
+      studentId: A,
+      documentId: owned.id,
+      percent: 10,
+      maxPercent: 10,
+      page: 1,
+      pageCount: 4,
+      scrollRatio: null,
+    })
+    await repository.insertShare({
+      tokenHash: 'hash-a',
+      studentId: A,
+      documentId: owned.id,
+      expiresAt: '2026-11-18T07:00:00.000Z',
+      createdAt: '2026-11-11T07:00:00.000Z',
+      revokedAt: null,
+    })
+
+    const topicId = '00000000-0000-4000-8000-0000000000d1'
+    await repository.setDocumentTopic(A, owned.id, topicId, '2026-11-11T07:30:00.000Z')
+
+    assert.equal(await repository.getTopic(B, topicId), null)
+    assert.deepEqual(await repository.listTopics(B), [])
+    assert.equal(await repository.getProgress(B, owned.id), null)
+    assert.equal(await repository.revokeShares(B, owned.id, '2026-11-11T08:00:00.000Z'), 0)
+    assert.equal((await repository.getShareByHash('hash-a'))?.documentId, owned.id)
+    assert.equal(await repository.getShareByHash('not-the-hash'), null)
+    assert.equal(await repository.deleteTopic(B, topicId, '2026-11-11T08:00:00.000Z'), null)
+    assert.equal((await repository.get(A, owned.id))?.topicId, topicId)
+
+    const removed = await repository.deleteTopic(A, topicId, '2026-11-11T09:00:00.000Z')
+    assert.equal(removed?.movedDocumentCount, 1)
+    assert.equal((await repository.get(A, owned.id))?.topicId, null)
+    assert.equal(await repository.getTopic(A, topicId), null)
+  })
 })

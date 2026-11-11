@@ -102,8 +102,10 @@ export async function deleteNoteDocument(options: {
 }): Promise<boolean> {
   const studentId = assertUuid(options.studentId, 'student id')
   const documentId = assertUuid(options.documentId, 'document id')
-  const removed = await options.repository.softDelete(studentId, documentId, options.now().toISOString())
+  const deletedAt = options.now().toISOString()
+  const removed = await options.repository.softDelete(studentId, documentId, deletedAt)
   if (!removed) return false
+  await options.repository.revokeShares(studentId, documentId, deletedAt)
   try {
     await (options.unlink ?? removeDocumentDir)(options.rootDir, studentId, documentId)
   } catch {

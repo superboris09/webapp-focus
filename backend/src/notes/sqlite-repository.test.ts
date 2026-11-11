@@ -126,6 +126,71 @@ describe('sqlite note repository', () => {
     }
   })
 
+  it('keeps topics, progress, and share links across a restart and hides them from another student', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'notes-sqlite-library-'))
+    directories.push(directory)
+    const dbPath = join(directory, 'app.db')
+    const first = openSqliteDatabase(dbPath)
+    const applied = migrate(first, migrationsDirectory)
+    assert.equal(applied.includes('0004_note_library'), true)
+    assert.deepEqual(migrate(first, migrationsDirectory), [])
+    insertAccount(first, STUDENT, 'ada')
+    insertAccount(first, OTHER, 'grace')
+    const repository = new SqliteNoteRepository(first)
+    const topicId = '00000000-0000-4000-8000-0000000000e1'
+    await repository.insertTopic({
+      id: topicId,
+      studentId: STUDENT,
+      name: 'Biology',
+      sortOrder: 0,
+      createdAt: '2026-11-11T07:00:00.000Z',
+      updatedAt: '2026-11-11T07:00:00.000Z',
+    })
+    const owned = note()
+    owned.topicId = topicId
+    await repository.insert(owned)
+    await repository.saveProgress({
+      studentId: STUDENT,
+      documentId: owned.id,
+      percent: 75,
+      maxPercent: 75,
+      page: 9,
+      pageCount: 12,
+      scrollRatio: null,
+    })
+    await repository.insertShare({
+      tokenHash: 'hashed-token',
+      studentId: STUDENT,
+      documentId: owned.id,
+      expiresAt: '2026-11-18T07:00:00.000Z',
+      createdAt: '2026-11-11T07:00:00.000Z',
+      revokedAt: null,
+    })
+    assert.equal(await repository.getTopic(OTHER, topicId), null)
+    assert.equal(await repository.getProgress(OTHER, owned.id), null)
+    assert.equal(await repository.get(OTHER, owned.id), null)
+    assert.equal(await repository.revokeShares(OTHER, owned.id, '2026-11-11T08:00:00.000Z'), 0)
+    assert.equal((await repository.getShareByHash('hashed-token'))?.documentId, owned.id)
+    first.close()
+
+    const second = openSqliteDatabase(dbPath)
+    try {
+      assert.deepEqual(migrate(second, migrationsDirectory), [])
+      const reopened = new SqliteNoteRepository(second)
+      assert.equal((await reopened.getTopic(STUDENT, topicId))?.name, 'Biology')
+      assert.equal((await reopened.get(STUDENT, DOCUMENT))?.topicId, topicId)
+      assert.equal((await reopened.getProgress(STUDENT, DOCUMENT))?.maxPercent, 75)
+      assert.equal((await reopened.getShareByHash('hashed-token'))?.studentId, STUDENT)
+      assert.equal(await reopened.getTopic(OTHER, topicId), null)
+      assert.deepEqual(await reopened.list(OTHER), [])
+      const removed = await reopened.deleteTopic(STUDENT, topicId, '2026-11-11T09:00:00.000Z')
+      assert.equal(removed?.movedDocumentCount, 1)
+      assert.equal((await reopened.get(STUDENT, DOCUMENT))?.topicId, null)
+    } finally {
+      second.close()
+    }
+  })
+
   async function openMigrated(): Promise<SqliteDatabase> {
     const directory = await mkdtemp(join(tmpdir(), 'notes-sqlite-'))
     directories.push(directory)

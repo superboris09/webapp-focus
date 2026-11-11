@@ -60,6 +60,17 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
       .map((row) => mapRow(row))
   }
 
+  listByStudent(studentId: string): FocusSessionRow[] {
+    return this.db
+      .all(
+        `SELECT ${COLUMNS}
+         FROM focus_sessions
+         WHERE student_id = ?`,
+        [studentId],
+      )
+      .map((row) => mapRow(row))
+  }
+
   count(): number {
     const row = this.db.get('SELECT COUNT(*) AS total FROM focus_sessions')
     if (!row) return 0

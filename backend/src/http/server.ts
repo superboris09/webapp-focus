@@ -2,7 +2,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { App } from '../app'
 import { IdentityError } from '../identity'
-import { handleNotesRequest } from '../notes/http'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -122,8 +121,25 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
+  if (pathname.startsWith('/api/share/n/')) {
+    await application.notes.handlePublicShare(req, res, sendJson, sendBytes)
+    return
+  }
+
+  if (pathname === '/api/notes/study-week' || pathname === '/api/notes/study-sessions/heartbeat') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.planning.handleStudyRequest(req, res, studentId, async (documentId) => {
+      const document = await application.notes.getDocument(studentId, documentId)
+      return document !== null
+    }, sendJson)
+    return
+  }
+
   if (pathname.startsWith('/api/notes/')) {
-    await dispatchNotes(application, req, res)
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.notes.handleRequest(req, res, studentId, sendJson, sendBytes)
     return
   }
 
@@ -131,22 +147,21 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
   sendJson(res, 404, { error: 'not_found' })
 }
 
-async function dispatchNotes(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  let studentId: string
+async function authenticatedStudent(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<string | null> {
   try {
-    studentId = application.identity.requireStudent(cookieHeader(req)).id
+    return application.identity.requireStudent(cookieHeader(req)).id
   } catch (error) {
     req.resume()
     if (error instanceof IdentityError && error.code === 'unauthenticated') {
       sendJson(res, 401, { error: 'unauthenticated', message: error.message })
-      return
+      return null
     }
     throw error
   }
-  await handleNotesRequest(req, res, studentId, {
-    upload: application.notes.uploadDocuments,
-    getDocument: application.notes.getDocument,
-  }, sendJson)
 }
 
 async function dispatchAccount(
@@ -420,8 +435,19 @@ function decodeId(raw: string | undefined): string | null {
 
 function writeCors(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+}
+
+function sendBytes(res: ServerResponse, status: number, bytes: Buffer, headers: Record<string, string>): void {
+  writeCors(res)
+  res.writeHead(status, {
+    ...headers,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Content-Length': bytes.length,
+  })
+  res.end(bytes)
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string): void {

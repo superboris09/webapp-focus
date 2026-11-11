@@ -7,10 +7,16 @@
  * repository. The process default is SQLite. A session started for a signed-in
  * student stores that student's id. Anonymous sessions stay unattached.
  * Each session is work or pause. Stopping one that is already stopped returns it.
+ * Viewer heartbeats and the study-week chart are also planned here. Pomodoro
+ * hours are read from the focus-session repository. They are not copied into Notes.
  */
+
+import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { createFocusSessions } from './focus-session'
 import type { FocusSessionRepository } from './repository'
+import { handleStudyRequest, type SendJson } from './study-http'
+import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time'
 
 export {
   FocusSessionError,
@@ -18,6 +24,7 @@ export {
   MIN_DURATION_SECONDS,
   createFocusSessions,
   isFocusSessionMode,
+  listOwnedFocusHistory,
 } from './focus-session'
 
 export type {
@@ -35,6 +42,7 @@ export type {
 
 export { MemoryFocusSessionRepository } from './memory-repository'
 export type { FocusSessionRepository, FocusSessionRow } from './repository'
+export { MemoryStudyTimeRepository } from './study-time'
 
 export const planningCommands = [
   'ProposeWeek',
@@ -44,7 +52,10 @@ export const planningCommands = [
   'RebalanceWeek',
 ] as const
 
-export function createPlanning(repo: FocusSessionRepository) {
+export function createPlanning(
+  repo: FocusSessionRepository,
+  studyTime: StudyTimeRepository = new MemoryStudyTimeRepository(),
+) {
   const store = createFocusSessions(repo)
   return {
     name: 'planning' as const,
@@ -55,5 +66,17 @@ export function createPlanning(repo: FocusSessionRepository) {
     endFocusSession: store.endFocusSession,
     getFocusSession: store.getFocusSession,
     listFocusSessions: store.listFocusSessions,
+    handleStudyRequest(
+      req: IncomingMessage,
+      res: ServerResponse,
+      studentId: string,
+      ownsDocument: (documentId: string) => Promise<boolean>,
+      sendJson: SendJson,
+    ) {
+      return handleStudyRequest(req, res, studentId, ownsDocument, sendJson, {
+        focusSessions: repo,
+        studyTime,
+      })
+    },
   }
 }
