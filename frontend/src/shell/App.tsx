@@ -18,6 +18,7 @@ import { ModuleProvider } from '../modules/ModuleProvider'
 import { timetableModuleNavigation } from '../modules/moduleNavigation'
 import TimetableLayout from '../timetable/TimetableLayout'
 import TimetablePage from '../timetable/TimetablePage'
+import PlanningSettingsPage from '../timetable/planning/PlanningSettingsPage'
 
 export default function App() {
   const { pathname } = useLocation()
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/timetable" element={<TimetableLayout />}>
           <Route index element={<TimetablePage />} />
+          <Route path="settings" element={<PlanningSettingsPage />} />
           <Route path="modules/new" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
           <Route path="modules/:moduleId" element={<ModuleDetailPage navigation={timetableModuleNavigation} />} />
           <Route path="modules/:moduleId/edit" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />

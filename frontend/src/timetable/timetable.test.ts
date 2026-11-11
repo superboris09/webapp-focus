@@ -178,11 +178,12 @@ describe('Einbindung in die Focus-Navigation', () => {
   })
 
   it('bindet sämtliche Timetable-Routen in den echten App-Router ein', () => {
-    for (const path of ['/timetable', '/timetable/modules/new', `/timetable/modules/${id}`, `/timetable/modules/${id}/edit`]) {
+    for (const path of ['/timetable', '/timetable/settings', '/timetable/modules/new', `/timetable/modules/${id}`, `/timetable/modules/${id}/edit`]) {
       const html = render(createElement(App), path)
       expect(html).toContain('Dein Studium im Blick.')
       expect(html).toContain('keinem Benutzerkonto zugeordnet')
       expect(html).toContain('href="/dashboard"')
+      expect(html).toContain('href="/timetable/settings"')
     }
   })
 

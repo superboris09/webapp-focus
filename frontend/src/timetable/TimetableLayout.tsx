@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import SiteHeader from '../shell/SiteHeader'
 import ModuleDataStatus from '../components/modules/ModuleDataStatus'
+import { WeeklyPlanningProvider } from './planning/WeeklyPlanningProvider'
 import './timetable.css'
 
 export default function TimetableLayout() {
-  return <>
+  return <WeeklyPlanningProvider><>
     <SiteHeader />
     <main className="timetable-page module-area">
       <div className="timetable-heading">
@@ -14,6 +15,7 @@ export default function TimetableLayout() {
         <nav className="timetable-nav" aria-label="Timetable-Navigation">
           <Link to="/dashboard">← Zum Dashboard</Link>
           <Link to="/timetable">Alle Module</Link>
+          <Link to="/timetable/settings">Planungseinstellungen</Link>
           <Link to="/demo/modules">Demo-Testbereich</Link>
         </nav>
       </div>
@@ -21,9 +23,9 @@ export default function TimetableLayout() {
         <strong>Vorläufig lokal gespeichert</strong>
         <p>Diese Module bleiben nur in diesem Browser. Sie sind keinem Benutzerkonto zugeordnet – auch wenn
           du angemeldet bist. Es gibt keine Synchronisierung; beim Löschen der Browserdaten gehen sie verloren.</p>
-        <p>Timetable und der Demo-Testbereich verwenden dieselben Module.</p>
+        <p>Timetable und der Demo-Testbereich verwenden dieselben Module. Auch Lernblöcke und Planungseinstellungen werden vorläufig nur lokal gespeichert.</p>
       </aside>
       <ModuleDataStatus />
     </main>
-  </>
+  </></WeeklyPlanningProvider>
 }
