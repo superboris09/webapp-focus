@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { returnQuery, safeNextPath } from './returnPath'
 import { loginErrors } from './accountFields'
 import { assessLogin, idleAccount, requestLogin, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
@@ -8,6 +9,9 @@ import SiteHeader from '../shell/SiteHeader'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const destination = safeNextPath(params.get('next'))
+  const nextLink = returnQuery(params.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [result, setResult] = useState<AccountResult>(idleAccount)
@@ -23,7 +27,7 @@ export default function LoginPage() {
     try {
       const next = await requestLogin(email, password)
       setResult(next)
-      if (next.state === 'authenticated') navigate('/timer')
+      if (next.state === 'authenticated') navigate(destination)
     } finally {
       busy.current = false
     }
@@ -78,7 +82,7 @@ export default function LoginPage() {
             Log in
           </button>
           <p className="switch-page">
-            New here? <Link to="/signup">Create an account</Link>
+            New here? <Link to={`/signup${nextLink}`}>Create an account</Link>
           </p>
         </form>
       </main>

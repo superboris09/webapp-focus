@@ -16,6 +16,9 @@ describe('dashboard access', () => {
   it('names the dashboard and keeps the timer public', () => {
     expect(documentTitle('/dashboard')).toBe('Dashboard · Focus')
     expect(documentTitle('/timer')).toBe('Timer · Focus')
+    expect(documentTitle('/notes')).toBe('Notes · Focus')
+    expect(documentTitle('/notes/d/lecture')).toBe('Notes · Focus')
+    expect(documentTitle('/share/n/token')).toBe('Shared note · Focus')
     expect(POMODORO_HREF).toBe('/timer')
     expect(POMODORO_TITLE).toBe('Pomodoro')
     expect(POMODORO_ACTION).toBe('Open timer')
@@ -31,7 +34,7 @@ describe('dashboard access', () => {
 })
 
 describe('feature menu', () => {
-  it('lists Pomodoro first and keeps the later features visible but locked', () => {
+  it('lists Pomodoro first, unlocks Notes, and keeps the other features locked', () => {
     expect(FEATURE_MENU.map((item) => item.id)).toEqual(['pomodoro', 'timetable', 'notes', 'quiz', 'chat'])
     expect(FEATURE_MENU.map((item) => item.label)).toEqual(['Pomodoro', 'Timetable', 'Notes', 'Quiz', 'Chat'])
     expect(FEATURE_MENU[0]).toEqual({
@@ -40,7 +43,16 @@ describe('feature menu', () => {
       available: true,
       href: POMODORO_HREF,
     })
-    expect(FEATURE_MENU.filter((item) => item.id !== 'pomodoro').every((item) => !item.available)).toBe(true)
+    expect(FEATURE_MENU.find((item) => item.id === 'notes')).toEqual({
+      id: 'notes',
+      label: 'Notes',
+      available: true,
+      href: '/notes',
+    })
+    const locked = ['timetable', 'quiz', 'chat']
+    expect(
+      FEATURE_MENU.filter((item) => locked.includes(item.id)).every((item) => !item.available && item.href === ''),
+    ).toBe(true)
     expect(INITIAL_FEATURE_ID).toBe('pomodoro')
   })
 
@@ -80,9 +92,10 @@ describe('feature menu', () => {
     const hovered = applyFeatureInput('pomodoro', { type: 'hover', id: 'notes' })
     expect(applyFeatureInput(hovered.focusId, { type: 'key', key: 'Enter' })).toEqual({
       focusId: 'notes',
-      navigateTo: null,
-      soon: true,
+      navigateTo: '/notes',
+      soon: false,
     })
+    expect(applyFeatureInput('notes', { type: 'key', key: ' ' }).navigateTo).toBe('/notes')
     expect(applyFeatureInput('quiz', { type: 'key', key: ' ' })).toEqual({
       focusId: 'quiz',
       navigateTo: null,

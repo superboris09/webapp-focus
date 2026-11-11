@@ -136,6 +136,11 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.header-nav .text-link[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
 .button {
   display: inline-flex;
   align-items: center;

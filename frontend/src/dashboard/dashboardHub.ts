@@ -13,7 +13,7 @@ export type FeatureOption = {
 export const FEATURE_MENU: FeatureOption[] = [
   { id: 'pomodoro', label: POMODORO_TITLE, available: true, href: POMODORO_HREF },
   { id: 'timetable', label: 'Timetable', available: false, href: '' },
-  { id: 'notes', label: 'Notes', available: false, href: '' },
+  { id: 'notes', label: 'Notes', available: true, href: '/notes' },
   { id: 'quiz', label: 'Quiz', available: false, href: '' },
   { id: 'chat', label: 'Chat', available: false, href: '' },
 ]
