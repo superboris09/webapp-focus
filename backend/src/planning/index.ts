@@ -3,33 +3,25 @@
  *
  * This module owns week commands and focus-session commands.
  * ProposeWeek, AcceptWeek, and RebalanceWeek are not implemented.
- * StartFocusSession, EndFocusSession, and history are a JSON file in this
- * process. A restart reloads those rows. A session started for a signed-in
+ * StartFocusSession, EndFocusSession, and history go through a focus-session
+ * repository. The process default is SQLite. A session started for a signed-in
  * student stores that student's id. Anonymous sessions stay unattached.
  * Each session is work or pause. Stopping one that is already stopped returns it.
  */
 
-import {
-  endFocusSession,
-  getFocusSession,
-  listFocusSessions,
-  startFocusSession,
-} from './focus-session'
+import { createFocusSessions } from './focus-session'
+import type { FocusSessionRepository } from './repository'
 
 export {
-  FOCUS_SESSION_FILE,
   FocusSessionError,
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
-  endFocusSession,
-  getFocusSession,
+  createFocusSessions,
   isFocusSessionMode,
-  listFocusSessions,
-  openFocusSessionStore,
-  startFocusSession,
 } from './focus-session'
 
 export type {
+  FocusSessionContext,
   FocusSessionErrorCode,
   FocusSessionHistoryItem,
   FocusSessionMode,
@@ -41,6 +33,9 @@ export type {
   StoppedFocusSession,
 } from './focus-session'
 
+export { MemoryFocusSessionRepository } from './memory-repository'
+export type { FocusSessionRepository, FocusSessionRow } from './repository'
+
 export const planningCommands = [
   'ProposeWeek',
   'AcceptWeek',
@@ -49,13 +44,16 @@ export const planningCommands = [
   'RebalanceWeek',
 ] as const
 
-export const planning = {
-  name: 'planning',
-  /** Week engine only. Focus session start/stop is implemented separately. */
-  implemented: false,
-  commands: planningCommands,
-  startFocusSession,
-  endFocusSession,
-  getFocusSession,
-  listFocusSessions,
-} as const
+export function createPlanning(repo: FocusSessionRepository) {
+  const store = createFocusSessions(repo)
+  return {
+    name: 'planning' as const,
+    /** Week engine only. Focus session start/stop is implemented separately. */
+    implemented: false as const,
+    commands: planningCommands,
+    startFocusSession: store.startFocusSession,
+    endFocusSession: store.endFocusSession,
+    getFocusSession: store.getFocusSession,
+    listFocusSessions: store.listFocusSessions,
+  }
+}

@@ -1,22 +1,28 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
+import { SqliteAccountRepository } from '../identity/sqlite-repository'
+import { migrate } from '../storage/migrate'
+import { migrationsDirectory } from '../storage/paths'
+import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
-  openFocusSessionStore,
+  createFocusSessions,
   type FocusSessionMode,
   type FocusSessionStore,
 } from './focus-session'
+import { MemoryFocusSessionRepository } from './memory-repository'
+import { SqliteFocusSessionRepository } from './sqlite-repository'
 
 const start = new Date('2026-01-01T00:00:00.000Z')
 
 function newStore(): FocusSessionStore {
-  return openFocusSessionStore(join(mkdtempSync(join(tmpdir(), 'focus-sessions-')), 'sessions.json'))
+  return createFocusSessions(new MemoryFocusSessionRepository())
 }
 
 describe('focus session duration', () => {
@@ -84,81 +90,101 @@ describe('focus session ownership', () => {
 })
 
 describe('focus session history', () => {
-  it('reloads week and month rows from disk for that student only', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'focus-history-')), 'sessions.json')
-    const now = new Date('2026-06-15T12:00:00.000Z')
-    const day = 24 * 60 * 60 * 1000
-    const store = openFocusSessionStore(file)
-    const recent = store.startFocusSession(25, {
-      studentId: 'student-a',
-      mode: 'work',
-      now: new Date('2026-06-14T12:00:00.000Z'),
-    })
-    const withinMonth = store.startFocusSession(5, {
-      studentId: 'student-a',
-      mode: 'pause',
-      now: new Date('2026-06-01T12:00:00.000Z'),
-    })
-    store.startFocusSession(5, {
-      studentId: 'student-a',
-      now: new Date('2026-05-01T12:00:00.000Z'),
-    })
-    const edge = store.startFocusSession(15, {
-      studentId: 'student-a',
-      mode: 'pause',
-      now: new Date(now.getTime() - 7 * day),
-    })
-    const outsideWeek = store.startFocusSession(15, {
-      studentId: 'student-a',
-      now: new Date(now.getTime() - 7 * day - 1),
-    })
-    store.startFocusSession(15, {
-      studentId: 'student-b',
-      now: new Date('2026-06-14T12:00:00.000Z'),
-    })
-    const anon = store.startFocusSession(15, { now: new Date('2026-06-14T12:00:00.000Z') })
-    const running = store.startFocusSession(40, {
-      studentId: 'student-a',
-      mode: 'work',
-      now: new Date(now.getTime() - 10_000),
-    })
+  it('reloads week and month rows from the database for that student only', () => {
+    const opened: SqliteDatabase[] = []
+    const directory = mkdtempSync(join(tmpdir(), 'focus-history-'))
+    const filename = join(directory, 'app.db')
+    const open = () => {
+      const database = openSqliteDatabase(filename)
+      opened.push(database)
+      return database
+    }
+    try {
+      const database = open()
+      migrate(database, migrationsDirectory)
+      const accounts = new SqliteAccountRepository(database)
+      for (const id of ['student-a', 'student-b']) {
+        accounts.insert({
+          id,
+          username: id,
+          usernameKey: id,
+          email: `${id}@example.com`,
+          emailKey: `${id}@example.com`,
+          passwordHash: 'scrypt$unused$unused',
+          createdAt: '2026-06-15T12:00:00.000Z',
+        })
+      }
+      const store = createFocusSessions(new SqliteFocusSessionRepository(database))
+      const now = new Date('2026-06-15T12:00:00.000Z')
+      const day = 24 * 60 * 60 * 1000
+      const recent = store.startFocusSession(25, {
+        studentId: 'student-a',
+        mode: 'work',
+        now: new Date('2026-06-14T12:00:00.000Z'),
+      })
+      const withinMonth = store.startFocusSession(5, {
+        studentId: 'student-a',
+        mode: 'pause',
+        now: new Date('2026-06-01T12:00:00.000Z'),
+      })
+      store.startFocusSession(5, {
+        studentId: 'student-a',
+        now: new Date('2026-05-01T12:00:00.000Z'),
+      })
+      const edge = store.startFocusSession(15, {
+        studentId: 'student-a',
+        mode: 'pause',
+        now: new Date(now.getTime() - 7 * day),
+      })
+      const outsideWeek = store.startFocusSession(15, {
+        studentId: 'student-a',
+        now: new Date(now.getTime() - 7 * day - 1),
+      })
+      store.startFocusSession(15, {
+        studentId: 'student-b',
+        now: new Date('2026-06-14T12:00:00.000Z'),
+      })
+      const anon = store.startFocusSession(15, { now: new Date('2026-06-14T12:00:00.000Z') })
+      const running = store.startFocusSession(40, {
+        studentId: 'student-a',
+        mode: 'work',
+        now: new Date(now.getTime() - 10_000),
+      })
 
-    const week = store.listFocusSessions('week', 'student-a', now)
-    assert.deepEqual(
-      week.map((item) => item.id),
-      [running.id, recent.id, edge.id],
-    )
-    assert.equal(week[0]?.elapsedSeconds, 10)
-    assert.equal(week[0]?.stoppedAt, null)
-    assert.equal(week[0]?.status, 'running')
-    assert.equal(week.some((item) => item.id === anon.id), false)
+      const week = store.listFocusSessions('week', 'student-a', now)
+      assert.deepEqual(
+        week.map((item) => item.id),
+        [running.id, recent.id, edge.id],
+      )
+      assert.equal(week[0]?.elapsedSeconds, 10)
+      assert.equal(week[0]?.stoppedAt, null)
+      assert.equal(week[0]?.status, 'running')
+      assert.equal(week.some((item) => item.id === anon.id), false)
 
-    const month = store.listFocusSessions('month', 'student-a', now)
-    assert.deepEqual(
-      month.map((item) => item.id),
-      [running.id, recent.id, edge.id, outsideWeek.id, withinMonth.id],
-    )
-    assert.equal(month.find((item) => item.id === withinMonth.id)?.mode, 'pause')
-    assert.equal(store.listFocusSessions('week', 'student-b', now).length, 1)
+      const month = store.listFocusSessions('month', 'student-a', now)
+      assert.deepEqual(
+        month.map((item) => item.id),
+        [running.id, recent.id, edge.id, outsideWeek.id, withinMonth.id],
+      )
+      assert.equal(month.find((item) => item.id === withinMonth.id)?.mode, 'pause')
+      assert.equal(store.listFocusSessions('week', 'student-b', now).length, 1)
 
-    const stopped = store.endFocusSession(running.id, { now, studentId: 'student-a' })
-    const reloaded = openFocusSessionStore(file)
-    const again = reloaded.listFocusSessions('week', 'student-a', now)
-    const reloadedRunning = again.find((item) => item.id === running.id)
-    assert.equal(reloadedRunning?.status, 'stopped')
-    assert.equal(reloadedRunning?.elapsedSeconds, stopped.elapsedSeconds)
-    assert.equal(reloadedRunning?.stoppedAt, now.toISOString())
-    assert.equal(reloadedRunning?.mode, 'work')
-    assert.deepEqual(
-      again.map((item) => item.id),
-      week.map((item) => item.id),
-    )
-    assert.equal(reloaded.getFocusSession(anon.id).id, anon.id)
-  })
-
-  it('rejects a corrupt session file', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'focus-corrupt-')), 'sessions.json')
-    writeFileSync(file, '{')
-    assert.throws(() => openFocusSessionStore(file), /focus session file is invalid/)
+      const stopped = store.endFocusSession(running.id, { now, studentId: 'student-a' })
+      const reloaded = createFocusSessions(new SqliteFocusSessionRepository(open()))
+      const again = reloaded.listFocusSessions('week', 'student-a', now)
+      const reloadedRunning = again.find((item) => item.id === running.id)
+      assert.equal(reloadedRunning?.status, 'stopped')
+      assert.equal(reloadedRunning?.elapsedSeconds, stopped.elapsedSeconds)
+      assert.equal(reloadedRunning?.stoppedAt, now.toISOString())
+      assert.equal(reloadedRunning?.mode, 'work')
+      assert.deepEqual(
+        again.map((item) => item.id),
+        week.map((item) => item.id),
+      )
+      assert.equal(reloaded.getFocusSession(anon.id).id, anon.id)
+    } finally {
+      for (const database of opened) database.close()
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })

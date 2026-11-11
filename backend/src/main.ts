@@ -1,15 +1,46 @@
+import { createApp } from './app'
 import { startHttpServer } from './http/server'
+import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
+import { readDatabaseConfig } from './storage/config'
+import { importLegacyFocusSessions } from './storage/import-focus-sessions'
+import { migrate } from './storage/migrate'
+import { defaultSqlitePath, legacyFocusSessionsPath, migrationsDirectory } from './storage/paths'
+import { openSqliteDatabase } from './storage/sqlite'
 
 const host = '127.0.0.1'
 const port = 3001
 
-const server = startHttpServer()
+try {
+  const config = readDatabaseConfig(process.env)
+  const db = openSqliteDatabase(config.filename)
+  migrate(db, migrationsDirectory)
+  const imported = importLegacyFocusSessions(
+    new SqliteFocusSessionRepository(db),
+    db,
+    legacyFocusSessionsPath,
+  )
+  if (imported.imported > 0) {
+    console.log(`imported ${imported.imported} focus session${imported.imported === 1 ? '' : 's'}`)
+  }
 
-server.on('error', (error) => {
-  console.error(error)
+  const server = startHttpServer(createApp(db))
+  server.on('error', (error) => {
+    console.error(error)
+    process.exit(1)
+  })
+  server.listen(port, host, () => {
+    console.log(`listening on http://${host}:${port}`)
+  })
+
+  const shutdown = () => {
+    server.close(() => {
+      db.close()
+      process.exit(0)
+    })
+  }
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error)
   process.exit(1)
-})
-
-server.listen(port, host, () => {
-  console.log(`listening on http://${host}:${port}`)
-})
+}

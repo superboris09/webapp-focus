@@ -4,9 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx --test src/identity/fields.test.ts src/identity/passwords.test.ts src/planning/focus-session.test.ts src/http/server.test.ts",
-    "dev": "tsx watch src/main.ts",
+    "test": "node ./scripts/run-with-sqlite.mjs --import tsx --test \"src/**/*.test.ts\" scripts/run-with-sqlite.test.mjs",
+    "dev": "node ./scripts/run-with-sqlite.mjs --watch --import tsx src/main.ts",
+    "start": "node ./scripts/run-with-sqlite.mjs --import tsx src/main.ts",
     "check": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.5"
   },
   "keywords": [],
   "author": "",

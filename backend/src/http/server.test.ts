@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
-import { FOCUS_SESSION_FILE, openFocusSessionStore } from '../planning'
+import { createApp } from '../app'
+import { createFocusSessions } from '../planning'
+import { SqliteFocusSessionRepository } from '../planning/sqlite-repository'
+import { migrate } from '../storage/migrate'
+import { migrationsDirectory } from '../storage/paths'
+import { openSqliteDatabase } from '../storage/sqlite'
 import { startHttpServer } from './server'
 
 type ApiResult = {
@@ -11,7 +19,11 @@ type ApiResult = {
   headers: Headers
 }
 
-const server = startHttpServer()
+const directory = mkdtempSync(join(tmpdir(), 'webapp-http-'))
+const dbPath = join(directory, 'app.db')
+const db = openSqliteDatabase(dbPath)
+migrate(db, migrationsDirectory)
+const server = startHttpServer(createApp(db))
 let base = ''
 
 async function api(path: string, init: RequestInit & { cookie?: string } = {}): Promise<ApiResult> {
@@ -70,6 +82,8 @@ describe('http api', { concurrency: false }, () => {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()))
     })
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
   })
 
   it('keeps health and does not allow credentialed CORS', async () => {
@@ -432,8 +446,12 @@ describe('http api', { concurrency: false }, () => {
     assert.equal(stoppedRow?.status, 'stopped')
     assert.equal(typeof stoppedRow?.stoppedAt, 'string')
 
-    const reloaded = openFocusSessionStore(FOCUS_SESSION_FILE)
-    const fromDisk = reloaded.listFocusSessions('week', ownerId)
+    const reopened = openSqliteDatabase(dbPath)
+    const fromDisk = createFocusSessions(new SqliteFocusSessionRepository(reopened)).listFocusSessions(
+      'week',
+      ownerId,
+    )
+    reopened.close()
     assert.equal(fromDisk.some((item) => item.id === pauseId && item.mode === 'pause' && item.status === 'stopped'), true)
     assert.equal(fromDisk.some((item) => item.id === anonId), false)
   })

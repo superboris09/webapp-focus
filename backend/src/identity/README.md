@@ -2,7 +2,7 @@
 
 Student accounts for this process: signup, login, logout, and the current student. Week commands stay in planning. There is no OAuth and no confirmation email.
 
-Accounts and sessions are stored in memory. A restart drops every account and every signed-in session. Passwords are scrypt hashes, never plaintext. The session cookie is named `session`. It is httpOnly, SameSite=Lax, and is not marked Secure, because the app is served over HTTP on localhost. The browser calls these routes through the Vite `/api` proxy, so the cookie is same-origin.
+Accounts and login sessions are stored in SQLite through repository interfaces. A restart keeps them. Passwords are scrypt hashes, never plaintext. The session cookie is named `session`. It is httpOnly, SameSite=Lax, and is not marked Secure, because the app is served over HTTP on localhost. The browser calls these routes through the Vite `/api` proxy, so the cookie is same-origin. The database stores the SHA-256 hash of the cookie token, not the token itself.
 
 Routes:
 
