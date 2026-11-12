@@ -18,6 +18,13 @@
 .timetable-page .week-block span, .timetable-page .week-block strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timetable-page .week-block:hover:not(:disabled), .timetable-page .week-block:focus-visible { border-color: var(--clay); z-index: 1; }
 .timetable-page .week-empty-day { display: none; }
+.timetable-page .week-entry-legend { font-size: .9rem; color: var(--ink-soft); }
+.timetable-page .week-day .week-commitment { border-color: var(--ink-soft); background: var(--paper-raised); border-left-width: 4px; }
+.timetable-page .week-day .week-proposal { border: 2px dashed var(--clay); background: var(--clay-wash); }
+.timetable-page .week-proposal-stale { opacity: .7; }
+@media (min-width: 50.01rem) {
+  .timetable-page .week-scroll:not(.week-list-view) .week-day .week-block { left: calc(var(--block-lane-left, 0%) + 2px); width: calc(var(--block-lane-width, 100%) - 4px); }
+}
 .timetable-page .learning-block-panel { padding: 1.5rem; margin: 1.5rem 0; background: var(--paper-raised); border: 1px solid var(--line); }
 .timetable-page .learning-block-panel h3 { font: 500 1.65rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .timetable-page .learning-block-panel p { overflow-wrap: anywhere; white-space: pre-wrap; }

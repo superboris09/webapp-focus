@@ -134,7 +134,7 @@ describe('Lernblockspeicher und Modulreferenzen', () => {
     expect(await fresh.list()).toEqual([block])
     const updated = await fresh.update(block.id, { ...input, date: '2027-03-26', goal: 'Anderes Ziel' })
     expect(updated).toMatchObject({ id: block.id, createdAt: block.createdAt, updatedAt: '2026-11-11T12:00:00.000Z' })
-    expect(JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!)).toEqual({ version: 1, blocks: [updated] })
+    expect(JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!)).toEqual({ version: 2, blocks: [updated], acceptedPlans: [] })
     await fresh.remove(block.id)
     expect(await new LocalStorageLearningBlockRepository({ storage }).list()).toEqual([])
     expect(data.get('focus.demo.modules')).toBe('Bestehende Moduldaten')

@@ -2,10 +2,12 @@ import { Link } from 'react-router-dom'
 import SiteHeader from '../shell/SiteHeader'
 import ModuleDataStatus from '../components/modules/ModuleDataStatus'
 import { WeeklyPlanningProvider } from './planning/WeeklyPlanningProvider'
+import { LearningBlockProvider } from './learning-blocks/LearningBlockProvider'
+import { WeeklyPlanPreviewProvider } from './planning/WeeklyPlanPreviewProvider'
 import './timetable.css'
 
 export default function TimetableLayout() {
-  return <WeeklyPlanningProvider><>
+  return <WeeklyPlanningProvider><LearningBlockProvider><WeeklyPlanPreviewProvider><>
     <SiteHeader />
     <main className="timetable-page module-area">
       <div className="timetable-heading">
@@ -27,5 +29,5 @@ export default function TimetableLayout() {
       </aside>
       <ModuleDataStatus />
     </main>
-  </></WeeklyPlanningProvider>
+  </></WeeklyPlanPreviewProvider></LearningBlockProvider></WeeklyPlanningProvider>
 }

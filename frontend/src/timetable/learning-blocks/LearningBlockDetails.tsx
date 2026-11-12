@@ -29,6 +29,8 @@ export default function LearningBlockDetails({ block, onEdit, onClose }: {
     <h3 id="block-details-title" ref={heading} tabIndex={-1}>Lernblock: {name}</h3>
     <p>{displayDate(block.date)} · {block.startTime}–{block.endTime} Uhr</p>
     <p><strong>Lernziel:</strong> {block.goal || 'Kein Lernziel eingetragen.'}</p>
+    <p><strong>Herkunft:</strong> {block.source === 'planner' ? 'Aus einem bestätigten Wochenplan übernommen.' : 'Manuell erstellt.'}</p>
+    {block.source === 'planner' && <p>Übernommen am {new Date(block.acceptedAt).toLocaleString('de-DE')}. Die Herkunft bleibt auch nach einer Bearbeitung erhalten.</p>}
     {!module && <p>Der Lernblock bleibt erhalten, auch wenn sein Modul gelöscht wurde.</p>}
     {error && <p role="alert" className="module-error">{error}</p>}
     <div className="module-actions">

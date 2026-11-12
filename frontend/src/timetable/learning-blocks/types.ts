@@ -6,7 +6,14 @@ export type LearningBlockInput = {
   goal: string
 }
 
-export type LearningBlock = LearningBlockInput & {
+export type LearningBlockOrigin = { source: 'manual' } | {
+  source: 'planner'
+  planId: string
+  proposalBlockId: string
+  acceptedAt: string
+}
+
+export type LearningBlock = LearningBlockInput & LearningBlockOrigin & {
   id: string
   createdAt: string
   updatedAt: string

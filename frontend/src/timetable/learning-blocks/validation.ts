@@ -44,12 +44,25 @@ export function normalizeBlock(value: unknown): LearningBlockInput {
     endTime: input.endTime as string, goal: goal! }
 }
 
-export function parseBlock(value: unknown): LearningBlock {
+export function parseBlock(value: unknown, version?: 1 | 2): LearningBlock {
   if (!isRecord(value) || !isModuleId(value.id) || !isTimestamp(value.createdAt) || !isTimestamp(value.updatedAt)
     || value.updatedAt < value.createdAt) throw new Error('Ungültige Lernblock-Metadaten.')
   const input = normalizeBlock(value)
   if (input.goal !== value.goal) throw new Error('Ungültiges gespeichertes Lernziel.')
-  return { ...input, id: value.id, createdAt: value.createdAt, updatedAt: value.updatedAt }
+  const base = { ...input, id: value.id, createdAt: value.createdAt, updatedAt: value.updatedAt }
+  if (value.source === 'manual' || (value.source === undefined && version !== 2)) {
+    if (value.planId !== undefined || value.proposalBlockId !== undefined || value.acceptedAt !== undefined) throw new Error('Ungültige manuelle Herkunftsmetadaten.')
+    return { ...base, source: 'manual' }
+  }
+  if (version !== 1 && value.source === 'planner' && isPlanIdentity(value.planId) && isPlanIdentity(value.proposalBlockId)
+    && isTimestamp(value.acceptedAt) && value.acceptedAt === value.createdAt) {
+    return { ...base, source: 'planner', planId: value.planId, proposalBlockId: value.proposalBlockId, acceptedAt: value.acceptedAt }
+  }
+  throw new Error('Ungültige Lernblock-Herkunft.')
+}
+
+export function isPlanIdentity(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 500 && value.trim() === value
 }
 
 export function assertNoOverlap(input: LearningBlockInput, blocks: readonly LearningBlock[], ignoreId?: string): void {

@@ -2,14 +2,18 @@ import type { LearningBlockRepository } from './repository.ts'
 import { LearningBlockNotFoundError } from './repository.ts'
 import { LearningBlockValidationError, normalizeBlock } from './validation.ts'
 import type { LearningBlock } from './types.ts'
+import { acceptPreview, type AcceptanceOptions, type AcceptPlanRequest } from '../planning/acceptance'
+import type { PlanAcceptanceResult } from './acceptance.types'
 
 /** Module identities are resolved by the existing module state, never copied into blocks. */
 export class LearningBlockService {
   private readonly repository: LearningBlockRepository
   private readonly moduleExists: (id: string) => boolean | Promise<boolean>
-  constructor(repository: LearningBlockRepository, moduleExists: (id: string) => boolean | Promise<boolean>) {
+  private readonly acceptanceOptions: AcceptanceOptions
+  constructor(repository: LearningBlockRepository, moduleExists: (id: string) => boolean | Promise<boolean>, acceptanceOptions: AcceptanceOptions = {}) {
     this.repository = repository
     this.moduleExists = moduleExists
+    this.acceptanceOptions = acceptanceOptions
   }
   list(): Promise<LearningBlock[]> { return this.repository.list() }
   async create(input: unknown): Promise<LearningBlock> {
@@ -28,4 +32,5 @@ export class LearningBlockService {
     return this.repository.update(id, normalized)
   }
   remove(id: string): Promise<void> { return this.repository.remove(id) }
+  acceptPlan(request: AcceptPlanRequest): Promise<PlanAcceptanceResult> { return acceptPreview(this.repository, request, this.acceptanceOptions) }
 }

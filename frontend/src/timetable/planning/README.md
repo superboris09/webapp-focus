@@ -1,9 +1,10 @@
-# Planungsgrundlagen und Einstellungen – Phase 2A.1
+# Planungsgrundlagen, Einstellungen, Vorschau und Übernahme – Phase 2A
 
 Dieser Bereich enthält Datenmodelle, Validierung, Repository, Service und einen
-React-unabhängigen Store (2A.1A) sowie die Eingabeoberfläche (2A.1B). Noch keine
-Engine oder automatische Planerstellung. Bestehende Module und Lernblöcke werden
-nicht geschrieben.
+React-unabhängigen Store (2A.1A) sowie die Eingabeoberfläche (2A.1B). Die reine
+Engine liegt unter `engine/` (2A.2); die flüchtige Wochenplan-Vorschau ist in
+`PREVIEW.md` beschrieben (2A.3). Vorschläge schreiben keine Module oder Lernblöcke.
+Die ausdrückliche sichere Übernahme und V1/V2-Kompatibilität stehen in `ACCEPTANCE.md` (2A.4).
 
 ## Zeit- und Verfügbarkeitsvertrag
 

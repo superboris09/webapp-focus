@@ -1,5 +1,7 @@
 import type { LearningBlockService } from './service.ts'
 import type { LearningBlock } from './types.ts'
+import type { AcceptPlanRequest } from '../planning/acceptance'
+import type { PlanAcceptanceResult } from './acceptance.types'
 
 type Snapshot = { blocks: readonly LearningBlock[]; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
 
@@ -58,4 +60,12 @@ export class LearningBlockStore {
     await this.service.remove(id)
     this.publish({ blocks: this.snapshot.blocks.filter(block => block.id !== id) })
   })
+  acceptPlan = (request: AcceptPlanRequest): Promise<PlanAcceptanceResult> => {
+    const captured = structuredClone(request)
+    return this.enqueue('save', async () => {
+      const result = await this.service.acceptPlan(captured)
+      this.publish({ blocks: result.blocks, hasLoaded: true })
+      return result
+    })
+  }
 }

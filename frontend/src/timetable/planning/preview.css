@@ -1,0 +1,13 @@
+.timetable-page .plan-preview { margin-block: 2rem; padding: 1.5rem; border: 1px solid var(--line); background: var(--paper-raised); }
+.timetable-page .plan-preview h2 { margin-top: 0; font: 500 2rem/1.2 var(--font-display); }
+.plan-preview-notice { margin-block: 1rem; padding: .75rem 1rem; border-left: 3px solid var(--clay); background: var(--clay-wash); }
+.plan-preview .module-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.module-area .preview-secondary { color: var(--ink); background: transparent; border-color: var(--line); }
+.plan-preview-table { max-width: 100%; overflow-x: auto; margin-block: 1rem; }
+.plan-preview table { border-collapse: collapse; width: 100%; text-align: left; }
+.plan-preview :is(th, td) { padding: .7rem; border-bottom: 1px solid var(--line); }
+.plan-preview caption { text-align: left; padding-bottom: .75rem; font-weight: 600; }
+.plan-acceptance-success { border-left: 3px solid var(--moss); padding: 1rem; background: var(--moss-wash); }
+.plan-preview summary { cursor: pointer; padding-block: .75rem; }
+.plan-preview :is(summary, [tabindex]):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+@media (max-width: 40rem) { .timetable-page .plan-preview { padding: 1rem; } .plan-preview .module-actions button { width: 100%; } }

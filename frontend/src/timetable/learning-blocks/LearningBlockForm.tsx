@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useModules } from '../../modules/useModules'
 import type { LearningBlock } from './types'
+import LearningBlockFields from './LearningBlockFields'
 import { LearningBlockValidationError, normalizeBlock } from './validation'
 import { useLearningBlocks } from './LearningBlockProvider'
 
@@ -38,11 +39,6 @@ export default function LearningBlockForm({ block, date, onSaved, onCancel }: {
     } finally { pending.current = false }
   }
 
-  function accessibility(field: string) {
-    return { 'aria-invalid': errors[field] ? true as const : undefined, 'aria-describedby': errors[field] ? `block-${field}-error` : undefined }
-  }
-  const fieldError = (field: string) => errors[field] && <span id={`block-${field}-error`} className="module-field-error">{errors[field]}</span>
-
   return <section className="learning-block-panel" aria-labelledby="block-editor-title">
     <h3 id="block-editor-title" tabIndex={-1} ref={heading}>{block ? 'Lernblock bearbeiten' : 'Lernblock hinzufügen'}</h3>
     {modules.length === 0 && !orphan && <p>Lege zuerst ein <Link to="/timetable/modules/new">Modul</Link> an, um Lernblöcke zu planen.</p>}
@@ -53,30 +49,7 @@ export default function LearningBlockForm({ block, date, onSaved, onCancel }: {
       </div>}
       <fieldset disabled={busy}>
         <legend>Lernblockangaben</legend>
-        <label htmlFor="block-moduleId">Modul</label>
-        <select id="block-moduleId" value={values.moduleId} required {...accessibility('moduleId')}
-          onChange={event => setValues({ ...values, moduleId: event.target.value })}>
-          <option value="">Bitte wählen</option>
-          {orphan && <option value={block.moduleId}>Gelöschtes Modul</option>}
-          {modules.map(module => <option key={module.id} value={module.id}>{module.name}</option>)}
-        </select>
-        {fieldError('moduleId')}
-        <label htmlFor="block-date">Datum</label>
-        <input id="block-date" type="date" value={values.date} required {...accessibility('date')}
-          onChange={event => setValues({ ...values, date: event.target.value })} />
-        {fieldError('date')}
-        <label htmlFor="block-startTime">Startzeit</label>
-        <input id="block-startTime" type="time" value={values.startTime} required {...accessibility('startTime')}
-          onChange={event => setValues({ ...values, startTime: event.target.value })} />
-        {fieldError('startTime')}
-        <label htmlFor="block-endTime">Endzeit</label>
-        <input id="block-endTime" type="time" value={values.endTime} required {...accessibility('endTime')}
-          onChange={event => setValues({ ...values, endTime: event.target.value })} />
-        {fieldError('endTime')}
-        <label htmlFor="block-goal">Lernziel (optional, höchstens 300 Zeichen)</label>
-        <textarea id="block-goal" rows={3} value={values.goal} maxLength={300} {...accessibility('goal')}
-          onChange={event => setValues({ ...values, goal: event.target.value })} />
-        {fieldError('goal')}
+        <LearningBlockFields values={values} modules={modules} errors={errors} onChange={setValues} orphanModuleId={orphan ? block.moduleId : undefined} />
         <button type="submit" disabled={modules.length === 0 && !orphan}>{busy ? 'Wird gespeichert …' : 'Lernblock speichern'}</button>
       </fieldset>
       <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>
