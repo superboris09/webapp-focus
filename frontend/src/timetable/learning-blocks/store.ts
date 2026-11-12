@@ -3,7 +3,7 @@ import type { LearningBlock } from './types.ts'
 import type { AcceptPlanRequest } from '../planning/acceptance'
 import type { PlanAcceptanceResult } from './acceptance.types'
 
-type Snapshot = { blocks: readonly LearningBlock[]; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
+type Snapshot = { blocks: readonly LearningBlock[]; activityRevision?: number; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
 
 /** Serialize reads and writes; failed writes leave the displayed blocks unchanged. */
 export class LearningBlockStore {
@@ -14,14 +14,29 @@ export class LearningBlockStore {
   private initialLoad: Promise<void> | undefined
   private loads = 0
   private saves = 0
-  constructor(service: LearningBlockService) { this.service = service }
+  get activityStore() { return this.service.activityStore }
+  constructor(service: LearningBlockService) {
+    this.service = service
+    if (service.activityStore) {
+      const sync = () => {
+        const state = service.activityStore!.getSnapshot()
+        this.snapshot = { blocks: state.document?.blocks ?? [], activityRevision: state.document?.revision ?? 0,
+          hasLoaded: state.hasLoaded, isLoading: state.isLoading, isSaving: state.isSaving, error: state.error }
+        this.listeners.forEach(listener => listener())
+      }
+      service.activityStore.subscribe(sync)
+      sync()
+    }
+  }
   getSnapshot = (): Snapshot => this.snapshot
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private publish(patch: Partial<Snapshot>): void {
+    if (this.activityStore) return // The common store publishes the entire committed document.
     this.snapshot = { ...this.snapshot, ...patch, isLoading: this.loads > 0, isSaving: this.saves > 0 }
     this.listeners.forEach(listener => listener())
   }
   private enqueue<T>(kind: 'load' | 'save', operation: () => Promise<T>): Promise<T> {
+    if (this.activityStore) return this.activityStore.execute(kind, operation)
     if (kind === 'load') this.loads++
     else this.saves++
     this.publish({})

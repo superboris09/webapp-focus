@@ -194,7 +194,7 @@ describe('Sichere ausdrückliche Wochenplan-Übernahme', () => {
     await sources.blocks.acceptPlan({ preview, externalEpoch: 0 })
     expect(storage.setItem).toHaveBeenCalledTimes(1)
     const state = JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!)
-    expect(state.version).toBe(2)
+    expect(state.version).toBe(3)
     expect(state.blocks.find((entry: { id: string }) => entry.id === legacy.id)).toEqual({ ...legacy, source: 'manual' })
     expect(state.acceptedPlans).toHaveLength(1)
   })

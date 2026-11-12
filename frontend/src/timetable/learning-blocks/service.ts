@@ -7,6 +7,7 @@ import type { PlanAcceptanceResult } from './acceptance.types'
 
 /** Module identities are resolved by the existing module state, never copied into blocks. */
 export class LearningBlockService {
+  get activityStore() { return this.repository.activityStore }
   private readonly repository: LearningBlockRepository
   private readonly moduleExists: (id: string) => boolean | Promise<boolean>
   private readonly acceptanceOptions: AcceptanceOptions

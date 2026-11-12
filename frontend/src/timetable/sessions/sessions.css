@@ -1,0 +1,22 @@
+.timetable-page .session-history { margin-block: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.timetable-page .session-history h2 { font: 500 2rem/1.2 var(--font-display); }
+.timetable-page .session-history > button { margin: .4rem .6rem .4rem 0; }
+.timetable-page .session-list { list-style: none; padding: 0; }
+.timetable-page .session-list > li { border: 1px solid var(--line); background: var(--paper-raised); padding: 1rem; margin-block: 1rem; }
+.timetable-page .session-history :is(p, li), .timetable-page .session-editor { overflow-wrap: anywhere; }
+.timetable-page .session-note { white-space: pre-wrap; }
+.timetable-page .session-planned { border-left: 3px solid var(--moss); padding-left: .8rem; margin-block: 1rem; }
+.timetable-page .session-allocation { display: grid; gap: .5rem; padding-block: 1rem; border-bottom: 1px solid var(--line); }
+.timetable-page .session-optional > :is(label, select, textarea) { display: block; width: 100%; margin-block: .5rem; }
+.timetable-page :is(.session-editor, .session-history) summary { cursor: pointer; padding-block: .75rem; color: var(--ink); }
+.timetable-page .session-optional { margin-block: 1rem; }
+.timetable-page .session-hint { font-size: .85rem; color: var(--ink-soft); }
+.timetable-page .session-conflict { border: 1px solid var(--clay); padding: 1rem; margin-block: 1rem; }
+.timetable-page .session-editor input[type='checkbox'] { width: auto; margin-right: .5rem; }
+.timetable-page .session-status { font-weight: 600; color: var(--ink); }
+.timetable-page :is(.session-editor, .session-history) :is(button, summary, input, select, textarea):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+@media (max-width: 50rem) {
+  .timetable-page .session-history > button { width: 100%; margin-inline: 0; }
+  .timetable-page .session-editor fieldset { min-width: 0; }
+  .timetable-page .session-editor :is(input:not([type='checkbox']), select, textarea) { width: 100%; min-width: 0; }
+}

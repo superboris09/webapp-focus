@@ -10,12 +10,14 @@ import type { PlanningDocument } from './types'
 import { canonical, planningSourceVersion, previewHasExpired, type PlanPreview } from './preview'
 import { validatePlan } from './engine/validatePlan'
 import { createPlanningClock } from './engine/clock'
+import { readActivityDocument } from '../learning-activity/migration'
 
 export type AcceptPlanRequest = { preview: PlanPreview; externalEpoch: number }
 export type AcceptanceData = {
   modules: StudyModule[]
   blocks: LearningBlock[]
   planning: PlanningDocument
+  activityRevision?: number
   /** Synchronous final precondition check; an API adapter must instead enforce server revisions transactionally. */
   assertUnchanged: () => void
 }
@@ -39,7 +41,7 @@ export class LocalAcceptanceDataReader implements AcceptanceDataReader {
       new LocalStorageLearningBlockRepository({ storage: readOnly }).list(),
       new LocalStoragePlanningRepository({ storage: readOnly }).load(),
     ])
-    return { modules, blocks, planning, assertUnchanged: () => {
+    return { modules, blocks, planning, activityRevision: readActivityDocument(captured.get(LEARNING_BLOCK_STORAGE_KEY) ?? null).revision, assertUnchanged: () => {
       if (keys.some(key => storage.getItem(key) !== captured.get(key))) throw new PlanAcceptanceConflictError()
     } }
   }
@@ -67,7 +69,7 @@ export async function acceptPreview(repository: LearningBlockRepository, request
   if (preview.invalidated || preview.externalEpoch !== externalEpoch) throw new PlanAcceptanceConflictError('Die Vorschau ist veraltet. Bitte einen neuen Wochenplan erstellen.')
   try {
     const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
-    if (current.planning.revision !== preview.planningRevision || planningSourceVersion(current.modules, current.blocks, current.planning) !== preview.sourceVersion) throw new PlanAcceptanceConflictError()
+    if (current.planning.revision !== preview.planningRevision || planningSourceVersion(current.modules, current.blocks, current.planning, current.activityRevision ?? 0) !== preview.sourceVersion) throw new PlanAcceptanceConflictError()
     const now = options.now ?? (() => new Date().toISOString())
     const acceptedAt = now()
     if (!isTimestamp(acceptedAt)) throw new Error('Ungültiger Zeitpunkt für die Planübernahme.')

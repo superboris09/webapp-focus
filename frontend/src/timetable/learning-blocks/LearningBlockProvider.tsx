@@ -3,6 +3,7 @@ import { useModules } from '../../modules/useModules'
 import { LocalStorageLearningBlockRepository, type LearningBlockRepository } from './repository'
 import { LearningBlockService } from './service'
 import { LearningBlockStore } from './store'
+import { LearningActivityContext } from '../learning-activity/LearningActivityContext'
 
 export const LearningBlockContext = createContext<LearningBlockStore | null>(null)
 
@@ -14,7 +15,9 @@ export function LearningBlockProvider({ children, repository }: { children: Reac
     repository ?? new LocalStorageLearningBlockRepository(), id => modulesRef.current.some(module => module.id === id),
   )))
   useEffect(() => { void store.ensureLoaded().catch(() => undefined) }, [store])
-  return <LearningBlockContext.Provider value={store}>{children}</LearningBlockContext.Provider>
+  return <LearningActivityContext.Provider value={store.activityStore ?? null}>
+    <LearningBlockContext.Provider value={store}>{children}</LearningBlockContext.Provider>
+  </LearningActivityContext.Provider>
 }
 
 export function useLearningBlocks() {

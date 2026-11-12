@@ -36,8 +36,8 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 
-export function planningSourceVersion(modules: PlanningInput['modules'], blocks: PlanningInput['existingBlocks'], planning: DeepReadonly<PlanningDocument> | null): string {
-  return canonical({ modules: [...modules].sort((a, b) => a.id.localeCompare(b.id)), blocks: [...blocks].sort((a, b) => a.id.localeCompare(b.id)), planning })
+export function planningSourceVersion(modules: PlanningInput['modules'], blocks: PlanningInput['existingBlocks'], planning: DeepReadonly<PlanningDocument> | null, activityRevision = 0): string {
+  return canonical({ modules: [...modules].sort((a, b) => a.id.localeCompare(b.id)), blocks: [...blocks].sort((a, b) => a.id.localeCompare(b.id)), planning, activityRevision })
 }
 
 export function readPlanningSources(sources: PlanningSources) {
@@ -50,7 +50,7 @@ export function readPlanningSources(sources: PlanningSources) {
   }
   if (planning.hasLoaded && !planning.document?.settings.profile) reasons.push('Speichere zuerst deine Lernzeiten unter Planungseinstellungen.')
   if (modules.hasLoaded && !modules.modules.length) reasons.push('Lege zuerst mindestens ein Modul an.')
-  const sourceVersion = planningSourceVersion(modules.modules, blocks.blocks, planning.document)
+  const sourceVersion = planningSourceVersion(modules.modules, blocks.blocks, planning.document, blocks.activityRevision ?? 0)
   return { modules, blocks, planning, sourceVersion, reasons, ready: reasons.length === 0 }
 }
 

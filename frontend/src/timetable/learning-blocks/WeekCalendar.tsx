@@ -10,6 +10,9 @@ import './calendar.css'
 import { CalendarScrollPositions } from './scrollPosition'
 import type { ResolvedCommitment } from '../planning/engine/types'
 import type { PreviewBlock } from '../planning/preview'
+import { browserTimeZone, useSessionActivities, useSessionInstant } from '../sessions/useSessionActivities'
+import { sessionStatus } from '../sessions/selectors'
+import { statusLabels } from '../sessions/editor'
 
 const weekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 type Panel = { mode: 'new'; date: string } | { mode: 'details' | 'edit'; id: string } | null
@@ -19,6 +22,7 @@ export type WeekCalendarProps = {
   onWeekChange?: (week: string) => void
   today?: string
   timeZone?: string
+  planningInstant?: string
   commitments?: readonly ResolvedCommitment[]
   proposals?: readonly PreviewBlock[]
   proposalStale?: boolean
@@ -33,10 +37,12 @@ function StandaloneWeekCalendar(props: WeekCalendarProps) {
   const [week, onWeekChange] = useState(() => weekStart(props.today ?? localDate()))
   return <CalendarView {...props} week={week} onWeekChange={onWeekChange} />
 }
-function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate(), timeZone,
+function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate(), timeZone = browserTimeZone(), planningInstant,
   commitments = [], proposals = [], proposalStale = false, onProposalOpen, onStoredEntryOpen }: WeekCalendarProps & { week: string; onWeekChange: (week: string) => void }) {
   const { modules } = useModules()
   const { blocks, hasLoaded, isLoading, isSaving, error, reload } = useLearningBlocks()
+  const activity = useSessionActivities()
+  const now = useSessionInstant(planningInstant)
   const [panel, setPanel] = useState<Panel>(null)
   const [fixedId, setFixedId] = useState<string | null>(null)
   const [listView, setListView] = useState(false)
@@ -94,7 +100,7 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
     {!hasLoaded && !error && !isLoading && <p role="status">Kalender wird vorbereitet …</p>}
     {panel?.mode === 'new' && <LearningBlockForm key="new" date={panel.date} onSaved={saved} onCancel={close} />}
     {panel?.mode === 'edit' && selected && <LearningBlockForm key={selected.id} block={selected} date={selected.date} onSaved={saved} onCancel={close} />}
-    {panel?.mode === 'details' && selected && <LearningBlockDetails block={selected}
+    {panel?.mode === 'details' && selected && <LearningBlockDetails key={selected.id} block={selected} timeZone={timeZone} planningInstant={now}
       onEdit={() => setPanel({ mode: 'edit', id: selected.id })} onClose={close} />}
     {panel && panel.mode !== 'new' && !selected && hasLoaded && <p role="status">Lernblock nicht gefunden. <button type="button" onClick={close}>Schließen</button></p>}
     {fixed && <section className="learning-block-panel" aria-label="Fester Termin">
@@ -117,7 +123,13 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
             <h3>{weekdays[index]}, <time dateTime={day}>{displayDate(day)}</time>{day === today ? ' · Heute' : ''}</h3>
             {visible.filter(block => block.date === day).map(block => {
               const kind = block.kind === 'saved' ? block.source === 'planner' ? 'Gespeichert – aus Wochenplan' : 'Gespeichert – manuell' : block.kind === 'commitment' ? 'Fester Termin' : proposalStale ? 'Vorschlag – veraltet' : 'Vorschlag – nicht gespeichert'
-              const label = `${kind}: ${block.title}, ${displayDate(day)}, ${block.startTime}–${block.endTime} Uhr${block.goal ? `, ${block.goal}` : ''}`
+              let status = ''
+              if (block.kind === 'saved') {
+                const stored = blocks.find(value => value.id === block.id)!
+                try { status = statusLabels[sessionStatus(stored, activity.document?.sessions ?? [], now, timeZone)] }
+                catch { status = 'Zeitangaben prüfen' }
+              }
+              const label = `${kind}: ${block.title}, ${displayDate(day)}, ${block.startTime}–${block.endTime} Uhr${block.goal ? `, ${block.goal}` : ''}${status ? `, Status: ${status}` : ''}`
               return <button type="button" key={block.key} className={`week-block week-${block.kind}${block.kind === 'proposal' && proposalStale ? ' week-proposal-stale' : ''}`} aria-label={label} title={label}
                 data-proposal-id={block.kind === 'proposal' ? block.id : undefined}
                 disabled={busy || panel?.mode === 'new' || panel?.mode === 'edit'}
@@ -129,7 +141,7 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
                   else if (block.kind === 'commitment') { setPanel(null); setFixedId(block.id); onStoredEntryOpen?.() }
                   else { setPanel({ mode: 'details', id: block.id }); onStoredEntryOpen?.() }
                 }}>
-                <span>{kind}</span><span>{block.startTime}–{block.endTime}</span><strong>{block.title}</strong>{block.goal && <span>{block.goal}</span>}
+                <span>{kind}</span><span>{block.startTime}–{block.endTime}</span><strong>{block.title}</strong>{status && <span className="session-status">{status}</span>}{block.goal && <span>{block.goal}</span>}
               </button>
             })}
             {!visible.some(block => block.date === day) && <p className="week-empty-day">Keine Lernblöcke</p>}

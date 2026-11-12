@@ -6,6 +6,7 @@ import { useWeeklyPlanPreview } from './WeeklyPlanPreviewProvider'
 import PlanPreviewPanel from './PlanPreviewPanel'
 import ProposalBlockEditor from './ProposalBlockEditor'
 import './preview.css'
+import SessionHistory from '../sessions/SessionHistory'
 
 export function TimetableWorkspace() {
   const controller = useWeeklyPlanPreview()
@@ -45,6 +46,7 @@ export function TimetableWorkspace() {
       disabled={editingBlocked} onApply={apply} onCancel={closeProposal} />}
     {selected?.mode === 'details' && chosen && <ProposalDetails block={chosen} name={active!.plan.modules.find(module => module.moduleId === chosen.moduleId)?.name ?? 'Gelöschtes Modul'}
       disabled={editingBlocked} onEdit={() => setSelected({ id: chosen.proposalId, mode: 'edit' })} onRemove={remove} onClose={closeProposal} />}
+    <SessionHistory timeZone={timeZone} />
   </>
 }
 

@@ -32,7 +32,7 @@ describe('V1/V2-Kompatibilität ohne Migration beim Laden', () => {
     const repository = new LocalStorageLearningBlockRepository({ storage, createId: () => id(200), now: () => acceptedAt })
     await repository.create({ moduleId: id(1), date: '2026-11-11', startTime: '14:00', endTime: '15:00', goal: 'Neu' })
     const saved = JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!)
-    expect(saved.version).toBe(2)
+    expect(saved.version).toBe(3)
     expect(saved.acceptedPlans).toEqual([])
     expect(saved.blocks[0]).toEqual({ ...legacy(), source: 'manual' })
     expect(saved.blocks[1].source).toBe('manual')
@@ -50,7 +50,7 @@ describe('V1/V2-Kompatibilität ohne Migration beim Laden', () => {
     expect(data.get(LEARNING_BLOCK_STORAGE_KEY)).toBe(raw)
     expect(await repository.list()).toEqual([{ ...legacy(), source: 'manual' }])
   })
-  it('erlaubt manuelles Bearbeiten und Löschen alter Blöcke unter V2', async () => {
+  it('erlaubt manuelles Bearbeiten und Löschen alter Blöcke unter V3', async () => {
     const { data, storage } = await previewFixture()
     data.set(LEARNING_BLOCK_STORAGE_KEY, JSON.stringify({ version: 1, blocks: [legacy()] }))
     const repository = new LocalStorageLearningBlockRepository({ storage, now: () => acceptedAt })
@@ -58,7 +58,7 @@ describe('V1/V2-Kompatibilität ohne Migration beim Laden', () => {
     expect(updated).toMatchObject({ source: 'manual', id: id(101), createdAt: legacy().createdAt, goal: 'Bearbeitet' })
     await repository.remove(updated.id)
     expect(await repository.list()).toEqual([])
-    expect(JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!).version).toBe(2)
+    expect(JSON.parse(data.get(LEARNING_BLOCK_STORAGE_KEY)!).version).toBe(3)
   })
   it.each([
     '{', JSON.stringify({ version: 3, blocks: [] }), JSON.stringify({ version: 2, blocks: [] }),
