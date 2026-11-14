@@ -9,5 +9,7 @@ export function readActivityDocument(raw: string | null): LearningActivityDocume
   if (!isRecord(value)) throw new Error('Ungültiges Aktivitätsdokument.')
   if (value.version === 3) return parseActivityDocument(value)
   if (value.version !== 1 && value.version !== 2) throw new Error('Unbekannte Datenversion.')
-  return { ...emptyActivityDocument(), ...parseLegacyBlocks(value, value.version) }
+  const legacy = parseLegacyBlocks(value, value.version)
+  const edited = legacy.blocks.filter(block => block.source === 'planner' && block.updatedAt > block.createdAt).map(block => block.id)
+  return { ...emptyActivityDocument(), ...legacy, ...(edited.length ? { lockedBlockIds: edited } : {}) }
 }

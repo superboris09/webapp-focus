@@ -11,6 +11,9 @@ import { canonical, planningSourceVersion, previewHasExpired, type PlanPreview }
 import { validatePlan } from './engine/validatePlan'
 import { createPlanningClock } from './engine/clock'
 import { readActivityDocument } from '../learning-activity/migration'
+import type { StudySession } from '../sessions/types'
+import type { LearningActivityDocument } from '../learning-activity/types'
+import { buildGoalSnapshot, carryoverAdditions } from '../review/goals'
 
 export type AcceptPlanRequest = { preview: PlanPreview; externalEpoch: number }
 export type AcceptanceData = {
@@ -18,6 +21,8 @@ export type AcceptanceData = {
   blocks: LearningBlock[]
   planning: PlanningDocument
   activityRevision?: number
+  sessions?: StudySession[]
+  activity?: LearningActivityDocument
   /** Synchronous final precondition check; an API adapter must instead enforce server revisions transactionally. */
   assertUnchanged: () => void
 }
@@ -41,7 +46,8 @@ export class LocalAcceptanceDataReader implements AcceptanceDataReader {
       new LocalStorageLearningBlockRepository({ storage: readOnly }).list(),
       new LocalStoragePlanningRepository({ storage: readOnly }).load(),
     ])
-    return { modules, blocks, planning, activityRevision: readActivityDocument(captured.get(LEARNING_BLOCK_STORAGE_KEY) ?? null).revision, assertUnchanged: () => {
+    const activity = readActivityDocument(captured.get(LEARNING_BLOCK_STORAGE_KEY) ?? null)
+    return { modules, blocks, planning, activityRevision: activity.revision, activity, sessions: activity.sessions, assertUnchanged: () => {
       if (keys.some(key => storage.getItem(key) !== captured.get(key))) throw new PlanAcceptanceConflictError()
     } }
   }
@@ -82,7 +88,8 @@ export async function acceptPreview(repository: LearningBlockRepository, request
       if (!isTimestamp(instant)) throw new Error('Ungültiger Zeitpunkt für die Planübernahme.')
       if (previewHasExpired(preview, instant)) throw new PlanAcceptanceConflictError('Ein Vorschlagsblock liegt inzwischen in der Vergangenheit oder der Planungstag hat gewechselt. Bitte neu planen.')
       const input = { weekOf: preview.plan.weekStart, planningInstant: instant, modules: current.modules,
-        existingBlocks: current.blocks, settings: current.planning.settings, rules: preview.input.rules }
+        existingBlocks: current.blocks, sessions: current.sessions ?? [], settings: current.planning.settings, rules: preview.input.rules,
+        weeklyGoalAdditions: carryoverAdditions(current.activity?.carryoverReceipts, preview.plan.weekStart) }
       const issues = validatePlan(input, proposedBlocks)
       if (issues.length) throw new Error(`Der Wochenplan kann nicht übernommen werden: ${[...new Set(issues.map(issue => issue.message))].join(' ')}`)
       current.assertUnchanged()
@@ -90,8 +97,11 @@ export async function acceptPreview(repository: LearningBlockRepository, request
       if (!isTimestamp(finalInstant) || Date.parse(finalInstant) > earliestStart) throw new PlanAcceptanceConflictError('Ein Vorschlagsblock hat inzwischen begonnen. Bitte neu planen.')
     }
     verify()
+    const goalSnapshot = current.activity ? buildGoalSnapshot({ weekOf: preview.plan.weekStart, planningInstant: acceptedAt, modules: current.modules,
+      existingBlocks: current.blocks, sessions: current.sessions ?? [], settings: current.planning.settings }, current.activity,
+      { id: crypto.randomUUID(), now: acceptedAt, sourcePlanningRevision: current.planning.revision, kind: 'plan-acceptance', referenceId: preview.planId }) : undefined
     return await repository.acceptPlan({ planId: preview.planId, requestFingerprint, acceptedAt, expectedBlocks: current.blocks,
-      expectedSourceVersion: preview.sourceVersion, expectedPlanningRevision: preview.planningRevision, proposals }, verify)
+      expectedSourceVersion: preview.sourceVersion, expectedPlanningRevision: preview.planningRevision, proposals, goalSnapshot }, verify)
   } catch (cause) {
     // Another store/tab may have accepted this exact request while asynchronous reads were running.
     // Return its receipt, never append a second copy. Preserve the original error if storage cannot be read.

@@ -1,4 +1,5 @@
 import type { LearningBlock, LearningBlockInput } from './types'
+import type { WeeklyGoalSnapshot } from '../learning-activity/types'
 
 export type PlanAcceptanceReceipt = {
   planId: string
@@ -15,6 +16,7 @@ export type PlanAcceptanceBatch = {
   expectedSourceVersion: string
   expectedPlanningRevision: number
   proposals: { proposalBlockId: string; input: LearningBlockInput }[]
+  goalSnapshot?: WeeklyGoalSnapshot
 }
 export type PlanAcceptanceResult = {
   blocks: LearningBlock[]

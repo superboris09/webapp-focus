@@ -2,8 +2,10 @@ import type { LearningBlockService } from './service.ts'
 import type { LearningBlock } from './types.ts'
 import type { AcceptPlanRequest } from '../planning/acceptance'
 import type { PlanAcceptanceResult } from './acceptance.types'
+import type { StudySession } from '../sessions/types'
+import type { CarryoverReceipt } from '../review/types'
 
-type Snapshot = { blocks: readonly LearningBlock[]; activityRevision?: number; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
+type Snapshot = { blocks: readonly LearningBlock[]; sessions?: readonly StudySession[]; carryoverReceipts?: readonly CarryoverReceipt[]; activityRevision?: number; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
 
 /** Serialize reads and writes; failed writes leave the displayed blocks unchanged. */
 export class LearningBlockStore {
@@ -20,7 +22,7 @@ export class LearningBlockStore {
     if (service.activityStore) {
       const sync = () => {
         const state = service.activityStore!.getSnapshot()
-        this.snapshot = { blocks: state.document?.blocks ?? [], activityRevision: state.document?.revision ?? 0,
+        this.snapshot = { blocks: state.document?.blocks ?? [], sessions: state.document?.sessions ?? [], carryoverReceipts: state.document?.carryoverReceipts ?? [], activityRevision: state.document?.revision ?? 0,
           hasLoaded: state.hasLoaded, isLoading: state.isLoading, isSaving: state.isSaving, error: state.error }
         this.listeners.forEach(listener => listener())
       }

@@ -39,6 +39,13 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Löschen fehlgeschlagen. Bitte erneut versuchen.') }
     finally { pending.current = false }
   }
+  async function toggleProtection() {
+    if (pending.current || isLoading || isSaving || !activity.document) return
+    pending.current = true; setError('')
+    try { await activity.store.setBlockProtection(block.id, !activity.document.lockedBlockIds?.includes(block.id), activity.document.revision) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Schutz konnte nicht gespeichert werden.') }
+    finally { pending.current = false }
+  }
   return <section className="learning-block-panel" aria-labelledby="block-details-title">
     <h3 id="block-details-title" ref={heading} tabIndex={-1}>Lernblock: {name}</h3>
     <p>{displayDate(block.date)} · {block.startTime}–{block.endTime} Uhr</p>
@@ -46,6 +53,8 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
     <p><strong>Lernziel:</strong> {block.goal || 'Kein Lernziel eingetragen.'}</p>
     <p><strong>Herkunft:</strong> {block.source === 'planner' ? 'Aus einem bestätigten Wochenplan übernommen.' : 'Manuell erstellt.'}</p>
     {block.source === 'planner' && <p>Übernommen am {new Date(block.acceptedAt).toLocaleString('de-DE')}. Die Herkunft bleibt auch nach einer Bearbeitung erhalten.</p>}
+    {block.source === 'planner' && <button type="button" aria-pressed={activity.document?.lockedBlockIds?.includes(block.id) ?? false}
+      disabled={isLoading || isSaving || feedback} onClick={() => { void toggleProtection() }}>{activity.document?.lockedBlockIds?.includes(block.id) ? 'Vor Umplanung geschützt – Schutz aufheben' : 'Vor Umplanung schützen'}</button>}
     {!module && <p>Der Lernblock bleibt erhalten, auch wenn sein Modul gelöscht wurde.</p>}
     {effective && !feedback && <SessionSummary session={effective} modules={modules} />}
     {success && <p role="status">{success}</p>}

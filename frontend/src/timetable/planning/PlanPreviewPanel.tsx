@@ -42,9 +42,9 @@ export default function PlanPreviewPanel({ week, preview, stale, busy, reasons, 
         <ul>{preview.plan.bottlenecks.map((item, index) => <li key={index}><strong>{item.kind === 'capacity' ? 'Zu wenig verfügbare Zeit' : item.kind === 'constraints' ? 'Planungsgrenze' : 'Verteilung nicht vollständig gefunden'}:</strong> {item.message}</li>)}</ul>
       </div>}
       <div className="plan-preview-table" tabIndex={0} role="region" aria-label="Lernzeit je Modul"><table>
-        <caption>Lernzeit dieser Woche in Stunden</caption><thead><tr><th scope="col">Modul</th><th scope="col">Wochenbedarf</th><th scope="col">Vorhanden</th><th scope="col">Vorschlag</th><th scope="col">Offen</th></tr></thead>
+        <caption>Lernzeit dieser Woche in Stunden</caption><thead><tr><th scope="col">Modul</th><th scope="col">Wochenbedarf</th><th scope="col">Tatsächlich</th><th scope="col">Weiter reserviert</th><th scope="col">Vorschlag</th><th scope="col">Offen</th></tr></thead>
         <tbody>{preview.plan.modules.map(module => <tr key={module.moduleId}><th scope="row">{module.name}</th>
-          <td>{module.demandSource === 'unknown' ? 'Unbekannt' : hours(module.requestedMinutes)}</td><td>{hours(module.existingMinutes)}</td><td>{hours(module.proposedMinutes)}</td><td>{hours(module.unplannedMinutes)}</td></tr>)}</tbody>
+          <td>{module.demandSource === 'unknown' ? 'Unbekannt' : hours(module.requestedMinutes)}</td><td>{hours(module.actualMinutes ?? 0)}</td><td>{hours(module.futureReservedMinutes ?? module.existingMinutes)}</td><td>{hours(module.proposedMinutes)}</td><td>{hours(module.unplannedMinutes)}</td></tr>)}</tbody>
       </table></div>
       <details><summary>Warum diese Prioritäten?</summary>{preview.plan.modules.map(module => <section key={module.moduleId}>
         <h3>{module.name} · Priorität {module.priority.score.toLocaleString('de-DE', { maximumFractionDigits: 1 })}</h3>

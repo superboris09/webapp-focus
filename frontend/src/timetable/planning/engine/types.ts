@@ -1,6 +1,7 @@
 import type { StudyModule } from '../../../modules/module.types'
 import type { LearningBlock } from '../../learning-blocks/types'
 import type { DeepReadonly, PlanningSettings } from '../types'
+import type { StudySession } from '../../sessions/types'
 
 export type MinuteInterval = { start: number; end: number }
 export type PlanningRules = {
@@ -17,6 +18,9 @@ export type PlanningInput = {
   settings: DeepReadonly<PlanningSettings>
   modules: readonly DeepReadonly<StudyModule>[]
   existingBlocks: readonly DeepReadonly<LearningBlock>[]
+  /** Omitted only for legacy callers; application workflows always supply effective sessions. */
+  sessions?: readonly DeepReadonly<StudySession>[]
+  weeklyGoalAdditions?: readonly { moduleId: string; minutes: number }[]
   rules?: DeepReadonly<PlanningRules>
 }
 export type PlanningWarning = { code: string; message: string; moduleId?: string; date?: string }
@@ -45,7 +49,13 @@ export type ModulePlanSummary = {
   moduleId: string
   name: string
   requestedMinutes: number
+  weeklyGoalMinutes?: number | null
   existingMinutes: number
+  actualMinutes?: number
+  futureReservedMinutes?: number
+  pastUnreportedMinutes?: number
+  openWeeklyGoalMinutes?: number | null
+  remainingTotalMinutes?: number | null
   creditedMinutes: number
   additionalNeededMinutes: number
   proposedMinutes: number

@@ -28,6 +28,7 @@ export type WeekCalendarProps = {
   proposalStale?: boolean
   onProposalOpen?: (id: string) => void
   onStoredEntryOpen?: () => void
+  adaptiveLabels?: Readonly<Record<string, string>>
 }
 
 export function WeekCalendar(props: WeekCalendarProps = {}) {
@@ -38,7 +39,7 @@ function StandaloneWeekCalendar(props: WeekCalendarProps) {
   return <CalendarView {...props} week={week} onWeekChange={onWeekChange} />
 }
 function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate(), timeZone = browserTimeZone(), planningInstant,
-  commitments = [], proposals = [], proposalStale = false, onProposalOpen, onStoredEntryOpen }: WeekCalendarProps & { week: string; onWeekChange: (week: string) => void }) {
+  commitments = [], proposals = [], proposalStale = false, onProposalOpen, onStoredEntryOpen, adaptiveLabels = {} }: WeekCalendarProps & { week: string; onWeekChange: (week: string) => void }) {
   const { modules } = useModules()
   const { blocks, hasLoaded, isLoading, isSaving, error, reload } = useLearningBlocks()
   const activity = useSessionActivities()
@@ -122,7 +123,7 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
           {days.map((day, index) => <section key={day} className={`week-day${day === today ? ' week-today' : ''}`} aria-label={`${weekdays[index]}, ${displayDate(day)}`}>
             <h3>{weekdays[index]}, <time dateTime={day}>{displayDate(day)}</time>{day === today ? ' · Heute' : ''}</h3>
             {visible.filter(block => block.date === day).map(block => {
-              const kind = block.kind === 'saved' ? block.source === 'planner' ? 'Gespeichert – aus Wochenplan' : 'Gespeichert – manuell' : block.kind === 'commitment' ? 'Fester Termin' : proposalStale ? 'Vorschlag – veraltet' : 'Vorschlag – nicht gespeichert'
+              const kind = block.kind === 'saved' ? adaptiveLabels[block.id] ?? (block.source === 'planner' ? 'Gespeichert – aus Wochenplan' : 'Gespeichert – manuell') : block.kind === 'commitment' ? 'Fester Termin' : proposalStale ? 'Vorschlag – veraltet' : 'Vorschlag – nicht gespeichert'
               let status = ''
               if (block.kind === 'saved') {
                 const stored = blocks.find(value => value.id === block.id)!

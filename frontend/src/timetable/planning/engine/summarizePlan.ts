@@ -11,6 +11,8 @@ export function createModuleSummaries(prepared: PreparedInput, needs: ReturnType
     const proposedMinutes = blocks.filter(block => block.moduleId === demand.module.id).reduce((sum, block) => sum + toMinutes(block.endTime) - toMinutes(block.startTime), 0)
     return { moduleId: demand.module.id, name: demand.module.name, requestedMinutes: demand.requestedMinutes,
       existingMinutes: demand.existingMinutes, creditedMinutes: demand.creditedMinutes, additionalNeededMinutes: demand.additionalNeededMinutes,
+      weeklyGoalMinutes: demand.weeklyGoalMinutes, actualMinutes: demand.actualMinutes, futureReservedMinutes: demand.futureReservedMinutes, pastUnreportedMinutes: demand.pastUnreportedMinutes,
+      openWeeklyGoalMinutes: demand.openWeeklyGoalMinutes, remainingTotalMinutes: demand.remainingTotalMinutes,
       demandSource: demand.demandSource, proposedMinutes, unplannedMinutes: Math.max(0, demand.additionalNeededMinutes - proposedMinutes),
       priority: calculatePriority(prepared, demand) }
   })

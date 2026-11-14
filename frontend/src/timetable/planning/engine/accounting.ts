@@ -1,12 +1,12 @@
 import type { LearningBlock } from '../../learning-blocks/types'
 import { parseBlock } from '../../learning-blocks/validation'
-import { weekDays } from '../../learning-blocks/calendar'
-import { createPlanningClock } from './clock'
+import { addDays, weekDays } from '../../learning-blocks/calendar'
+import { createPlanningClock, type PlanningClock } from './clock'
 import { contains, toMinutes } from './intervals'
 import { normalizeStudySessions, SessionValidationError } from '../../sessions/validation'
 import { assertInstant, assertZone } from '../../sessions/time'
 import { isModuleId } from '../../../modules/module.validation'
-import type { StudySession } from '../../sessions/types'
+import type { StudyAllocation, StudySession } from '../../sessions/types'
 import type { DeepReadonly } from '../types'
 
 export type LearningTimeInput = {
@@ -16,6 +16,18 @@ export type LearningTimeInput = {
   blocks: readonly DeepReadonly<LearningBlock>[]
   sessions: readonly DeepReadonly<StudySession>[]
   weeklyTargets: readonly { moduleId: string; minutes: number | null }[]
+  /** Reports may project known absolute intervals into the historical reference zone. */
+  projectActualToTimeZone?: boolean
+}
+export function allocationMinutesInDays(allocation: DeepReadonly<StudyAllocation>, days: readonly string[], clock: PlanningClock, project = false) {
+  if (!project || !allocation.startedAt || !allocation.endedAt) return days.includes(allocation.date) ? [{ date: allocation.date, minutes: allocation.minutes }] : []
+  const start = Date.parse(allocation.startedAt), end = Date.parse(allocation.endedAt)
+  return days.flatMap(date => {
+    const begin = clock.instantRange(date, '00:00', '00:01').start
+    const finish = clock.instantRange(addDays(date, 1), '00:00', '00:01').start
+    const minutes = Math.max(0, Math.min(end, finish) - Math.max(start, begin)) / 60000
+    return minutes > 0 ? [{ date, minutes }] : []
+  })
 }
 export type LearningTimeBalance = {
   moduleId: string
@@ -41,6 +53,7 @@ export function calculateLearningTime(input: LearningTimeInput) {
   const blocks = input.blocks.map(value => parseBlock(value))
   if (new Set(blocks.map(block => block.id)).size !== blocks.length) throw new SessionValidationError('blocks', 'Doppelte Lernblock-IDs.')
   const sessions = normalizeStudySessions(input.sessions, { planningInstant: input.planningInstant })
+  const clock = createPlanningClock(input.timeZone, input.planningInstant), now = Date.parse(input.planningInstant)
   if (new Set(input.weeklyTargets.map(target => target.moduleId)).size !== input.weeklyTargets.length) throw new SessionValidationError('weeklyTargets', 'Doppelte Modulziele.')
   for (const target of input.weeklyTargets) if (!isModuleId(target.moduleId) || target.minutes !== null && (!Number.isSafeInteger(target.minutes) || target.minutes < 0)) throw new SessionValidationError('weeklyTargets', 'Ungültiges oder fehlendes Wochenziel; unbekannte Werte ausdrücklich als null angeben.')
   const balances = new Map<string, LearningTimeBalance>()
@@ -58,9 +71,9 @@ export function calculateLearningTime(input: LearningTimeInput) {
   const warnings: { code: string; message: string; blockId?: string }[] = []
   input.weeklyTargets.forEach(target => get(target.moduleId))
   for (const session of sessions) {
-    for (const allocation of session.allocations) if (inWeek(allocation.date)) {
-      get(allocation.moduleId).confirmedActualMinutes += allocation.minutes
-      daily.find(day => day.date === allocation.date)!.confirmedActualMinutes += allocation.minutes
+    for (const allocation of session.allocations) for (const part of allocationMinutesInDays(allocation, days, clock, input.projectActualToTimeZone)) {
+      get(allocation.moduleId).confirmedActualMinutes += part.minutes
+      daily.find(day => day.date === part.date)!.confirmedActualMinutes += part.minutes
     }
     // Session outcome belongs to the ORIGINAL appointment/module, actual credit to the actual allocations.
     if (session.kind === 'planned' && inWeek(session.planned.date)) {
@@ -71,7 +84,6 @@ export function calculateLearningTime(input: LearningTimeInput) {
       if (session.outcome === 'changed') summary.changedSessionCount++
     }
   }
-  const clock = createPlanningClock(input.timeZone, input.planningInstant), now = Date.parse(input.planningInstant)
   for (const block of blocks.filter(block => inWeek(block.date))) {
     const reported = sessions.find(session => session.kind === 'planned' && session.planned.blockId === block.id)
     if (reported) continue // Never add planned minutes on top of this session's actual minutes.

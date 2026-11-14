@@ -295,7 +295,7 @@ describe('Existing plan acceptance with V3 sessions', () => {
     expect(restored.acceptedPlans).toEqual([accepted.receipt])
     expect(restored.archivedBlocks[0].block).toMatchObject({ source: 'planner', planId: preview.planId, proposalBlockId: original.source === 'planner' ? original.proposalBlockId : '' })
     expect(restored.sessions).toEqual([value])
-    expect(createPreview(context.sources, context.week, context.instant, 'next').input.existingBlocks).toEqual(retried.blocks)
+    expect(createPreview(context.sources, context.week, now, 'next').input.existingBlocks).toEqual(retried.blocks)
   })
   it('invalidates a preview on session-only writes and accepts a fresh plan without losing learning', async () => {
     const context = await previewFixture()
@@ -306,7 +306,8 @@ describe('Existing plan acceptance with V3 sessions', () => {
     expect(previewIsStale(before, readPlanningSources(context.sources).sourceVersion, 0)).toBe(true)
     await expect(context.sources.blocks.acceptPlan({ preview: before, externalEpoch: 0 })).rejects.toThrow(/Ausgangsdaten/)
     await context.sources.blocks.reload()
-    const fresh = createPreview(context.sources, context.week, context.instant, 'after/session')
+    const fresh = createPreview(context.sources, context.week, now, 'after/session')
+    context.acceptanceClock.instant = now
     await context.sources.blocks.acceptPlan({ preview: fresh, externalEpoch: 0 })
     expect((await root.load()).sessions).toEqual([spontaneous()])
     expect((await new LocalAcceptanceDataReader(context.storage).read()).activityRevision).toBe(2)

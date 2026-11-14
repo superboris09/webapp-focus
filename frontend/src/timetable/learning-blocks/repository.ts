@@ -6,6 +6,7 @@ import { LocalStorageLearningActivityRepository } from '../learning-activity/Loc
 import { LearningBlockNotFoundError, PlanAcceptanceConflictError } from '../learning-activity/errors'
 import type { LearningActivityDocument } from '../learning-activity/types'
 import type { LearningActivityStore } from '../learning-activity/store'
+import { appendGoalSnapshot } from '../review/goals'
 export { LearningBlockNotFoundError, LearningBlockStorageError, PlanAcceptanceConflictError } from '../learning-activity/errors'
 
 export interface LearningBlockRepository {
@@ -68,7 +69,8 @@ export class LocalStorageLearningBlockRepository implements LearningBlockReposit
     if (!current) throw new LearningBlockNotFoundError()
     assertNoOverlap(normalized, blocks, id)
     const block: LearningBlock = { ...current, ...normalized, updatedAt: [current.updatedAt, this.now()].sort().at(-1)! }
-    this.write({ ...state, blocks: blocks.map(item => item.id === id ? block : item) })
+    this.write({ ...state, blocks: blocks.map(item => item.id === id ? block : item),
+      ...(block.source === 'planner' ? { lockedBlockIds: [...new Set([...(state.lockedBlockIds ?? []), id])] } : {}) })
     return block
   }
 
@@ -109,7 +111,7 @@ export class LocalStorageLearningBlockRepository implements LearningBlockReposit
     }
     const receipt: PlanAcceptanceReceipt = { planId: batch.planId, requestFingerprint: batch.requestFingerprint, acceptedAt: batch.acceptedAt,
       blockIds: additions.map(block => block.id), proposalBlockIds: batch.proposals.map(proposal => proposal.proposalBlockId) }
-    this.write({ ...state, blocks: [...state.blocks, ...additions], acceptedPlans: [...state.acceptedPlans, receipt] }, beforeCommit)
+    this.write({ ...state, blocks: [...state.blocks, ...additions], acceptedPlans: [...state.acceptedPlans, receipt], weeklyGoalSnapshots: appendGoalSnapshot(state, batch.goalSnapshot) }, beforeCommit)
     return { blocks: [...state.blocks, ...additions], receipt, alreadyAccepted: false }
   }
 }

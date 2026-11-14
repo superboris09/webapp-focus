@@ -1,0 +1,11 @@
+.timetable-page .weekly-review { border-top: 1px solid var(--line); margin-block: 2rem; padding-top: 1.5rem; }
+.timetable-page .weekly-review h2 { font: 500 2rem/1.2 var(--font-display); }
+.timetable-page .weekly-review summary { padding-block: .8rem; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.timetable-page .review-module { border-bottom: 1px solid var(--line); }
+.timetable-page .weekly-review :is(p, li, dd) { overflow-wrap: anywhere; }
+.timetable-page .weekly-review dt { font-weight: 600; }
+.timetable-page .weekly-review dd { margin: .25rem 0 1rem; }
+.timetable-page .weekly-review li button { margin: .4rem; }
+.timetable-page .review-recommendation { padding: 1rem; margin-top: 1rem; background: var(--paper-raised); border: 1px solid var(--line); }
+.timetable-page .weekly-review :is(summary, button):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+@media (max-width: 50rem) { .timetable-page .weekly-review .module-actions { align-items: stretch; flex-direction: column; } }

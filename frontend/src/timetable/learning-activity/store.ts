@@ -54,4 +54,5 @@ export class LearningActivityStore {
   ensureLoaded = (): Promise<void> => { this.initialLoad ??= this.reload(); return this.initialLoad }
   reload = (): Promise<void> => this.execute('load', async () => { await this.repository.load() })
   archiveBlock = (id: string, expectedRevision: number): Promise<LearningActivityDocument> => this.execute('save', () => this.repository.archiveBlock(id, expectedRevision))
+  setBlockProtection = (id: string, locked: boolean, expectedRevision: number): Promise<LearningActivityDocument> => this.execute('save', () => this.repository.setBlockProtection(id, locked, expectedRevision))
 }

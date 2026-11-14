@@ -100,7 +100,7 @@ describe('Interaktive Wochenplan-Vorschau im bestehenden Timetable', () => {
   it('bindet die reale Arbeitsoberfläche an die bereits vorhandenen gemeinsamen Store-Instanzen', async () => {
     const { render, sources, storage, writes } = await setup()
     const html = render(createElement(TimetableWorkspace))
-    expect(html).toContain('Wochenplan erstellen')
+    expect(html).toContain('Vorschlag ansehen') // The existing past block now prompts review before additional planning.
     expect(html).toContain('Dein Wochenkalender')
     expect(html).toContain('Lernblock hinzufüge')
     expect(sources.blocks.getSnapshot().blocks).toHaveLength(1)

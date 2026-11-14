@@ -9,6 +9,7 @@ import { LearningBlockValidationError, normalizeBlock } from '../learning-blocks
 import { weekStart, weekDays } from '../learning-blocks/calendar'
 import { createPlanningClock } from './engine/clock'
 import type { DeepReadonly, PlanningDocument } from './types'
+import { carryoverAdditions } from '../review/goals'
 
 /** Read-only access: the proposal workflow cannot call any persistent create/update/remove/save method. */
 export type PlanningSources = {
@@ -59,7 +60,8 @@ export function createPreview(sources: PlanningSources, weekOf: string, planning
   if (!current.ready || !current.planning.document) throw new Error(current.reasons.join(' '))
   if (!planId.trim()) throw new Error('Der Vorschlag benötigt eine Plan-ID.')
   const input: PlanningInput = structuredClone({ weekOf: weekStart(weekOf), planningInstant,
-    modules: current.modules.modules, existingBlocks: current.blocks.blocks, settings: current.planning.document.settings })
+    modules: current.modules.modules, existingBlocks: current.blocks.blocks, sessions: current.blocks.sessions ?? [], settings: current.planning.document.settings,
+    weeklyGoalAdditions: carryoverAdditions(current.blocks.carryoverReceipts, weekOf) })
   const plan = planWeek(input)
   return { planId, previewRevision: 0, sourceVersion: current.sourceVersion, planningRevision: current.planning.document.revision,
     externalEpoch, invalidated: false, edited: false, lastValidatedAt: planningInstant, input, plan: { ...plan, blocks: plan.blocks.map(block => ({ ...block, goal: '' })) } }
