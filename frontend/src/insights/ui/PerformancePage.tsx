@@ -16,10 +16,12 @@ import {
   focusShare,
   healthModel,
   healthSeries,
+  pomodoroPeriod,
+  quizPeriodPercent,
+  studyPeriodSummary,
   periodGoalHours,
   periodRange,
   pomodoroThisWeek,
-  studyPeriodSentence,
   quizSeries,
   readinessRows,
   sessionStacks,
@@ -30,9 +32,14 @@ import {
 } from '../domain/present'
 import type { InsightsSnapshot, Verdict } from '../domain/types'
 import {
+  caloriesSentence,
   formatDuration,
+  formatHours,
   MOOD_LABEL,
   previousCompareLabel,
+  sleepSentence,
+  stepsSentence,
+  waterSentence,
   type Period,
 } from '../domain/wording'
 import { DemoInsightsSource } from '../data/demoInsightsSource'
@@ -185,17 +192,22 @@ function Loaded({
             cardId="study-time"
             label="Study time"
             value={formatDuration(glance.focusMinutes)}
-            sentence={studyPeriodSentence(snapshot, today, 'term')}
+            sentence={glance.focusSentence}
             kinds={['donut', 'bar', 'line']}
             defaultKind="bar"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
             details="Hours are focus minutes added up. The goal line is the weekly goal. The short bar in the week of 5 Oct is the light week."
-            build={(period, compare) => ({
-              ...studyBundle(snapshot, today, period, compare),
-              sentence: studyPeriodSentence(snapshot, today, period),
-            })}
+            build={(period, compare) => {
+              const summary = studyPeriodSummary(snapshot, today, period)
+              return {
+                ...studyBundle(snapshot, today, period, compare),
+                value: formatDuration(summary.minutes),
+                headlineUnit: '',
+                sentence: summary.sentence,
+              }
+            }}
           />
           <MetricCard
             cardId="sessions"
@@ -203,22 +215,26 @@ function Loaded({
             value={String(pomodoro.total)}
             unit="sessions"
             sentence={pomodoro.sentence}
-            summary={`${pomodoro.sentence} Finished sessions are the solid bar. Sessions that ended early are the hatched bar.`}
             kinds={['bar', 'line']}
             defaultKind="bar"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
             details="Finished sessions are the solid part of the bar. Sessions that ended early are the hatched part. Focus minutes include the time from both. Ended-early sessions do not change the exam estimate. Every start counts as showing up."
-            build={(period) => ({
-              points: [],
-              slices: [],
-              stacks: sessionStacks(snapshot, today, period),
-              unit: '',
-              actualLabel: 'Finished',
-              goalLabel: 'Goal',
-              previousLabel: previousCompareLabel(period),
-            })}
+            build={(period) => {
+              const focus = pomodoroPeriod(snapshot, today, period)
+              return {
+                points: [],
+                slices: [],
+                stacks: sessionStacks(snapshot, today, period),
+                value: String(focus.total),
+                unit: 'sessions',
+                sentence: focus.sentence,
+                actualLabel: 'Finished',
+                goalLabel: 'Goal',
+                previousLabel: previousCompareLabel(period),
+              }
+            }}
           />
           <MetricCard
             cardId="chapters"
@@ -246,7 +262,19 @@ function Loaded({
             reduced={reduced}
             palette={palette}
             details={`Accuracy is correct answers divided by answers in the period. Fewer than ${INSIGHTS_CONFIG.QUIZ_MIN_QUESTIONS} answers are left out of the exam estimate.`}
-            build={(period) => quizBundle(snapshot, today, period)}
+            build={(period) => {
+              const percent = quizPeriodPercent(snapshot, today, period)
+              const when = period === 'day' ? 'today' : period === 'week' ? 'this week' : 'this term'
+              return {
+                ...quizBundle(snapshot, today, period),
+                value: percent == null ? '—' : String(percent),
+                unit: '%',
+                sentence:
+                  percent == null
+                    ? `No quiz answers ${when} yet.`
+                    : `Quiz accuracy so far ${when}.`,
+              }
+            }}
           />
         </div>
       </section>
@@ -278,10 +306,17 @@ interface Bundle {
   labels?: string[]
   stacks?: StackPoint[]
   sentence?: string
+  value?: string
+  /** Unit beside the key number. Empty when `value` already includes it. */
+  headlineUnit?: string
   unit: string
   actualLabel: string
   goalLabel: string
   previousLabel: string
+}
+
+function headlineUnit(bundle: Bundle, fallback?: string) {
+  return bundle.headlineUnit !== undefined ? bundle.headlineUnit : fallback
 }
 
 function toPoints(points: SeriesPoint[]): ChartPoint[] {
@@ -438,8 +473,8 @@ function MetricCard({
         {label}
       </h3>
       <p className="insight-value">
-        {value}
-        {unit ? <span className="insight-unit">{unit}</span> : null}
+        {bundle.value ?? value}
+        {headlineUnit(bundle, unit) ? <span className="insight-unit">{headlineUnit(bundle, unit)}</span> : null}
       </p>
       <p className="insight-sentence" id={sentenceId}>
         {bundle.sentence ?? sentence}
@@ -499,7 +534,11 @@ function MetricCard({
             </div>
           </motion.div>
         </div>
-        <figcaption className="sr-only">{summary ?? bundle.sentence ?? sentence}</figcaption>
+        <figcaption className="sr-only">
+          {bundle.stacks
+            ? `${bundle.sentence ?? sentence} Finished sessions are the solid bar. Sessions that ended early are the hatched bar.`
+            : (summary ?? bundle.sentence ?? sentence)}
+        </figcaption>
       </figure>
       <ul className="chart-legend">
         {legend.map((item) => (
@@ -1064,14 +1103,31 @@ function HealthSection({
               reduced={reduced}
               palette={palette}
               details="This is sample health data. It is not a target and it does not change the exam estimate."
-              build={(period) => ({
-                points: toPoints(healthSeries(snapshot, today, period, category.field, category.hours)),
-                slices: [],
-                unit: category.hours ? 'h' : '',
-                actualLabel: category.label,
-                goalLabel: 'No target is set',
-                previousLabel: previousCompareLabel(period),
-              })}
+              build={(period) => {
+                const points = healthSeries(snapshot, today, period, category.field, category.hours)
+                const values = points.map((point) => point.actual).filter((item): item is number => item != null)
+                const average = values.length === 0 ? null : values.reduce((sum, item) => sum + item, 0) / values.length
+                const sentence =
+                  category.field === 'sleepMinutes'
+                    ? sleepSentence(average)
+                    : category.field === 'steps'
+                      ? stepsSentence(average)
+                      : category.field === 'calories'
+                        ? caloriesSentence(average)
+                        : waterSentence(average)
+                const shown =
+                  average == null ? '—' : category.hours ? formatHours(average) : String(Math.round(average))
+                return {
+                  points: toPoints(points),
+                  slices: [],
+                  value: category.hours ? (average == null ? '—' : formatHours(average).replace(/ h$/, '')) : shown,
+                  unit: category.hours ? 'h' : category.unit,
+                  sentence,
+                  actualLabel: category.label,
+                  goalLabel: 'No target is set',
+                  previousLabel: previousCompareLabel(period),
+                }
+              }}
             />
           ) : null,
         )}

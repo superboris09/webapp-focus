@@ -319,14 +319,47 @@ function timePoints(
   return points
 }
 
-export function studyPeriodSentence(snapshot: InsightsSnapshot, today: string, period: Period) {
+/** Hours and the matching sentence for the period selected on the study card. */
+export function studyPeriodSummary(snapshot: InsightsSnapshot, today: string, period: Period) {
   const range = periodRange(snapshot, today, period)
   const minutes = focusMinutes(snapshot, range.start, range.end)
   const previous =
     range.previousStart && range.previousEnd ? focusMinutes(snapshot, range.previousStart, range.previousEnd) : 0
   const goal = periodGoalHours(snapshot, today, period) * 60
   const inProgress = period === 'term' ? today < snapshot.term.end : true
-  return focusPeriodSentence(minutes, previous, goal, period, inProgress)
+  return {
+    minutes,
+    sentence: focusPeriodSentence(minutes, previous, goal, period, inProgress),
+  }
+}
+
+export function studyPeriodSentence(snapshot: InsightsSnapshot, today: string, period: Period) {
+  return studyPeriodSummary(snapshot, today, period).sentence
+}
+
+export function pomodoroPeriod(snapshot: InsightsSnapshot, today: string, period: Period) {
+  const points = sessionStacks(snapshot, today, period)
+  const finished = points.reduce((sum, point) => sum + point.finished, 0)
+  const endedEarly = points.reduce((sum, point) => sum + point.endedEarly, 0)
+  return {
+    finished,
+    endedEarly,
+    total: finished + endedEarly,
+    sentence: pomodoroSentence(finished, endedEarly),
+  }
+}
+
+export function quizPeriodPercent(snapshot: InsightsSnapshot, today: string, period: Period) {
+  const range = periodRange(snapshot, today, period)
+  let answered = 0
+  let correct = 0
+  for (const row of snapshot.dailyQuiz) {
+    if (row.date < range.start || row.date > range.end) continue
+    answered += row.questionsAnswered
+    correct += row.questionsCorrect
+  }
+  if (answered === 0) return null
+  return Math.round((correct / answered) * 100)
 }
 
 export function chapterSlices(snapshot: InsightsSnapshot): SlicePoint[] {

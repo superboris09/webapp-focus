@@ -178,10 +178,9 @@ export default function InsightChart({
           ? null
           : point.previousFinished + point.previousEndedEarly,
     }))
-    const lastRow = [...rows].reverse().find((row) => row.finished + row.endedEarly > 0)
     return (
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={rows} margin={{ top: 28, right: 28, left: 0, bottom: 0 }}>
+        <ComposedChart data={rows} margin={{ top: 16, right: 72, left: 0, bottom: 0 }}>
           <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
           <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
           <XAxis dataKey="label" tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
@@ -197,10 +196,10 @@ export default function InsightChart({
                 content={(props: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
                   const point = stacks[props.index ?? -1]
                   if (!point?.inProgress || props.x == null || props.y == null) return <g />
-                  const cx = Number(props.x) + Number(props.width ?? 0) / 2
+                  const barRight = Number(props.x) + Number(props.width ?? 0)
                   return (
-                    <text x={cx} y={Number(props.y) - 6} textAnchor="middle" fill={ink} fontSize={11} fontFamily="Source Sans 3, sans-serif">
-                      so far
+                    <text x={barRight + 6} y={Number(props.y) + 4} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+                      {point.finished + point.endedEarly} so far
                     </text>
                   )
                 }}
@@ -211,18 +210,6 @@ export default function InsightChart({
           )}
           {compare === 'previous' ? (
             <Line type="monotone" dataKey="previous" stroke={palette.actual} strokeWidth={2} strokeDasharray="6 4" strokeOpacity={0.7} dot={false} isAnimationActive={animate} connectNulls={false} />
-          ) : null}
-          {lastRow ? (
-            <ReferenceLine
-              x={lastRow.label}
-              stroke="transparent"
-              label={{
-                value: `${lastRow.finished + lastRow.endedEarly}`,
-                position: 'top',
-                fill: ink,
-                fontSize: 12,
-              }}
-            />
           ) : null}
         </ComposedChart>
       </ResponsiveContainer>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toExamInput, writeExamThisTerm } from '../domain/examRecommendation'
-import { buildGlance, pomodoroThisWeek } from '../domain/present'
+import { buildGlance, pomodoroThisWeek, studyPeriodSummary } from '../domain/present'
+import { formatDuration } from '../domain/wording'
 import { countSessions } from '../domain/sessions'
 import { DEMO_SNAPSHOT, DEMO_TODAY, splitSessions } from './demoFixture'
 
@@ -103,5 +104,15 @@ describe('demo fixture', () => {
       '2 sessions finished, 1 ended early. Every start counts as showing up.',
     )
     expect(finished + endedEarly).toBeGreaterThan(week.total)
+  })
+
+  it('matches the study headline to the selected period', () => {
+    const week = studyPeriodSummary(DEMO_SNAPSHOT, DEMO_TODAY, 'week')
+    const term = studyPeriodSummary(DEMO_SNAPSHOT, DEMO_TODAY, 'term')
+    expect(formatDuration(week.minutes)).toBe('1 h 30 min')
+    expect(week.sentence.startsWith('1 h 30 min')).toBe(true)
+    expect(term.minutes).toBeGreaterThan(week.minutes)
+    expect(term.sentence.startsWith(formatDuration(term.minutes))).toBe(true)
+    expect(term.sentence).not.toContain('1 h 30 min')
   })
 })
