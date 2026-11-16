@@ -1,11 +1,7 @@
 /**
- * Guest behaviour for Notes, isolated so the open §9 decision can change
- * in one place.
- *
- * Current proposal: `/notes` is public. Guests see the layout, an empty
- * library, and an empty chart. Uploads, topics, delete, progress, study
- * heartbeats, and share-link creation ask the student to sign in. There is
- * no localStorage guest library.
+ * Guests may look at the Notes page. Their library is not stored on the
+ * server: every notes write returns 401, and this client does not send those
+ * writes. Share links that already exist stay public and do not need a cookie.
  */
 
 export const NOTES_RETURN_PATH = '/notes'

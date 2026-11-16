@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
 import { createApp } from '../app'
-import { createFocusSessions, createPlanning, mintFocusCredentials } from '../planning'
+import { MemoryStudyTimeRepository, createFocusSessions, createPlanning, mintFocusCredentials } from '../planning'
 import { SqliteFocusSessionRepository } from '../planning/sqlite-repository'
 import { migrate } from '../storage/migrate'
 import { migrationsDirectory } from '../storage/paths'
@@ -625,7 +625,7 @@ describe('rate-limited cancellation stops', { concurrency: false }, () => {
   migrate(database, migrationsDirectory)
   const server = startHttpServer({
     ...createApp(database),
-    planning: createPlanning(new SqliteFocusSessionRepository(database), {
+    planning: createPlanning(new SqliteFocusSessionRepository(database), new MemoryStudyTimeRepository(), {
       limits: { maxCancellationInsertsPerWindow: 1 },
     }),
   })

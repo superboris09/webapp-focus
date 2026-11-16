@@ -33,6 +33,8 @@ export interface FocusSessionRepository {
   markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number
   findById(id: string): FocusSessionRow | null
   listByStudentSince(studentId: string, startedAtInclusive: string): FocusSessionRow[]
+  /** Every row for this student. Anonymous rows are not included. */
+  listByStudent(studentId: string): FocusSessionRow[]
   count(): number
   /** Drop cancellations whose expiry is at or before `nowIso`. */
   purgeCancellations(nowIso: string): void

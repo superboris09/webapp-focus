@@ -44,6 +44,14 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     return matches
   }
 
+  listByStudent(studentId: string): FocusSessionRow[] {
+    const matches: FocusSessionRow[] = []
+    for (const row of this.rows.values()) {
+      if (row.studentId === studentId) matches.push({ ...row })
+    }
+    return matches
+  }
+
   count(): number {
     return this.rows.size
   }

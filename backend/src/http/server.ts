@@ -12,6 +12,7 @@ import {
 } from '../planning'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
+/** JSON bodies only. Multipart note uploads use their own reader. */
 const MAX_BODY_BYTES = 16 * 1024
 const CAPABILITY_HEADER = 'focus-capability'
 
@@ -122,8 +123,47 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
+  if (pathname.startsWith('/api/share/n/')) {
+    await application.notes.handlePublicShare(req, res, sendJson, sendBytes)
+    return
+  }
+
+  if (pathname === '/api/notes/study-week' || pathname === '/api/notes/study-sessions/heartbeat') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.planning.handleStudyRequest(req, res, studentId, async (documentId) => {
+      const document = await application.notes.getDocument(studentId, documentId)
+      return document !== null
+    }, sendJson)
+    return
+  }
+
+  if (pathname.startsWith('/api/notes/')) {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.notes.handleRequest(req, res, studentId, sendJson, sendBytes)
+    return
+  }
+
   req.resume()
   sendJson(res, 404, { error: 'not_found' })
+}
+
+async function authenticatedStudent(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<string | null> {
+  try {
+    return application.identity.requireStudent(cookieHeader(req)).id
+  } catch (error) {
+    req.resume()
+    if (error instanceof IdentityError && error.code === 'unauthenticated') {
+      sendJson(res, 401, { error: 'unauthenticated', message: error.message })
+      return null
+    }
+    throw error
+  }
 }
 
 async function dispatchAccount(
@@ -432,8 +472,19 @@ function decodeId(raw: string | undefined): string | null {
 
 function writeCors(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Focus-Capability')
+}
+
+function sendBytes(res: ServerResponse, status: number, bytes: Buffer, headers: Record<string, string>): void {
+  writeCors(res)
+  res.writeHead(status, {
+    ...headers,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Content-Length': bytes.length,
+  })
+  res.end(bytes)
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string): void {

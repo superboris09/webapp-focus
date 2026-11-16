@@ -81,7 +81,7 @@ export function useStudyHeartbeat(documentId: string | null, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !documentId) return
 
-    let slice: { id: string; startedAt: string; startedMs: number } | null = null
+    let slice: { id: string; startedMs: number } | null = null
     let lastInput = Date.now()
     let visible = document.visibilityState === 'visible'
 
@@ -90,7 +90,6 @@ export function useStudyHeartbeat(documentId: string | null, enabled: boolean) {
       lastInput = now
       slice = {
         id: crypto.randomUUID(),
-        startedAt: new Date(now).toISOString(),
         startedMs: now,
       }
     }
@@ -100,7 +99,6 @@ export function useStudyHeartbeat(documentId: string | null, enabled: boolean) {
       const body: HeartbeatWrite = {
         documentId,
         sliceId: slice.id,
-        clientStartedAt: slice.startedAt,
         seconds: creditedSeconds(slice.startedMs, lastInput, Date.now()),
       }
       if (body.seconds > 0) {

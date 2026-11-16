@@ -10,47 +10,40 @@ import {
   type ShareLink,
 } from './notesModel'
 
-const cache = new Map<string, ShareLink>()
-
 type Props = {
   documentId: string
   name: string
+  link: ShareLink | null
   reduced: boolean
+  onLink: (link: ShareLink | null) => void
   onClose: () => void
   onUnauthenticated: () => void
 }
 
-export default function ShareMenu({ documentId, name, reduced, onClose, onUnauthenticated }: Props) {
+export default function ShareMenu({
+  documentId,
+  name,
+  link,
+  reduced,
+  onLink,
+  onClose,
+  onUnauthenticated,
+}: Props) {
   const menuId = useId()
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   const onUnauthenticatedRef = useRef(onUnauthenticated)
+  const onLinkRef = useRef(onLink)
+  const linkRef = useRef(link)
+  const pending = useRef<Promise<ShareLink | null> | null>(null)
   onCloseRef.current = onClose
   onUnauthenticatedRef.current = onUnauthenticated
-  const [link, setLink] = useState<ShareLink | null>(() => cache.get(documentId) ?? null)
+  onLinkRef.current = onLink
+  linkRef.current = link
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(!cache.has(documentId))
+  const [busy, setBusy] = useState(false)
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
-
-  useEffect(() => {
-    if (cache.has(documentId)) return
-    let active = true
-    void createShareLink(documentId).then((result) => {
-      if (!active) return
-      setBusy(false)
-      if (!result.ok) {
-        if (result.kind === 'unauthenticated') onUnauthenticatedRef.current()
-        setError(result.kind === 'not_found' ? 'This note could not be shared.' : result.message)
-        return
-      }
-      cache.set(documentId, result.data)
-      setLink(result.data)
-    })
-    return () => {
-      active = false
-    }
-  }, [documentId])
 
   useEffect(() => {
     const node = ref.current
@@ -76,12 +69,51 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
     }
   }, [])
 
+  const ensureLink = (): Promise<ShareLink | null> => {
+    if (linkRef.current) return Promise.resolve(linkRef.current)
+    if (pending.current) return pending.current
+    setBusy(true)
+    setError(null)
+    const request = createShareLink(documentId).then((result) => {
+      pending.current = null
+      setBusy(false)
+      if (!result.ok) {
+        if (result.kind === 'unauthenticated') onUnauthenticatedRef.current()
+        setError(result.kind === 'not_found' ? 'This note could not be shared.' : result.message)
+        return null
+      }
+      linkRef.current = result.data
+      onLinkRef.current(result.data)
+      return result.data
+    })
+    pending.current = request
+    return request
+  }
+
+  const openTarget = (urlFor: (shareUrl: string) => string) => {
+    const existing = linkRef.current
+    if (existing) {
+      window.open(urlFor(existing.url), '_blank', 'noopener,noreferrer')
+      return
+    }
+    const popup = window.open('', '_blank')
+    void ensureLink().then((current) => {
+      if (!current || !popup) {
+        popup?.close()
+        return
+      }
+      popup.opener = null
+      popup.location.href = urlFor(current.url)
+    })
+  }
+
   const expiry = link?.expiresAt ? shareExpiryLabel(link.expiresAt) : null
 
   const copyDiscord = async () => {
-    if (!link) return
+    const current = await ensureLink()
+    if (!current) return
     try {
-      await navigator.clipboard.writeText(link.url)
+      await navigator.clipboard.writeText(current.url)
       setNotice(DISCORD_COPIED)
     } catch {
       setNotice('Could not copy the link.')
@@ -89,9 +121,10 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
   }
 
   const nativeShare = async () => {
-    if (!link || !navigator.share) return
+    const current = await ensureLink()
+    if (!current || !navigator.share) return
     try {
-      await navigator.share({ title: name, url: link.url })
+      await navigator.share({ title: name, url: current.url })
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
       setNotice('Could not open the share sheet.')
@@ -99,6 +132,7 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
   }
 
   const revoke = async () => {
+    if (!linkRef.current) return
     setBusy(true)
     const result = await revokeShareLinks(documentId)
     setBusy(false)
@@ -107,8 +141,8 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
       setError(result.message)
       return
     }
-    cache.delete(documentId)
-    setLink(null)
+    linkRef.current = null
+    onLink(null)
     setNotice('Link revoked.')
   }
 
@@ -125,30 +159,28 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
     >
       {busy && !link ? <p className="share-status">Creating a link…</p> : null}
       {error ? <p className="share-status" role="alert">{error}</p> : null}
+      {expiry ? <p className="share-expiry">{expiry}</p> : null}
+      <button type="button" role="menuitem" onClick={() => openTarget((url) => whatsAppShareUrl(url, name))} disabled={busy && !link}>
+        WhatsApp
+      </button>
+      <button type="button" role="menuitem" onClick={() => openTarget((url) => gmailShareUrl(url, name))} disabled={busy && !link}>
+        Gmail
+      </button>
+      <button type="button" role="menuitem" onClick={() => openTarget((url) => telegramShareUrl(url, name))} disabled={busy && !link}>
+        Telegram
+      </button>
+      <button type="button" role="menuitem" onClick={() => void copyDiscord()} disabled={busy && !link}>
+        Discord
+      </button>
+      {canNativeShare ? (
+        <button type="button" role="menuitem" onClick={() => void nativeShare()} disabled={busy && !link}>
+          Share…
+        </button>
+      ) : null}
       {link ? (
-        <>
-          {expiry ? <p className="share-expiry">{expiry}</p> : null}
-          <a role="menuitem" href={whatsAppShareUrl(link.url, name)} target="_blank" rel="noopener noreferrer">
-            WhatsApp
-          </a>
-          <a role="menuitem" href={gmailShareUrl(link.url, name)} target="_blank" rel="noopener noreferrer">
-            Gmail
-          </a>
-          <a role="menuitem" href={telegramShareUrl(link.url, name)} target="_blank" rel="noopener noreferrer">
-            Telegram
-          </a>
-          <button type="button" role="menuitem" onClick={() => void copyDiscord()}>
-            Discord
-          </button>
-          {canNativeShare ? (
-            <button type="button" role="menuitem" onClick={() => void nativeShare()}>
-              Share…
-            </button>
-          ) : null}
-          <button type="button" role="menuitem" onClick={() => void revoke()} disabled={busy}>
-            Revoke link
-          </button>
-        </>
+        <button type="button" role="menuitem" onClick={() => void revoke()} disabled={busy}>
+          Revoke link
+        </button>
       ) : null}
       {notice ? (
         <p className="share-notice" role="status">
@@ -157,9 +189,4 @@ export default function ShareMenu({ documentId, name, reduced, onClose, onUnauth
       ) : null}
     </motion.div>
   )
-}
-
-export function clearShareCache(documentId?: string) {
-  if (documentId) cache.delete(documentId)
-  else cache.clear()
 }

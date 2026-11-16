@@ -141,6 +141,7 @@ describe('legacy focus session import', () => {
         markStopped: (id, stoppedAt, elapsedSeconds) => repo.markStopped(id, stoppedAt, elapsedSeconds),
         findById: (id) => repo.findById(id),
         listByStudentSince: (studentId, startedAtInclusive) => repo.listByStudentSince(studentId, startedAtInclusive),
+        listByStudent: (studentId) => repo.listByStudent(studentId),
         count: () => repo.count(),
         purgeCancellations: (nowIso) => repo.purgeCancellations(nowIso),
         findCancellation: (sessionId, capabilityHash, nowIso) => repo.findCancellation(sessionId, capabilityHash, nowIso),

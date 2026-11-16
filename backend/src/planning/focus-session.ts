@@ -256,6 +256,18 @@ export function createFocusSessions(
   }
 }
 
+/** Every focus session this student owns, with elapsed time filled in for a running row. */
+export function listOwnedFocusHistory(
+  repo: FocusSessionRepository,
+  studentId: string,
+  now = new Date(),
+): FocusSessionHistoryItem[] {
+  return repo
+    .listByStudent(studentId)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
+    .map((session) => toHistory(session, now))
+}
+
 function resumeOrRefuse(
   existing: FocusSessionRow,
   studentId: string | null,

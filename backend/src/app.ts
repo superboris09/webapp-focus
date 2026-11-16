@@ -7,16 +7,19 @@
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Accounts, login sessions, and focus sessions are repositories. SQL stays in
- * the storage adapters. A focus session started with a session cookie belongs
+ * Accounts, login sessions, focus sessions, and note metadata are repositories.
+ * SQL stays in the storage adapters. A focus session started with a session cookie belongs
  * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
 import { createIdentity } from './identity'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository'
+import { createNotes } from './notes'
+import { SqliteNoteRepository } from './notes/sqlite-repository'
 import { createPlanning } from './planning'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
+import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository'
 import { publicSite } from './public'
 import type { SqlDatabase } from './storage/sql'
 
@@ -28,8 +31,9 @@ export function createApp(db: SqlDatabase) {
       implemented: true as const,
       ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db)),
     },
-    planning: createPlanning(new SqliteFocusSessionRepository(db)),
+    planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
+    notes: createNotes(new SqliteNoteRepository(db)),
   }
 }
 

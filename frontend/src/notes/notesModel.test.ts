@@ -118,11 +118,11 @@ describe('study week series', () => {
     yMax: 10,
     yStep: 2,
     days: [
-      { date: '2026-11-09', weekday: 'Mon', viewerHours: 1.5, pomodoroWorkHours: 0.75 },
-      { date: '2026-11-10', weekday: 'Tue', viewerHours: 0, pomodoroWorkHours: 1 },
-      { date: '2026-11-11', weekday: 'Wed', viewerHours: 12.25, pomodoroWorkHours: 0 },
-      { date: '2026-11-13', weekday: 'Fri', viewerHours: 4, pomodoroWorkHours: 0 },
-      { date: '2026-11-15', weekday: 'Sun', viewerHours: 10, pomodoroWorkHours: 2 },
+      { date: '2026-11-09', weekday: 'Mon', viewerHours: 1.5, lastWeekViewerHours: 0.75 },
+      { date: '2026-11-10', weekday: 'Tue', viewerHours: 0, lastWeekViewerHours: 1 },
+      { date: '2026-11-11', weekday: 'Wed', viewerHours: 12.25, lastWeekViewerHours: 0 },
+      { date: '2026-11-13', weekday: 'Fri', viewerHours: 4, lastWeekViewerHours: 0 },
+      { date: '2026-11-15', weekday: 'Sun', viewerHours: 10, lastWeekViewerHours: 2 },
     ],
   }
 
@@ -138,9 +138,9 @@ describe('study week series', () => {
     expect(weekHasStudy(mapWeekSeries([]))).toBe(false)
   })
 
-  it('can read a second series without choosing it for the chart', () => {
-    const pomodoro = seriesFromStudyWeek(week, 'pomodoroWorkHours')
-    expect(pomodoro.map((point) => point.hours)).toEqual([0.75, 1, 0, 0, 0, 0, 2])
+  it('reads last week viewer hours for the grey chart line', () => {
+    const previous = seriesFromStudyWeek(week, 'lastWeekViewerHours')
+    expect(previous.map((point) => point.hours)).toEqual([0.75, 1, 0, 0, 0, 0, 2])
   })
 
   it('builds an empty Monday-Sunday week in the requested timezone', () => {

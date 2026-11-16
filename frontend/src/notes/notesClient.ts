@@ -398,7 +398,7 @@ function parseStudyDay(value: unknown): StudyDay | null {
     date: typeof value.date === 'string' ? value.date : '',
     weekday: value.weekday,
     viewerHours: typeof value.viewerHours === 'number' ? value.viewerHours : 0,
-    pomodoroWorkHours: typeof value.pomodoroWorkHours === 'number' ? value.pomodoroWorkHours : 0,
+    lastWeekViewerHours: typeof value.lastWeekViewerHours === 'number' ? value.lastWeekViewerHours : 0,
   }
 }
 

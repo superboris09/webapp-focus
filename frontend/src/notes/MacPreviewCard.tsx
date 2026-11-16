@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { documentThumbUrl } from './notesClient'
-import { cardPercent, type NoteDocument, type SelectMode } from './notesModel'
+import { cardPercent, type NoteDocument, type SelectMode, type ShareLink } from './notesModel'
 import ShareMenu from './ShareMenu'
 
 type Props = {
@@ -32,6 +32,7 @@ export default function MacPreviewCard({
   onDragStart,
 }: Props) {
   const [thumbFailed, setThumbFailed] = useState(false)
+  const [shareLink, setShareLink] = useState<ShareLink | null>(null)
   const percent = cardPercent(document.progress)
   const extension = (document.ext || 'file').toUpperCase()
   const showThumb = document.thumbAvailable && !thumbFailed && document.status !== 'preview_failed'
@@ -114,7 +115,9 @@ export default function MacPreviewCard({
         <ShareMenu
           documentId={document.id}
           name={document.name}
+          link={shareLink}
           reduced={reduced}
+          onLink={setShareLink}
           onClose={onShareClose}
           onUnauthenticated={onNeedSignIn}
         />

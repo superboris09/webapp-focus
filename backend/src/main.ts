@@ -4,13 +4,13 @@ import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
 import { readDatabaseConfig } from './storage/config'
 import { importLegacyFocusSessions } from './storage/import-focus-sessions'
 import { migrate } from './storage/migrate'
-import { defaultSqlitePath, legacyFocusSessionsPath, migrationsDirectory } from './storage/paths'
+import { legacyFocusSessionsPath, migrationsDirectory } from './storage/paths'
 import { openSqliteDatabase } from './storage/sqlite'
 
 const host = '127.0.0.1'
 const port = 3001
 
-try {
+async function main(): Promise<void> {
   const config = readDatabaseConfig(process.env)
   const db = openSqliteDatabase(config.filename)
   migrate(db, migrationsDirectory)
@@ -23,7 +23,11 @@ try {
     console.log(`imported ${imported.imported} focus session${imported.imported === 1 ? '' : 's'}`)
   }
 
-  const server = startHttpServer(createApp(db))
+  const application = createApp(db)
+  // Probe LibreOffice and sweep orphan note folders before accepting requests.
+  await application.notes.prepare()
+
+  const server = startHttpServer(application)
   server.on('error', (error) => {
     console.error(error)
     process.exit(1)
@@ -40,7 +44,9 @@ try {
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
-} catch (error) {
+}
+
+main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error)
   process.exit(1)
-}
+})

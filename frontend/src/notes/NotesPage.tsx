@@ -46,7 +46,6 @@ import NotesToolbar from './NotesToolbar'
 import TopicSidebar from './TopicSidebar'
 import WeeklyStudyChart from './WeeklyStudyChart'
 import { dragHasFiles } from './noteDrag'
-import { clearShareCache } from './ShareMenu'
 import './notes.css'
 
 export default function NotesPage() {
@@ -64,6 +63,7 @@ export default function NotesPage() {
   const [selected, setSelected] = useState<string[]>([])
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [week, setWeek] = useState<WeekPoint[]>(() => emptyWeekPoints())
+  const [lastWeek, setLastWeek] = useState<WeekPoint[]>(() => emptyWeekPoints())
   const [weekNote, setWeekNote] = useState('No study time this week.')
   const [fileErrors, setFileErrors] = useState<UploadFileError[]>([])
   const [banner, setBanner] = useState<string | null>(null)
@@ -89,6 +89,7 @@ export default function NotesPage() {
       setPrincipal(student ? 'student' : 'guest')
       if (!student) {
         setWeek(emptyWeekPoints())
+        setLastWeek(emptyWeekPoints())
         setWeekNote('No study time this week.')
       }
     })
@@ -165,6 +166,7 @@ export default function NotesPage() {
       setPrincipal('guest')
       setSignIn(true)
       setWeek(emptyWeekPoints())
+      setLastWeek(emptyWeekPoints())
       return false
     }
     if (!documentResult.ok && documentResult.kind === 'unauthenticated') {
@@ -182,12 +184,16 @@ export default function NotesPage() {
     if (!topicResult.ok && !missingLibrary) setBanner(topicResult.message)
     if (weekResult.ok) {
       const points = seriesFromStudyWeek(weekResult.data)
+      const previous = seriesFromStudyWeek(weekResult.data, 'lastWeekViewerHours')
       setWeek(points)
-      setWeekNote(weekHasStudy(points) ? '' : 'No study time this week.')
+      setLastWeek(previous)
+      setWeekNote(weekHasStudy(points) || weekHasStudy(previous) ? '' : 'No study time this week.')
     } else if (weekResult.kind === 'unauthenticated') {
       setWeek(emptyWeekPoints())
+      setLastWeek(emptyWeekPoints())
     } else {
       setWeek(emptyWeekPoints())
+      setLastWeek(emptyWeekPoints())
       setWeekNote('Study time is not available yet.')
     }
     return true
@@ -264,7 +270,6 @@ export default function NotesPage() {
       setBanner(result.kind === 'not_found' ? 'Those notes could not be deleted.' : result.message)
       return
     }
-    ids.forEach((id) => clearShareCache(id))
     setSelected([])
     setSelecting(false)
     setShareId(null)
@@ -438,7 +443,12 @@ export default function NotesPage() {
                 />
               ) : null}
             </div>
-            <WeeklyStudyChart points={week} emptyLabel={weekNote} reducedMotion={reduced} />
+            <WeeklyStudyChart
+              points={week}
+              secondary={{ label: 'Last week', points: lastWeek }}
+              emptyLabel={weekNote}
+              reducedMotion={reduced}
+            />
           </div>
         </div>
         <Outlet />

@@ -9,10 +9,16 @@
  * Each session is work or pause. Stopping one that is already stopped returns it.
  * A client may mint the id and a capability before create, so a stop that
  * wins the race is remembered in the repository until it expires.
+ * Viewer heartbeats and the study-week chart are also planned here. The grey
+ * chart line is last week's viewer time, not a copy of focus sessions.
  */
+
+import type { IncomingMessage, ServerResponse } from 'node:http'
 
 import { createFocusSessions, type CancellationLimits } from './focus-session'
 import type { FocusSessionRepository } from './repository'
+import { handleStudyRequest, type SendJson } from './study-http'
+import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time'
 
 export {
   FocusSessionError,
@@ -21,6 +27,7 @@ export {
   createFocusSessions,
   defaultCancellationLimits,
   isFocusSessionMode,
+  listOwnedFocusHistory,
   mintFocusCredentials,
 } from './focus-session'
 
@@ -40,6 +47,7 @@ export type {
 
 export { MemoryFocusSessionRepository } from './memory-repository'
 export type { FocusSessionRepository, FocusSessionRow } from './repository'
+export { MemoryStudyTimeRepository } from './study-time'
 
 export const planningCommands = [
   'ProposeWeek',
@@ -49,7 +57,11 @@ export const planningCommands = [
   'RebalanceWeek',
 ] as const
 
-export function createPlanning(repo: FocusSessionRepository, options?: { limits?: Partial<CancellationLimits> }) {
+export function createPlanning(
+  repo: FocusSessionRepository,
+  studyTime: StudyTimeRepository = new MemoryStudyTimeRepository(),
+  options?: { limits?: Partial<CancellationLimits> },
+) {
   const store = createFocusSessions(repo, options)
   return {
     name: 'planning' as const,
@@ -60,5 +72,16 @@ export function createPlanning(repo: FocusSessionRepository, options?: { limits?
     endFocusSession: store.endFocusSession,
     getFocusSession: store.getFocusSession,
     listFocusSessions: store.listFocusSessions,
+    handleStudyRequest(
+      req: IncomingMessage,
+      res: ServerResponse,
+      studentId: string,
+      ownsDocument: (documentId: string) => Promise<boolean>,
+      sendJson: SendJson,
+    ) {
+      return handleStudyRequest(req, res, studentId, ownsDocument, sendJson, {
+        studyTime,
+      })
+    },
   }
 }
