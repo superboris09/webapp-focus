@@ -5,7 +5,7 @@ import { usePrefersReducedMotion } from '../../public/usePrefersReducedMotion'
 import { useTheme } from '../../public/useTheme'
 import SiteFooter from '../../shell/SiteFooter'
 import SiteHeader from '../../shell/SiteHeader'
-import { EXPLANATION } from '../domain/config'
+import { EXPLANATION, INSIGHTS_CONFIG } from '../domain/config'
 import { VERDICT_LABEL } from '../domain/examRecommendation'
 import { pickNextAction } from '../domain/nextAction'
 import {
@@ -245,7 +245,7 @@ function Loaded({
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Accuracy is correct answers divided by answers in the period. Fewer than 10 answers are left out of the exam estimate."
+            details={`Accuracy is correct answers divided by answers in the period. Fewer than ${INSIGHTS_CONFIG.QUIZ_MIN_QUESTIONS} answers are left out of the exam estimate.`}
             build={(period) => quizBundle(snapshot, today, period)}
           />
         </div>
@@ -880,21 +880,39 @@ function examRows(exam: ExamModel, period: Period, today: string): ExamPoint[] {
     bandLow: row.bandLow,
     bandHigh: row.bandHigh,
     required: row.required,
+    hoursActual: row.hoursActual,
+    hoursProjected: row.hoursProjected,
+    hoursBandLow: row.hoursBandLow,
+    hoursBandHigh: row.hoursBandHigh,
+    hoursRequired: row.hoursRequired,
   }))
+}
+
+function hoursCell(value: number | null) {
+  return value == null ? '—' : formatTick(value, 'h')
+}
+
+function percentCell(value: number | null) {
+  return value == null ? '—' : `${Math.round(value)}%`
 }
 
 function ExamTable({ rows }: { rows: ExamPoint[] }) {
   return (
     <div className="table-scroll">
       <table className="insight-table">
-        <caption className="sr-only">Readiness figures. Projection columns are estimates.</caption>
+        <caption className="sr-only">Readiness in hours and percent. Projection columns are estimates.</caption>
         <thead>
           <tr>
             <th>Date</th>
+            <th>Actual hours</th>
             <th>Actual %</th>
+            <th>Projected hours (estimate)</th>
             <th>Projected % (estimate)</th>
+            <th>Low hours (estimate)</th>
             <th>Low % (estimate)</th>
+            <th>High hours (estimate)</th>
             <th>High % (estimate)</th>
+            <th>Plan hours</th>
             <th>Plan %</th>
           </tr>
         </thead>
@@ -902,11 +920,16 @@ function ExamTable({ rows }: { rows: ExamPoint[] }) {
           {rows.map((row) => (
             <tr key={row.date}>
               <td>{row.label}</td>
-              <td>{row.actual == null ? '—' : `${Math.round(row.actual)}%`}</td>
-              <td>{row.projected == null ? '—' : `${Math.round(row.projected)}%`}</td>
-              <td>{row.bandLow == null ? '—' : `${Math.round(row.bandLow)}%`}</td>
-              <td>{row.bandHigh == null ? '—' : `${Math.round(row.bandHigh)}%`}</td>
-              <td>{row.required == null ? '—' : `${Math.round(row.required)}%`}</td>
+              <td>{hoursCell(row.hoursActual)}</td>
+              <td>{percentCell(row.actual)}</td>
+              <td>{hoursCell(row.hoursProjected)}</td>
+              <td>{percentCell(row.projected)}</td>
+              <td>{hoursCell(row.hoursBandLow)}</td>
+              <td>{percentCell(row.bandLow)}</td>
+              <td>{hoursCell(row.hoursBandHigh)}</td>
+              <td>{percentCell(row.bandHigh)}</td>
+              <td>{hoursCell(row.hoursRequired)}</td>
+              <td>{percentCell(row.required)}</td>
             </tr>
           ))}
         </tbody>
@@ -978,25 +1001,22 @@ function HealthSection({
   palette: ReturnType<typeof seriesPalette>
 }) {
   const health = healthModel(snapshot)
+  const switches = useHealthSwitches()
   const categories = [
-    { id: 'sleep', label: 'Sleep', value: health.sleepValue, unit: 'h', sentence: health.sleepSentence, field: 'sleepMinutes' as const, hours: true },
-    { id: 'activity', label: 'Activity', value: health.stepsValue, unit: 'steps', sentence: health.stepsSentence, field: 'steps' as const, hours: false },
-    { id: 'calories', label: 'Calories', value: health.caloriesValue, unit: '', sentence: health.caloriesSentence, field: 'calories' as const, hours: false },
-    { id: 'water', label: 'Water', value: health.waterValue, unit: 'ml', sentence: health.waterSentence, field: 'waterMl' as const, hours: false },
+    { id: 'sleep' as const, label: 'Sleep', value: health.sleepValue, unit: 'h', sentence: health.sleepSentence, field: 'sleepMinutes' as const, hours: true },
+    { id: 'activity' as const, label: 'Activity', value: health.stepsValue, unit: 'steps', sentence: health.stepsSentence, field: 'steps' as const, hours: false },
+    { id: 'calories' as const, label: 'Calories', value: health.caloriesValue, unit: '', sentence: health.caloriesSentence, field: 'calories' as const, hours: false },
+    { id: 'water' as const, label: 'Water', value: health.waterValue, unit: 'ml', sentence: health.waterSentence, field: 'waterMl' as const, hours: false },
   ]
-  const flags = categories.map((category) => ({
-    ...category,
-    on: useStoredFlag(`focus-performance:health:${category.id}`),
-  }))
-  const [moodOn, setMoodOn] = useStoredFlag('focus-performance:health:mood')
-  const anyOn = moodOn || flags.some((flag) => flag.on[0])
+  const [moodOn, setMoodOn] = switches.mood
+  const anyOn = moodOn || categories.some((category) => switches[category.id][0])
 
   return (
     <section id="health" className="performance-section" aria-labelledby="health-title">
       <h2 id="health-title">Optional: health</h2>
       <p className="section-lead">Only if it helps you. Nothing here is required.</p>
-      {categories.map((category, index) => {
-        const [on, setOn] = flags[index].on
+      {categories.map((category) => {
+        const [on, setOn] = switches[category.id]
         return (
           <button
             key={category.id}
@@ -1029,8 +1049,8 @@ function HealthSection({
       </button>
       {anyOn ? null : <p className="section-lead">Turn one on to see sample data.</p>}
       <div className="health-grid">
-        {flags.map((category) =>
-          category.on[0] ? (
+        {categories.map((category) =>
+          switches[category.id][0] ? (
             <MetricCard
               key={category.id}
               cardId={`health-${category.id}`}
@@ -1081,6 +1101,15 @@ function HealthSection({
       </div>
     </section>
   )
+}
+
+function useHealthSwitches() {
+  const sleep = useStoredFlag('focus-performance:health:sleep')
+  const activity = useStoredFlag('focus-performance:health:activity')
+  const calories = useStoredFlag('focus-performance:health:calories')
+  const water = useStoredFlag('focus-performance:health:water')
+  const mood = useStoredFlag('focus-performance:health:mood')
+  return { sleep, activity, calories, water, mood }
 }
 
 function MoodFace({ mood }: { mood: 'low' | 'okay' | 'good' }) {

@@ -57,6 +57,11 @@ export interface ExamPoint {
   bandLow: number | null
   bandHigh: number | null
   required: number | null
+  hoursActual: number | null
+  hoursProjected: number | null
+  hoursBandLow: number | null
+  hoursBandHigh: number | null
+  hoursRequired: number | null
 }
 
 const PATTERN = ['solid', 'dots', 'cross', 'lines'] as const
