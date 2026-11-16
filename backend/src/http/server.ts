@@ -7,11 +7,13 @@ import {
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
   isFocusSessionMode,
+  type FocusSessionContext,
   type FocusSessionMode,
 } from '../planning'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
 const MAX_BODY_BYTES = 16 * 1024
+const CAPABILITY_HEADER = 'focus-capability'
 
 const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
 const SESSION_PATH = /^\/api\/focus-sessions\/([^/]+)$/
@@ -228,17 +230,18 @@ async function createSession(application: App, req: IncomingMessage, res: Server
   }
 
   try {
-    const session = application.planning.startFocusSession(created.durationSeconds, {
+    const context: FocusSessionContext = {
       studentId: callerStudentId(application, req),
       mode: created.mode,
-    })
+    }
+    if (created.id !== undefined && created.capability !== undefined) {
+      context.id = created.id
+      context.capability = created.capability
+    }
+    const session = application.planning.startFocusSession(created.durationSeconds, context)
     sendJson(res, 201, session)
   } catch (error) {
-    if (error instanceof FocusSessionError && (error.code === 'invalid_duration' || error.code === 'invalid_mode')) {
-      sendJson(res, 400, { error: 'invalid_body' })
-      return
-    }
-    throw error
+    writeSessionError(res, error)
   }
 }
 
@@ -257,9 +260,16 @@ function listSessions(application: App, req: IncomingMessage, res: ServerRespons
   sendJson(res, 200, { sessions: application.planning.listFocusSessions(range, studentId) })
 }
 
+function sessionContext(application: App, req: IncomingMessage): FocusSessionContext {
+  const context: FocusSessionContext = { studentId: callerStudentId(application, req) }
+  const capability = readCapability(req)
+  if (capability !== undefined) context.capability = capability
+  return context
+}
+
 function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
   try {
-    const stopped = application.planning.endFocusSession(id, { studentId: callerStudentId(application, req) })
+    const stopped = application.planning.endFocusSession(id, sessionContext(application, req))
     sendJson(res, 200, stopped)
   } catch (error) {
     writeSessionError(res, error)
@@ -268,7 +278,7 @@ function stopSession(application: App, id: string, req: IncomingMessage, res: Se
 
 function readSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
   try {
-    const session = application.planning.getFocusSession(id, { studentId: callerStudentId(application, req) })
+    const session = application.planning.getFocusSession(id, sessionContext(application, req))
     sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
@@ -283,16 +293,43 @@ function writeSessionError(res: ServerResponse, error: unknown): void {
     sendJson(res, 404, { error: 'not_found' })
     return
   }
+  if (error.code === 'cancelled' || error.code === 'already_stopped') {
+    sendJson(res, 409, { error: error.code })
+    return
+  }
+  if (error.code === 'over_capacity' || error.code === 'rate_limited') {
+    res.setHeader('Retry-After', '1')
+    sendJson(res, 429, { error: error.code })
+    return
+  }
   sendJson(res, 400, { error: 'invalid_body' })
 }
 
-function readCreate(body: unknown): { durationSeconds: number; mode: FocusSessionMode } | null {
+function readCreate(
+  body: unknown,
+): { durationSeconds: number; mode: FocusSessionMode; id?: string; capability?: string } | null {
   const durationSeconds = readDuration(body)
   if (durationSeconds === null || body === null || typeof body !== 'object' || Array.isArray(body)) return null
-  if (!Object.hasOwn(body, 'mode')) return { durationSeconds, mode: 'work' }
-  const mode = (body as { mode: unknown }).mode
-  if (!isFocusSessionMode(mode)) return null
-  return { durationSeconds, mode }
+  const record = body as Record<string, unknown>
+  let mode: FocusSessionMode = 'work'
+  if (Object.hasOwn(record, 'mode')) {
+    if (!isFocusSessionMode(record.mode)) return null
+    mode = record.mode
+  }
+  const hasId = Object.hasOwn(record, 'id')
+  const hasCapability = Object.hasOwn(record, 'capability')
+  if (hasId !== hasCapability) return null
+  if (!hasId) return { durationSeconds, mode }
+  if (typeof record.id !== 'string' || typeof record.capability !== 'string') return null
+  return { durationSeconds, mode, id: record.id, capability: record.capability }
+}
+
+function readCapability(req: IncomingMessage): string | undefined {
+  const value = req.headers[CAPABILITY_HEADER]
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (trimmed.length === 0 || trimmed.length > 256) return undefined
+  return trimmed
 }
 
 function readDuration(body: unknown): number | null {
@@ -396,7 +433,7 @@ function decodeId(raw: string | undefined): string | null {
 function writeCors(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Focus-Capability')
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string): void {

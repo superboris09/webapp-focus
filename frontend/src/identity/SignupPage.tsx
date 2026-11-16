@@ -1,4 +1,5 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
+import GridClockBoundary from './GridClockBoundary'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { returnQuery, safeNextPath } from './returnPath'
 import { signupErrors, type AccountInput } from './accountFields'
@@ -164,9 +165,11 @@ export default function SignupPage() {
           </div>
         </section>
         <div className="signup-stage">
-          <Suspense fallback={null}>
-            <GridClock reduced={reduced} />
-          </Suspense>
+          <GridClockBoundary>
+            <Suspense fallback={null}>
+              <GridClock reduced={reduced} />
+            </Suspense>
+          </GridClockBoundary>
         </div>
       </main>
       <SiteFooter />
