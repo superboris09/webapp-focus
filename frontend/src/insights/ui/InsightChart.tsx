@@ -38,6 +38,14 @@ export interface ChartTopic {
   previous: Array<number | null>
 }
 
+export interface StackPoint {
+  label: string
+  finished: number
+  endedEarly: number
+  previousFinished: number | null
+  previousEndedEarly: number | null
+}
+
 export interface ExamPoint {
   date: string
   label: string
@@ -96,6 +104,7 @@ export default function InsightChart({
   slices,
   topics,
   labels,
+  stacks,
   unit,
   palette,
   animate,
@@ -107,6 +116,7 @@ export default function InsightChart({
   slices: ChartSlice[]
   topics?: ChartTopic[]
   labels?: string[]
+  stacks?: StackPoint[]
   unit: string
   palette: SeriesPalette
   animate: boolean
@@ -146,6 +156,54 @@ export default function InsightChart({
             ))}
           </Pie>
         </PieChart>
+      </ResponsiveContainer>
+    )
+  }
+
+  if (stacks && stacks.length > 0) {
+    const rows = stacks.map((point) => ({
+      label: point.label,
+      finished: point.finished,
+      endedEarly: point.endedEarly,
+      previous:
+        point.previousFinished == null || point.previousEndedEarly == null
+          ? null
+          : point.previousFinished + point.previousEndedEarly,
+    }))
+    const lastRow = [...rows].reverse().find((row) => row.finished + row.endedEarly > 0)
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={rows} margin={{ top: 28, right: 28, left: 0, bottom: 0 }}>
+          <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
+          <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
+          <XAxis dataKey="label" tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
+          <YAxis tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={36} allowDecimals={false} />
+          {kind === 'bar' ? (
+            <Bar dataKey="finished" stackId="sessions" fill={`url(#${prefix}-solid)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} />
+          ) : (
+            <Line type="monotone" dataKey="finished" stroke={palette.actual} strokeWidth={2} dot={{ r: 3, fill: palette.actual }} isAnimationActive={animate} animationDuration={300} />
+          )}
+          {kind === 'bar' ? (
+            <Bar dataKey="endedEarly" stackId="sessions" fill={`url(#${prefix}-hatch)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} />
+          ) : (
+            <Line type="monotone" dataKey="endedEarly" stroke={palette.actual} strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={animate} animationDuration={300} />
+          )}
+          {compare === 'previous' ? (
+            <Line type="monotone" dataKey="previous" stroke={palette.actual} strokeWidth={2} strokeDasharray="6 4" strokeOpacity={0.7} dot={false} isAnimationActive={animate} connectNulls={false} />
+          ) : null}
+          {lastRow ? (
+            <ReferenceLine
+              x={lastRow.label}
+              stroke="transparent"
+              label={{
+                value: `${lastRow.finished + lastRow.endedEarly}`,
+                position: 'top',
+                fill: ink,
+                fontSize: 12,
+              }}
+            />
+          ) : null}
+        </ComposedChart>
       </ResponsiveContainer>
     )
   }

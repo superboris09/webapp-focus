@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { toExamInput, writeExamThisTerm } from '../domain/examRecommendation'
-import { buildGlance } from '../domain/present'
-import { DEMO_SNAPSHOT, DEMO_TODAY } from './demoFixture'
+import { buildGlance, pomodoroThisWeek } from '../domain/present'
+import { countSessions } from '../domain/sessions'
+import { DEMO_SNAPSHOT, DEMO_TODAY, splitSessions } from './demoFixture'
 
 const BANNED = /\b(behind|failed|missed|only|streak lost)\b/i
 
@@ -77,5 +78,27 @@ describe('demo fixture', () => {
     expect(next).toBeGreaterThan(light)
     expect(DEMO_SNAPSHOT.health?.length).toBeGreaterThan(0)
     expect(DEMO_SNAPSHOT.health?.every((day) => day.sleepMinutes === 420)).toBe(true)
+  })
+
+  it('splits each day into finished and ended-early sessions that add up to the old total', () => {
+    let finished = 0
+    let endedEarly = 0
+    for (const row of DEMO_SNAPSHOT.dailyStudy) {
+      const total = row.focusMinutes <= 0 ? 0 : Math.max(1, Math.round(row.focusMinutes / 25))
+      const split = splitSessions(total, row.date)
+      expect(row.sessionsCompleted).toBe(split.finished)
+      expect(row.sessionsLeftEarly).toBe(split.leftEarly)
+      expect(row.sessionsCompleted + row.sessionsLeftEarly).toBe(total)
+      finished += row.sessionsCompleted
+      endedEarly += row.sessionsLeftEarly
+    }
+    expect(endedEarly).toBeGreaterThan(0)
+    expect(DEMO_SNAPSHOT.dailyStudy.some((row) => row.sessionsLeftEarly === 0)).toBe(true)
+    const week = countSessions(DEMO_SNAPSHOT.dailyStudy, '2026-11-16', '2026-11-16')
+    expect(week).toEqual({ finished: 2, endedEarly: 1, total: 3 })
+    expect(pomodoroThisWeek(DEMO_SNAPSHOT, DEMO_TODAY).sentence).toBe(
+      '2 sessions finished, 1 ended early. Every start counts as showing up.',
+    )
+    expect(finished + endedEarly).toBeGreaterThan(week.total)
   })
 })

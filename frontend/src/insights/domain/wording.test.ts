@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatHours,
   previousCompareLabel,
+  pomodoroSentence,
   sessionsSentence,
   sleepSentence,
   weeklyNeedSentence,
@@ -32,6 +33,12 @@ describe('wording', () => {
     expect(focusWeekSentence(250, 190, 0)).toBe("4 h 10 min this week. That's 1 h more than last week.")
     expect(sessionsSentence(3, 8)).toBe('3 sessions this week. A lighter week is fine.')
     expect(sessionsSentence(9, 3)).toBe('9 sessions this week. Every start counts as showing up.')
+    expect(pomodoroSentence(12, 3)).toBe('12 sessions finished, 3 ended early. Every start counts as showing up.')
+    expect(pomodoroSentence(4, 0)).toBe('4 sessions finished, 0 ended early. Every start counts as showing up.')
+    expect(pomodoroSentence(1, 1)).toBe('1 session finished, 1 ended early. Every start counts as showing up.')
+    for (const sentence of [pomodoroSentence(12, 3), pomodoroSentence(4, 0)]) {
+      expect(sentence).not.toMatch(/\b(abandoned|failed|missed|only)\b/i)
+    }
     expect(focusWeekSentence(0, 0, 900)).toBe('No sessions yet this week. One short session gets this started.')
     expect(chaptersSentence(21, 10)).toBe('21 chapters done. 10 are in progress.')
     expect(creditsSentence(14, 30, 3)).toBe('14 of 30 credits this term. 16 to go across 3 modules.')

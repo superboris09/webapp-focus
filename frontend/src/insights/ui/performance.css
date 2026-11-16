@@ -157,6 +157,12 @@ html[data-theme='dark'] .sample-banner {
   gap: 16px;
 }
 
+.glance-grid > *,
+.card-grid > *,
+.health-grid > * {
+  min-width: 0;
+}
+
 .card-grid,
 .health-grid {
   grid-template-columns: 1fr;
@@ -588,7 +594,7 @@ html[data-theme='dark'] .health-switch.is-on .health-knob { background: #1b1713;
   .health-grid { gap: 20px; }
   .card-grid,
   .health-grid { grid-template-columns: 1fr 1fr; }
-  .insight-controls { flex-wrap: nowrap; }
+  .insight-controls { flex-wrap: wrap; }
   .tabs-type { flex: 0 1 auto; }
   .chart-frame { height: 240px; }
   .insight-value { font-size: 2.5rem; }

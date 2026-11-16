@@ -48,6 +48,12 @@ export function focusWeekSentence(thisMinutes: number, lastMinutes: number, goal
   return `${time} this week${goal}. Level with last week.`
 }
 
+export function pomodoroSentence(finished: number, endedEarly: number) {
+  const finishedText = finished === 1 ? '1 session finished' : `${finished} sessions finished`
+  const earlyText = endedEarly === 1 ? '1 ended early' : `${endedEarly} ended early`
+  return `${finishedText}, ${earlyText}. Every start counts as showing up.`
+}
+
 export function sessionsSentence(count: number, last: number) {
   if (count <= 0) return 'No sessions yet this week. One short session gets this started.'
   const noun = count === 1 ? 'session' : 'sessions'

@@ -30,16 +30,31 @@ function sessionsFor(minutes: number) {
   return Math.max(1, Math.round(minutes / 25))
 }
 
+/**
+ * Split a day's session total into finished and ended-early.
+ * The two parts always add back to `total`, which is the previous session count.
+ */
+export function splitSessions(total: number, date: string) {
+  if (total <= 0) return { finished: 0, leftEarly: 0 }
+  const day = Number(date.slice(8, 10))
+  let leftEarly = 0
+  if (total >= 2 && day % 3 === 1) leftEarly = 1
+  else if (total === 1 && day % 6 === 0) leftEarly = 1
+  return { finished: total - leftEarly, leftEarly }
+}
+
 function studyRows(moduleId: string, blocks: Array<[string, string, number]>): DailyStudyRollup[] {
   const rows: DailyStudyRollup[] = []
   for (const [start, end, minutes] of blocks) {
     for (const [date, share] of fill(eachDate(start, end), minutes)) {
       if (share <= 0) continue
+      const split = splitSessions(sessionsFor(share), date)
       rows.push({
         date,
         moduleId,
         focusMinutes: share,
-        sessionsCompleted: sessionsFor(share),
+        sessionsCompleted: split.finished,
+        sessionsLeftEarly: split.leftEarly,
       })
     }
   }

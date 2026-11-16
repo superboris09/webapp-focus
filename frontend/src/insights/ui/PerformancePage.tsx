@@ -18,9 +18,10 @@ import {
   healthSeries,
   periodGoalHours,
   periodRange,
+  pomodoroThisWeek,
   quizSeries,
   readinessRows,
-  sessionPoints,
+  sessionStacks,
   studyPoints,
   weeklyNeedModel,
   type ExamModel,
@@ -44,6 +45,7 @@ import InsightChart, {
   type ChartTopic,
   type CompareMode,
   type ExamPoint,
+  type StackPoint,
 } from './InsightChart'
 import { seriesPalette, TONES } from './palette'
 import Tabs from './Tabs'
@@ -142,6 +144,7 @@ function Loaded({
   dark: boolean
 }) {
   const glance = buildGlance(snapshot, today)
+  const pomodoro = pomodoroThisWeek(snapshot, today)
   const action = pickNextAction(snapshot, today)
   const palette = seriesPalette(dark)
   return (
@@ -192,20 +195,22 @@ function Loaded({
           <MetricCard
             cardId="sessions"
             label="Pomodoro focus"
-            value={String(glance.sessions)}
+            value={String(pomodoro.total)}
             unit="sessions"
-            sentence={glance.sessionsSentence}
+            sentence={pomodoro.sentence}
+            summary={`${pomodoro.sentence} Finished sessions are the solid bar. Sessions that ended early are the hatched bar.`}
             kinds={['bar', 'line']}
             defaultKind="bar"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Completed sessions come from the study rollup. Sessions left early are not in this sample, so this card shows completed sessions. Every start counts as showing up."
+            details="Finished sessions are the solid part of the bar. Sessions that ended early are the hatched part. Focus minutes include the time from both. Ended-early sessions do not change the exam estimate. Every start counts as showing up."
             build={(period) => ({
-              points: sessionPoints(snapshot, today, period),
+              points: [],
               slices: [],
+              stacks: sessionStacks(snapshot, today, period),
               unit: '',
-              actualLabel: 'Completed',
+              actualLabel: 'Finished',
               goalLabel: 'Goal',
               previousLabel: previousCompareLabel(period),
             })}
@@ -266,6 +271,7 @@ interface Bundle {
   slices: ChartSlice[]
   topics?: ChartTopic[]
   labels?: string[]
+  stacks?: StackPoint[]
   unit: string
   actualLabel: string
   goalLabel: string
@@ -369,6 +375,7 @@ function MetricCard({
   reduced,
   palette,
   details,
+  summary,
   build,
   extra,
 }: {
@@ -383,6 +390,7 @@ function MetricCard({
   reduced: boolean
   palette: ReturnType<typeof seriesPalette>
   details: string
+  summary?: string
   build: (period: Period, compare: CompareMode) => Bundle
   extra?: ReactNode
 }) {
@@ -398,7 +406,14 @@ function MetricCard({
   const animate = useChartMotion(reduced)
   const safeKind = kinds.includes(kind) ? kind : defaultKind
   const bundle = build(period, compare)
-  const legend = legendFor({
+  const legend = bundle.stacks
+    ? [
+        { label: 'Finished', swatch: 'solid' },
+        { label: 'Ended early', swatch: 'hatch' },
+        ...(compare === 'previous' ? [{ label: bundle.previousLabel, swatch: 'dotted' }] : []),
+        ...(compare === 'goal' ? [{ label: 'No goal is set for this metric', swatch: 'dashed' }] : []),
+      ]
+    : legendFor({
     kind: safeKind,
     compare,
     actualLabel: bundle.actualLabel,
@@ -467,6 +482,7 @@ function MetricCard({
                 slices={bundle.slices}
                 topics={safeKind === 'donut' ? undefined : bundle.topics}
                 labels={bundle.labels}
+                stacks={bundle.stacks}
                 unit={bundle.unit}
                 palette={palette}
                 animate={animate}
@@ -474,7 +490,7 @@ function MetricCard({
             </div>
           </motion.div>
         </div>
-        <figcaption className="sr-only">{sentence}</figcaption>
+        <figcaption className="sr-only">{summary ?? sentence}</figcaption>
       </figure>
       <ul className="chart-legend">
         {legend.map((item) => (
@@ -500,6 +516,37 @@ function MetricCard({
 }
 
 function DataTable({ bundle, kind, compare }: { bundle: Bundle; kind: ChartKind; compare: CompareMode }) {
+  if (bundle.stacks) {
+    return (
+      <div className="table-scroll">
+        <table className="insight-table">
+          <caption className="sr-only">Sessions finished and sessions that ended early.</caption>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Finished</th>
+              <th>Ended early</th>
+              <th>Total</th>
+              {compare === 'previous' ? <th>Finished, earlier period</th> : null}
+              {compare === 'previous' ? <th>Ended early, earlier period</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {bundle.stacks.map((point) => (
+              <tr key={point.label}>
+                <td>{point.label}</td>
+                <td>{point.finished}</td>
+                <td>{point.endedEarly}</td>
+                <td>{point.finished + point.endedEarly}</td>
+                {compare === 'previous' ? <td>{point.previousFinished ?? '—'}</td> : null}
+                {compare === 'previous' ? <td>{point.previousEndedEarly ?? '—'}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
   if (kind === 'donut') {
     return (
       <div className="table-scroll">

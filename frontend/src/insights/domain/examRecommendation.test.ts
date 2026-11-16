@@ -370,6 +370,7 @@ describe('projectHours', () => {
         moduleId: 'mod',
         focusMinutes: 60,
         sessionsCompleted: 2,
+        sessionsLeftEarly: 0,
       })
     }
     const aligned = { ...exam, termStart, moduleId: 'mod' }
@@ -397,12 +398,12 @@ describe('projectHours', () => {
 describe('toExamInput', () => {
   it('16. sums this module inside the term and the 14-day window', () => {
     const dailyStudy: DailyStudyRollup[] = [
-      { date: '2026-11-16', moduleId: 'bio', focusMinutes: 60, sessionsCompleted: 1 },
-      { date: '2026-11-03', moduleId: 'bio', focusMinutes: 120, sessionsCompleted: 1 },
-      { date: '2026-11-02', moduleId: 'bio', focusMinutes: 180, sessionsCompleted: 1 },
-      { date: '2026-08-23', moduleId: 'bio', focusMinutes: 600, sessionsCompleted: 1 },
-      { date: '2026-11-16', moduleId: 'other', focusMinutes: 300, sessionsCompleted: 1 },
-      { date: '2026-11-16', moduleId: null, focusMinutes: 240, sessionsCompleted: 1 },
+      { date: '2026-11-16', moduleId: 'bio', focusMinutes: 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+      { date: '2026-11-03', moduleId: 'bio', focusMinutes: 120, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+      { date: '2026-11-02', moduleId: 'bio', focusMinutes: 180, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+      { date: '2026-08-23', moduleId: 'bio', focusMinutes: 600, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+      { date: '2026-11-16', moduleId: 'other', focusMinutes: 300, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+      { date: '2026-11-16', moduleId: null, focusMinutes: 240, sessionsCompleted: 1, sessionsLeftEarly: 0 },
     ]
     const dailyQuiz: DailyQuizRollup[] = [
       { date: '2026-11-10', moduleId: 'bio', questionsAnswered: 4, questionsCorrect: 3 },

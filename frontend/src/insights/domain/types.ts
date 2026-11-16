@@ -38,8 +38,15 @@ export interface DailyStudyRollup {
   date: ISODate
   /** Null when the session was not tagged to a module. */
   moduleId: string | null
+  /** Minutes actually focused, in sessions that finished and sessions that ended early. */
   focusMinutes: number
+  /** Sessions that ran to the end. */
   sessionsCompleted: number
+  /**
+   * Sessions that ended early. Does not feed the exam score.
+   * Total sessions = sessionsCompleted + sessionsLeftEarly.
+   */
+  sessionsLeftEarly: number
 }
 
 export interface DailyQuizRollup {

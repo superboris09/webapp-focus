@@ -42,10 +42,10 @@ describe('pickNextAction', () => {
     ]
     const tuned = snapshot(modules, {
       dailyStudy: [
-        { date: '2026-10-01', moduleId: 'strong', focusMinutes: 62 * 60, sessionsCompleted: 1 },
-        { date: TODAY, moduleId: 'strong', focusMinutes: 28 * 60, sessionsCompleted: 1 },
-        { date: '2026-10-01', moduleId: 'later', focusMinutes: 23 * 60, sessionsCompleted: 1 },
-        { date: TODAY, moduleId: 'later', focusMinutes: 7 * 60, sessionsCompleted: 1 },
+        { date: '2026-10-01', moduleId: 'strong', focusMinutes: 62 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+        { date: TODAY, moduleId: 'strong', focusMinutes: 28 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+        { date: '2026-10-01', moduleId: 'later', focusMinutes: 23 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+        { date: TODAY, moduleId: 'later', focusMinutes: 7 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
       ],
       dailyQuiz: [
         { date: TODAY, moduleId: 'strong', questionsAnswered: 50, questionsCorrect: 40 },
@@ -91,8 +91,8 @@ describe('pickNextAction', () => {
       ],
       {
         dailyStudy: [
-          { date: '2026-10-01', moduleId: 'far', focusMinutes: 40 * 60, sessionsCompleted: 1 },
-          { date: '2026-10-01', moduleId: 'near', focusMinutes: 40 * 60, sessionsCompleted: 1 },
+          { date: '2026-10-01', moduleId: 'far', focusMinutes: 40 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+          { date: '2026-10-01', moduleId: 'near', focusMinutes: 40 * 60, sessionsCompleted: 1, sessionsLeftEarly: 0 },
         ],
         dailyQuiz: [
           { date: '2026-10-01', moduleId: 'far', questionsAnswered: 10, questionsCorrect: 6 },
@@ -109,8 +109,8 @@ describe('pickNextAction', () => {
       ],
       {
         dailyStudy: [
-          { date: TODAY, moduleId: 'quiet', focusMinutes: 30, sessionsCompleted: 1 },
-          { date: TODAY, moduleId: 'busy', focusMinutes: 120, sessionsCompleted: 2 },
+          { date: TODAY, moduleId: 'quiet', focusMinutes: 30, sessionsCompleted: 1, sessionsLeftEarly: 0 },
+          { date: TODAY, moduleId: 'busy', focusMinutes: 120, sessionsCompleted: 2, sessionsLeftEarly: 0 },
         ],
         chapters: [
           { id: 'lab-1', moduleId: 'busy', title: 'Setup', order: 1, status: 'not_started' },

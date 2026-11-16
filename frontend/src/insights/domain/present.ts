@@ -1,4 +1,5 @@
 import { INSIGHTS_CONFIG, type InsightsConfig } from './config'
+import { countSessions } from './sessions'
 import { addDays, daysBetween, eachDate, mondayOf, shortDate, weekdayIndex, weekdayName } from './dates'
 import { projectHours, sumModuleHours, toExamInput, writeExamThisTerm } from './examRecommendation'
 import type { HourProjection, InsightsSnapshot, ModuleStatus } from './types'
@@ -11,6 +12,7 @@ import {
   MOOD_LABEL,
   moodSentence,
   nextExamSentence,
+  pomodoroSentence,
   sessionsSentence,
   sleepSentence,
   STATUS_LABEL,
@@ -123,12 +125,7 @@ function focusMinutes(snapshot: InsightsSnapshot, start: string, end: string) {
 }
 
 function sessionCount(snapshot: InsightsSnapshot, start: string, end: string) {
-  let sessions = 0
-  for (const row of snapshot.dailyStudy) {
-    if (row.date < start || row.date > end) continue
-    sessions += row.sessionsCompleted
-  }
-  return sessions
+  return countSessions(snapshot.dailyStudy, start, end).total
 }
 
 function goalMinutes(snapshot: InsightsSnapshot, weekStart: string) {
@@ -198,6 +195,68 @@ export function studyPoints(snapshot: InsightsSnapshot, today: string, period: P
 
 export function sessionPoints(snapshot: InsightsSnapshot, today: string, period: Period): SeriesPoint[] {
   return timePoints(snapshot, today, period, 'sessions')
+}
+
+export interface StackPoint {
+  label: string
+  finished: number
+  endedEarly: number
+  previousFinished: number | null
+  previousEndedEarly: number | null
+}
+
+export function pomodoroThisWeek(snapshot: InsightsSnapshot, today: string) {
+  const week = mondayOf(today)
+  const counts = countSessions(snapshot.dailyStudy, week, today)
+  return { ...counts, sentence: pomodoroSentence(counts.finished, counts.endedEarly) }
+}
+
+export function sessionStacks(snapshot: InsightsSnapshot, today: string, period: Period): StackPoint[] {
+  const read = (start: string, end: string) => countSessions(snapshot.dailyStudy, start, end)
+  if (period === 'day') {
+    const current = read(today, today)
+    const previous = read(addDays(today, -1), addDays(today, -1))
+    return [
+      {
+        label: 'Today',
+        finished: current.finished,
+        endedEarly: current.endedEarly,
+        previousFinished: previous.finished,
+        previousEndedEarly: previous.endedEarly,
+      },
+    ]
+  }
+  if (period === 'week') {
+    const week = mondayOf(today)
+    return eachDate(week, addDays(week, 6)).map((date) => {
+      const current = date > today ? { finished: 0, endedEarly: 0 } : read(date, date)
+      const previous = read(addDays(date, -7), addDays(date, -7))
+      return {
+        label: weekdayName(date),
+        finished: current.finished,
+        endedEarly: current.endedEarly,
+        previousFinished: previous.finished,
+        previousEndedEarly: previous.endedEarly,
+      }
+    })
+  }
+  const points: StackPoint[] = []
+  let week = mondayOf(snapshot.term.start)
+  const last = mondayOf(today)
+  while (week <= last) {
+    const from = week < snapshot.term.start ? snapshot.term.start : week
+    const to = addDays(week, 6) > today ? today : addDays(week, 6)
+    const current = read(from, to)
+    points.push({
+      label: shortDate(week),
+      finished: current.finished,
+      endedEarly: current.endedEarly,
+      previousFinished: null,
+      previousEndedEarly: null,
+    })
+    week = addDays(week, 7)
+  }
+  return points
 }
 
 function timePoints(
