@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import DashboardPage from '../dashboard/DashboardPage'
+import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
@@ -35,6 +36,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<IntroPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/performance" element={<PerformancePage />} />
       <Route path="/timer" element={<TimerPage />} />
       <Route path="/focus" element={<TimerPage />} />
       <Route path="/notes" element={<NotesPage />}>

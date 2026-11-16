@@ -4,6 +4,8 @@ import { documentTitle } from '../shell/documentTitle'
 import {
   FEATURE_MENU,
   INITIAL_FEATURE_ID,
+  PERFORMANCE_HREF,
+  PERFORMANCE_TITLE,
   POMODORO_ACTION,
   POMODORO_HREF,
   POMODORO_TITLE,
@@ -19,6 +21,7 @@ describe('dashboard access', () => {
     expect(documentTitle('/notes')).toBe('Notes · Focus')
     expect(documentTitle('/notes/d/lecture')).toBe('Notes · Focus')
     expect(documentTitle('/share/n/token')).toBe('Shared note · Focus')
+    expect(documentTitle('/performance')).toBe('Performance (sample) · Focus')
     expect(POMODORO_HREF).toBe('/timer')
     expect(POMODORO_TITLE).toBe('Pomodoro')
     expect(POMODORO_ACTION).toBe('Open timer')
@@ -35,13 +38,33 @@ describe('dashboard access', () => {
 
 describe('feature menu', () => {
   it('lists Pomodoro first, unlocks Notes, and keeps the other features locked', () => {
-    expect(FEATURE_MENU.map((item) => item.id)).toEqual(['pomodoro', 'timetable', 'notes', 'quiz', 'chat'])
-    expect(FEATURE_MENU.map((item) => item.label)).toEqual(['Pomodoro', 'Timetable', 'Notes', 'Quiz', 'Chat'])
+    expect(FEATURE_MENU.map((item) => item.id)).toEqual([
+      'pomodoro',
+      'performance',
+      'timetable',
+      'notes',
+      'quiz',
+      'chat',
+    ])
+    expect(FEATURE_MENU.map((item) => item.label)).toEqual([
+      'Pomodoro',
+      'Performance',
+      'Timetable',
+      'Notes',
+      'Quiz',
+      'Chat',
+    ])
     expect(FEATURE_MENU[0]).toEqual({
       id: 'pomodoro',
       label: POMODORO_TITLE,
       available: true,
       href: POMODORO_HREF,
+    })
+    expect(FEATURE_MENU[1]).toEqual({
+      id: 'performance',
+      label: PERFORMANCE_TITLE,
+      available: true,
+      href: PERFORMANCE_HREF,
     })
     expect(FEATURE_MENU.find((item) => item.id === 'notes')).toEqual({
       id: 'notes',
@@ -57,7 +80,8 @@ describe('feature menu', () => {
   })
 
   it('moves focus with the arrow keys and wraps at the ends', () => {
-    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('performance')
+    expect(applyFeatureInput('performance', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
     expect(applyFeatureInput('notes', { type: 'key', key: 'ArrowUp' }).focusId).toBe('timetable')
     expect(applyFeatureInput('chat', { type: 'key', key: 'ArrowDown' })).toEqual({
       focusId: 'pomodoro',
@@ -96,6 +120,11 @@ describe('feature menu', () => {
       soon: false,
     })
     expect(applyFeatureInput('notes', { type: 'key', key: ' ' }).navigateTo).toBe('/notes')
+    expect(applyFeatureInput('performance', { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'performance',
+      navigateTo: '/performance',
+      soon: false,
+    })
     expect(applyFeatureInput('quiz', { type: 'key', key: ' ' })).toEqual({
       focusId: 'quiz',
       navigateTo: null,
@@ -126,7 +155,16 @@ describe('feature menu', () => {
     expect(top.y).toBeGreaterThan(0)
     expect(bottom.y).toBeLessThan(0)
     expect(bottom.x).toBeGreaterThan(top.x)
-    expect(heroPan('notes', false)).toEqual({ x: 0, y: 0 })
+    expect(
+      heroPan('notes', false, [
+        { id: 'pomodoro', label: 'Pomodoro', available: true, href: '/timer' },
+        { id: 'timetable', label: 'Timetable', available: false, href: '' },
+        { id: 'notes', label: 'Notes', available: true, href: '/notes' },
+        { id: 'quiz', label: 'Quiz', available: false, href: '' },
+        { id: 'chat', label: 'Chat', available: false, href: '' },
+      ]),
+    ).toEqual({ x: 0, y: 0 })
+    expect(heroPan('performance', false).y).toBeLessThan(heroPan('pomodoro', false).y)
     expect(heroPan('chat', true)).toEqual({ x: 0, y: 0 })
   })
 })
