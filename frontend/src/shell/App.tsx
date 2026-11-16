@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import DemoLayout from '../components/demo/DemoLayout'
 import ModulesPage from '../pages/demo/ModulesPage'
@@ -9,7 +9,6 @@ import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
 import ContactPage from '../public/ContactPage'
-import IntroPage from '../public/IntroPage'
 import TermsPage from '../public/TermsPage'
 import { documentTitle } from './documentTitle'
 import NotFoundPage from './NotFoundPage'
@@ -18,7 +17,13 @@ import { ModuleProvider } from '../modules/ModuleProvider'
 import { timetableModuleNavigation } from '../modules/moduleNavigation'
 import TimetableLayout from '../timetable/TimetableLayout'
 import TimetablePage from '../timetable/TimetablePage'
+import TodayPage from '../timetable/TodayPage'
+import ProgressPage from '../timetable/ProgressPage'
+import TimetableWorkspace from '../timetable/planning/TimetableWorkspace'
 import PlanningSettingsPage from '../timetable/planning/PlanningSettingsPage'
+
+// Load the presentation page and its animation dependencies only on the home route.
+const IntroPage = lazy(() => import('../public/IntroPage'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -41,7 +46,7 @@ export default function App() {
   return (
     <ModuleProvider>
       <Routes>
-        <Route path="/" element={<IntroPage />} />
+        <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
@@ -50,7 +55,10 @@ export default function App() {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/timetable" element={<TimetableLayout />}>
-          <Route index element={<TimetablePage />} />
+          <Route index element={<TodayPage />} />
+          <Route path="calendar" element={<TimetableWorkspace />} />
+          <Route path="progress" element={<ProgressPage />} />
+          <Route path="modules" element={<TimetablePage />} />
           <Route path="settings" element={<PlanningSettingsPage />} />
           <Route path="modules/new" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
           <Route path="modules/:moduleId" element={<ModuleDetailPage navigation={timetableModuleNavigation} />} />

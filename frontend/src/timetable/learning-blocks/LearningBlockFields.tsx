@@ -1,5 +1,6 @@
 import type { StudyModule } from '../../modules/module.types'
 import type { LearningBlockInput } from './types'
+import { blockWithDuration } from './formDraft'
 
 /** Shared fields only. The caller decides whether edits stay transient or reach a repository. */
 export default function LearningBlockFields({ values, modules, onChange, errors, orphanModuleId, prefix = 'block' }: {
@@ -24,11 +25,17 @@ export default function LearningBlockFields({ values, modules, onChange, errors,
     <label htmlFor={id('startTime')}>Startzeit</label>
     <input id={id('startTime')} type="time" value={values.startTime} required {...accessibility('startTime')}
       onChange={event => onChange({ ...values, startTime: event.target.value })} />{fieldError('startTime')}
+    <div className="block-duration-options" role="group" aria-label="Lerndauer schnell wählen">
+      {[25, 50, 90].map(duration => <button key={duration} type="button" className="planning-secondary" disabled={!blockWithDuration(values, duration)}
+        onClick={() => { const next = blockWithDuration(values, duration); if (next) onChange(next) }}>{duration} Min.</button>)}
+    </div>
     <label htmlFor={id('endTime')}>Endzeit</label>
     <input id={id('endTime')} type="time" value={values.endTime} required {...accessibility('endTime')}
       onChange={event => onChange({ ...values, endTime: event.target.value })} />{fieldError('endTime')}
+    <details className="learning-goal-options" open={!!errors.goal || undefined}><summary>Lernziel ergänzen (optional){values.goal ? ` · ${values.goal}` : ''}</summary>
     <label htmlFor={id('goal')}>Lernziel (optional, höchstens 300 Zeichen)</label>
     <textarea id={id('goal')} rows={3} value={values.goal} maxLength={300} {...accessibility('goal')}
       onChange={event => onChange({ ...values, goal: event.target.value })} />{fieldError('goal')}
+    </details>
   </>
 }

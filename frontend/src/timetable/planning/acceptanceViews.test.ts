@@ -30,13 +30,14 @@ describe('Ausdrückliche sichere Übernahme in der Oberfläche', () => {
     expect(html).toContain('Erst mit „Wochenplan übernehmen“ werden sie gespeichert')
     expect(storage.setItem).not.toHaveBeenCalled()
   })
-  it.each(['stale', 'busy', 'editing', 'missing-data', 'empty'] as const)('verhindert Bestätigung im Zustand %s', async state => {
+  it.each(['stale', 'busy', 'editing', 'missing-data', 'empty', 'no-blocks'] as const)('verhindert Bestätigung im Zustand %s', async state => {
     const { render, preview, week } = await setup()
-    const html = render(createElement(PlanPreviewPanel, { week, preview: state === 'empty' ? null : preview,
+    const html = render(createElement(PlanPreviewPanel, { week, preview: state === 'empty' ? null : state === 'no-blocks' ? { ...preview, plan: { ...preview.plan, blocks: [] } } : preview,
       stale: state === 'stale', busy: state === 'busy', accepting: state === 'busy', editing: state === 'editing',
       reasons: state === 'missing-data' ? ['Bitte alle Daten laden.'] : [], error: '', otherWeekPreview: false,
       onGenerate: () => undefined, onDiscard: () => undefined, onReload: () => undefined, onAccept: () => undefined }))
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(Wochenplan übernehmen|Wird übernommen …)<\/button>/)
+    if (state === 'empty') expect(html).not.toMatch(/<button[^>]*>Wochenplan übernehmen<\/button>/)
+    else expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(Wochenplan übernehmen|Wird übernommen …)<\/button>/)
     if (state === 'busy') expect(html).toContain('Wochenplan wird geprüft und vollständig gespeichert')
     if (state === 'editing') expect(html).toContain('Änderung am Vorschlagsblock anwenden oder abbrechen')
   })
@@ -68,7 +69,7 @@ describe('Ausdrückliche sichere Übernahme in der Oberfläche', () => {
     const html = render(createElement(PlanPreviewPanel, { week, preview: null, stale: false, busy: false, reasons: [], error: '', otherWeekPreview: false,
       success: 'Wochenplan übernommen: 1 Lernblock ist jetzt gespeichert.', onGenerate: () => undefined, onDiscard: () => undefined, onReload: () => undefined, onAccept: () => undefined }))
     expect(html).toContain('role="status">Wochenplan übernommen')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Wochenplan übernehmen<\/button>/)
+    expect(html).not.toMatch(/<button[^>]*>Wochenplan übernehmen<\/button>/)
     expect(html).not.toContain('Gesamten Vorschlag verwerfen')
   })
   it('erhält bei einem Übernahmefehler die Vorschau und bietet eine Neuerstellung an', async () => {

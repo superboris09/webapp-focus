@@ -11,3 +11,14 @@
 .plan-preview summary { cursor: pointer; padding-block: .75rem; }
 .plan-preview :is(summary, [tabindex]):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
 @media (max-width: 40rem) { .timetable-page .plan-preview { padding: 1rem; } .plan-preview .module-actions button { width: 100%; } }
+
+/* Keep one semantic table; show labelled cells on narrow screens. */
+@media (max-width: 40rem) {
+  .timetable-page .plan-preview-table { overflow: visible; }
+  .timetable-page .plan-preview-table table, .timetable-page .plan-preview-table tbody { display: block; width: 100%; }
+  .timetable-page .plan-preview-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .timetable-page .plan-preview-table tr { display: block; border: 1px solid var(--line); margin-block: .75rem; border-radius: .5rem; }
+  .timetable-page .plan-preview-table th[scope='row'] { display: block; padding: .75rem; background: var(--moss-wash); }
+  .timetable-page .plan-preview-table td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; padding: .6rem .75rem; overflow-wrap: anywhere; }
+  .timetable-page .plan-preview-table td::before { content: attr(data-label); font-weight: 600; }
+}

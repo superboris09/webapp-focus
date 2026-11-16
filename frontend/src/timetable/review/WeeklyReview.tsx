@@ -11,13 +11,21 @@ import WeeklyReviewPanel from './WeeklyReviewPanel'
 import type { CarryoverPreview } from './types'
 import { canonical } from '../planning/preview'
 import './review.css'
+import { carryoverStatus } from './carryoverStatus'
 
-export default function WeeklyReview({ week, onWeekChange, timeZone = browserTimeZone() }: { week: string; onWeekChange: (week: string) => void; timeZone?: string }) {
+export default function WeeklyReview({ week, onWeekChange, timeZone = browserTimeZone(), onOpenCalendar }: { week: string; onWeekChange: (week: string) => void; timeZone?: string; onOpenCalendar?: (week: string) => void }) {
   const modules = useModules(), planning = usePlanningSettings(), activity = useSessionActivities()
   const [instant, setInstant] = useState(() => new Date().toISOString())
   const [preview, setPreview] = useState<CarryoverPreview | null>(null)
   const [error, setError] = useState(''), [success, setSuccess] = useState(''), [missingId, setMissingId] = useState<string | null>(null)
   const pending = useRef(false)
+  const feedbackTrigger = useRef<HTMLButtonElement | null>(null)
+  const confirmed = useMemo(() => carryoverStatus(activity.document, week), [activity.document, week])
+  function closeFeedback(saved = false) {
+    setMissingId(null)
+    if (saved) setSuccess('Rückmeldung gespeichert. Der Wochenrückblick wurde aktualisiert.')
+    requestAnimationFrame(() => (feedbackTrigger.current?.isConnected ? feedbackTrigger.current : document.getElementById('weekly-review-title'))?.focus())
+  }
   useEffect(() => {
     const refresh = () => setInstant(new Date().toISOString())
     refresh(); const timer = window.setInterval(refresh, 30000)
@@ -61,9 +69,12 @@ export default function WeeklyReview({ week, onWeekChange, timeZone = browserTim
   }
   if (!calculated.report) return <section className="weekly-review"><h2>Dein Wochenrückblick</h2><p role={calculated.error || activity.error ? 'alert' : 'status'}>{calculated.error || activity.error?.message || 'Lernaktivitäten werden geladen …'}</p></section>
   return <>
-    <WeeklyReviewPanel report={calculated.report} recommendation={calculated.recommendation} preview={preview} busy={busy} ready={ready} stale={stale}
+    <WeeklyReviewPanel report={calculated.report} recommendation={calculated.recommendation} preview={preview} confirmed={confirmed} busy={busy} ready={ready} stale={stale}
       error={error} success={success} onOpen={open} onConfirm={() => { void save('carryover') }} onCapture={() => { void save('reference') }}
-      onDiscard={() => { setPreview(null); setError('') }} onPrevious={() => { onWeekChange(addDays(week, -7)); requestAnimationFrame(() => document.getElementById('weekly-review-title')?.focus()) }} onNext={() => onWeekChange(addDays(week, 7))} onMissing={setMissingId} />
-    {missing && <SessionForm key={missing.id} block={missing} timeZone={calculated.report.timeZone} onSaved={() => { setMissingId(null); setSuccess('Rückmeldung gespeichert. Der Wochenrückblick wurde aktualisiert.') }} onCancel={() => setMissingId(null)} />}
+      onDiscard={() => { setPreview(null); setError('') }} onPrevious={() => { onWeekChange(addDays(week, -7)); requestAnimationFrame(() => document.getElementById('weekly-review-title')?.focus()) }} onNext={() => (onOpenCalendar ?? onWeekChange)(confirmed?.receipt.targetWeekStart ?? addDays(week, 7))} onMissing={id => {
+        feedbackTrigger.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null
+        setMissingId(id)
+      }} />
+    {missing && <SessionForm key={missing.id} block={missing} timeZone={calculated.report.timeZone} onSaved={() => closeFeedback(true)} onCancel={() => closeFeedback()} />}
   </>
 }

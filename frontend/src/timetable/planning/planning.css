@@ -30,3 +30,13 @@
   .planning-area-nav button { flex: 1 1 auto; }
   .planning-save-actions > button { width: 100%; }
 }
+
+.planning-settings .planning-day > fieldset { display: block; border: 0; padding: 0; margin: 0; min-width: 0; }
+.planning-settings .planning-day summary { overflow-wrap: anywhere; }
+.planning-settings .planning-save-actions { position: sticky; bottom: .5rem; z-index: 3; padding: .75rem; background: var(--paper-raised); border: 1px solid var(--line); }
+.planning-settings .planning-area-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.planning-settings .planning-area-nav button { min-width: 0; white-space: normal; }
+@media (max-width: 48rem) {
+  .planning-settings .planning-area-nav { grid-template-columns: minmax(0, 1fr); }
+  .planning-settings .planning-save-actions { bottom: 0; }
+}

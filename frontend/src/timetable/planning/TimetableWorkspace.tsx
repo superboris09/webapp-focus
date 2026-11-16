@@ -6,15 +6,17 @@ import { useWeeklyPlanPreview } from './WeeklyPlanPreviewProvider'
 import PlanPreviewPanel from './PlanPreviewPanel'
 import ProposalBlockEditor from './ProposalBlockEditor'
 import './preview.css'
-import SessionHistory from '../sessions/SessionHistory'
+import { Link } from 'react-router-dom'
 import { useAdaptiveReschedule } from './adaptive/useAdaptiveReschedule'
 import AdaptivePanel from './adaptive/AdaptivePanel'
-import WeeklyReview from '../review/WeeklyReview'
+import { adaptiveNotice } from './adaptive/notice'
+
 
 export function TimetableWorkspace() {
   const controller = useWeeklyPlanPreview()
   const { week, active, preview, today, timeZone, commitments, stale, reasons, editingBlocked, generating, accepting, success, error, modules } = controller
   const adaptive = useAdaptiveReschedule(week)
+  const adaptiveAction = !!adaptive.active || adaptive.relevant && adaptiveNotice(adaptive.analysis).kind === 'changes'
   const historicalWeek = addDays(week, 6) < today
   const [selected, setSelected] = useState<{ id: string; mode: 'details' | 'edit' } | null>(null)
   const generationButton = useRef<HTMLDivElement>(null)
@@ -40,9 +42,9 @@ export function TimetableWorkspace() {
     catch (cause) { controller.setError(cause instanceof Error ? cause.message : 'Entfernen fehlgeschlagen.') }
   }
   return <>
-    {historicalWeek ? <WeeklyReview week={week} onWeekChange={controller.changeWeek} timeZone={timeZone} />
+    {historicalWeek ? <p>Vergangene Woche · <Link to="/timetable/progress">Wochenrückblick und Rückmeldungen öffnen</Link></p>
       : <AdaptivePanel controller={adaptive} onOpen={() => { controller.discard(); setSelected(null); adaptive.open() }} />}
-    <div ref={generationButton}>{!historicalWeek && !adaptive.relevant && <PlanPreviewPanel week={week} preview={active} stale={stale} busy={generating || accepting} accepting={accepting} success={success} reasons={reasons} error={error}
+    <div ref={generationButton}>{!historicalWeek && !adaptiveAction && <PlanPreviewPanel week={week} preview={active} stale={stale} busy={generating || accepting} accepting={accepting} success={success} reasons={reasons} error={error}
       editing={selected?.mode === 'edit'} onAccept={() => { void controller.accept().then(accepted => { if (accepted) setSelected(null) }) }}
       otherWeekPreview={!!preview && !active} onGenerate={() => { void generate() }} onReload={() => { void controller.reload() }}
       onDiscard={() => { controller.discard(); setSelected(null) }} />}</div>
@@ -53,8 +55,6 @@ export function TimetableWorkspace() {
       disabled={editingBlocked} onApply={apply} onCancel={closeProposal} />}
     {!historicalWeek && selected?.mode === 'details' && chosen && <ProposalDetails block={chosen} name={active!.plan.modules.find(module => module.moduleId === chosen.moduleId)?.name ?? 'Gelöschtes Modul'}
       disabled={editingBlocked} onEdit={() => setSelected({ id: chosen.proposalId, mode: 'edit' })} onRemove={remove} onClose={closeProposal} />}
-    {!historicalWeek && <WeeklyReview week={week} onWeekChange={controller.changeWeek} timeZone={timeZone} />}
-    <SessionHistory timeZone={timeZone} />
   </>
 }
 

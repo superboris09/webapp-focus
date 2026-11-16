@@ -20,3 +20,7 @@
 .module-area .module-delete-button:hover:not(:disabled) { background: var(--clay-wash); }
 .module-area .module-delete { max-width: 100%; }
 .module-area .module-delete p { max-width: 32rem; overflow-wrap: anywhere; }
+
+.module-area .module-extra { margin-block: .75rem; }
+.module-area .module-extra > :is(label, input, select) { display: block; width: 100%; margin-block: .5rem; }
+.module-area .module-extra summary, .module-area .learning-goal-options summary { min-height: 44px; padding-block: .5rem; cursor: pointer; overflow-wrap: anywhere; }

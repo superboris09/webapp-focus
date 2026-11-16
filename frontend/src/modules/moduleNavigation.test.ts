@@ -10,7 +10,7 @@ describe('Navigation der Modulbereiche', () => {
     assert.equal(demoModuleNavigation.edit('id'), '/demo/modules/id/edit')
   })
   it('verwendet Timetable als Übersicht und eigene Modulunterseiten', () => {
-    assert.equal(timetableModuleNavigation.overview, '/timetable')
+    assert.equal(timetableModuleNavigation.overview, '/timetable/modules')
     assert.equal(timetableModuleNavigation.create, '/timetable/modules/new')
     assert.equal(timetableModuleNavigation.detail('id'), '/timetable/modules/id')
     assert.equal(timetableModuleNavigation.edit('id'), '/timetable/modules/id/edit')

@@ -178,7 +178,7 @@ describe('Einbindung in die Focus-Navigation', () => {
   })
 
   it('bindet sämtliche Timetable-Routen in den echten App-Router ein', () => {
-    for (const path of ['/timetable', '/timetable/settings', '/timetable/modules/new', `/timetable/modules/${id}`, `/timetable/modules/${id}/edit`]) {
+    for (const path of ['/timetable', '/timetable/calendar', '/timetable/progress', '/timetable/modules', '/timetable/settings', '/timetable/modules/new', `/timetable/modules/${id}`, `/timetable/modules/${id}/edit`]) {
       const html = render(createElement(App), path)
       expect(html).toContain('Dein Studium im Blick.')
       expect(html).toContain('keinem Benutzerkonto zugeordnet')
@@ -201,5 +201,19 @@ describe('Einbindung in die Focus-Navigation', () => {
     expect(documentTitle('/dashboard')).toBe('Dashboard · Focus')
     expect(documentTitle('/timer')).toBe('Timer · Focus')
     expect(documentTitle('/timetable-falsch')).toBe('Page not found · Focus')
+  })
+})
+
+describe('UX 1.0A Lernbereiche', () => {
+  it('markiert genau einen der vier Bereiche aktiv und erhält native Tastaturlinks', () => {
+    for (const path of ['/timetable', '/timetable/calendar', '/timetable/progress', '/timetable/modules', '/timetable/modules/new']) {
+      const html = render(createElement(App), path)
+      expect(html.indexOf('class="focus-skip-link"')).toBeLessThan(html.indexOf('<header '))
+      expect(html).toContain('id="learning-content" tabindex="-1"')
+      const nav = html.match(/<nav class="timetable-nav"[\s\S]*?<\/nav>/)?.[0] ?? ''
+      for (const label of ['Heute', 'Kalender', 'Fortschritt', 'Module']) expect(nav).toContain(label)
+      expect(nav.match(/aria-current="page"/g)).toHaveLength(1)
+      for (const target of ['/timetable', '/timetable/calendar', '/timetable/progress', '/timetable/modules']) expect(nav).toContain(`href="${target}"`)
+    }
   })
 })

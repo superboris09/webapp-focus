@@ -13,15 +13,18 @@ export function useSessionActivities() {
   return { ...snapshot, store, service }
 }
 /** One explicit instant per view; refresh at boundaries without requiring a page reload. */
-export function useSessionInstant(explicit?: string) {
+export function useSessionInstant(explicit?: string, granularity: 'second' | 'minute' = 'second') {
   const [now, setNow] = useState(() => new Date().toISOString())
   useEffect(() => {
     if (explicit) return
-    const update = () => setNow(new Date().toISOString())
+    const update = () => {
+      const next = new Date().toISOString()
+      setNow(previous => granularity === 'minute' && previous.slice(0, 16) === next.slice(0, 16) ? previous : next)
+    }
     const timer = window.setInterval(update, 1000)
     window.addEventListener('focus', update)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', update) }
-  }, [explicit])
+  }, [explicit, granularity])
   return explicit ?? now
 }
 export function browserTimeZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }

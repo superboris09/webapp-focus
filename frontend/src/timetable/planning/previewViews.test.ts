@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { LearningBlockContext } from '../learning-blocks/LearningBlockProvider'
 import { WeekCalendar } from '../learning-blocks/WeekCalendar'
@@ -16,6 +16,9 @@ import ProposalBlockEditor from './ProposalBlockEditor'
 import { ProposalDetails, TimetableWorkspace } from './TimetableWorkspace'
 import { PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
 
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-11T12:00:00.000Z')) })
+afterEach(() => { vi.useRealTimers() })
+
 async function setup() {
   const fixture = await previewFixture(false, true)
   const { sources, week, instant } = fixture
@@ -28,6 +31,19 @@ async function setup() {
 }
 
 describe('Interaktive Wochenplan-Vorschau im bestehenden Timetable', () => {
+  it('zeigt vor der Erstellung nur die Planerstellung und danach die Übernahme als direkte Hauptaktion', async () => {
+    const { render, preview, week } = await setup()
+    const actions = { week, stale: false, busy: false, reasons: [], error: '', otherWeekPreview: false, onGenerate() {}, onDiscard() {}, onReload() {}, onAccept() {} }
+    const initial = render(createElement(PlanPreviewPanel, { ...actions, preview: null }))
+    expect(initial).toContain('Wochenplan erstellen')
+    expect(initial).not.toContain('Wochenplan übernehmen</button>')
+    expect(initial).toContain('<details class="preview-options">')
+    const ready = render(createElement(PlanPreviewPanel, { ...actions, preview }))
+    const primary = ready.slice(0, ready.indexOf('<details class="preview-options">'))
+    expect(primary).toContain('Wochenplan übernehmen</button>')
+    expect(primary).not.toContain('Wochenplan neu erstellen</button>')
+    expect(ready).toContain('<summary>Lernzeit je Modul und Planungsdetails</summary>')
+  })
   it('stellt alle drei Eintragsarten in denselben Kalender-/Listen-Markupstrukturen textlich unterscheidbar dar', async () => {
     const { render, preview, week } = await setup()
     const html = render(createElement(WeekCalendar, { week, onWeekChange: () => undefined, commitments: preview.plan.commitments, proposals: preview.plan.blocks }))

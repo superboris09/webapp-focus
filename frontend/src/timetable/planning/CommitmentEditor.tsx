@@ -5,6 +5,7 @@ import type { DraftChange } from './WeeklyProfileForm'
 import { FieldError, SelectField, TextField, inputId, useField } from './PlanningFields'
 import { weekdayNames } from './editor'
 import AvailabilityExceptionsEditor from './AvailabilityExceptionsEditor'
+import { useEffect, useState } from 'react'
 
 export const commitmentLabels: Record<CommitmentCategory, string> = {
   lecture: 'Vorlesung', 'lecture-exercise': 'Hörsaalübung', 'group-exercise': 'Gruppenübung', work: 'Arbeit', hobby: 'Hobby', other: 'Sonstiges',
@@ -19,15 +20,18 @@ function WeekdayPicker({ path, value, onChange }: { path: string; value: IsoWeek
 }
 
 export default function CommitmentEditor({ draft, change, modules }: { draft: PlanningSettings; change: DraftChange; modules: readonly StudyModule[] }) {
+  const [newId, setNewId] = useState('')
+  useEffect(() => { if (newId) document.getElementById(`commitment-${newId}`)?.querySelector('summary')?.focus() }, [newId])
   return <>
-    <h2>Verpflichtungen</h2><p>Erfasse feste Termine und Ausnahmen. Alle Änderungen werden erst mit „Verpflichtungen speichern“ übernommen.</p>
+    <h2>Feste Termine und Abwesenheiten</h2><p>Öffne einen Termin zum Bearbeiten. Alle Änderungen werden erst mit „Verpflichtungen speichern“ übernommen.</p>
     <FieldError path="commitments" />
     {!draft.commitments.length && <p>Noch keine festen Verpflichtungen eingetragen.</p>}
     {draft.commitments.map((commitment, i) => {
       const path = `commitments.${i}`
       const orphan = commitment.moduleId && !modules.some(module => module.id === commitment.moduleId)
       const exceptions = draft.commitmentExceptions.filter(exception => exception.commitmentId === commitment.id)
-      return <details className="planning-card" key={commitment.id} open><summary>{commitment.title || 'Neue Verpflichtung'}</summary>
+      return <details className="planning-card" id={`commitment-${commitment.id}`} key={commitment.id} open={newId === commitment.id || undefined}>
+        <summary>{commitment.title || 'Neuer Termin'} · {commitment.startTime}–{commitment.endTime} · {commitment.schedule.kind === 'once' ? commitment.schedule.date.split('-').reverse().join('.') : commitment.schedule.weekdays.map(day => weekdayNames[day - 1].slice(0, 2)).join(', ')}</summary>
         <div className="planning-grid">
           <TextField path={`${path}.title`} label="Bezeichnung" value={commitment.title} onChange={value => change(settings => { settings.commitments[i].title = value })} />
           <SelectField path={`${path}.category`} label="Art des Termins" value={commitment.category} onChange={value => change(settings => {
@@ -71,8 +75,11 @@ export default function CommitmentEditor({ draft, change, modules }: { draft: Pl
         })}>Termin und zugehörige Ausnahmen entfernen</button>
       </details>
     })}
-    <button type="button" onClick={() => change(settings => { settings.commitments.push({ id: crypto.randomUUID(), title: 'Vorlesung', category: 'lecture', moduleId: null,
-      startTime: '09:00', endTime: '10:00', schedule: { kind: 'weekly', weekdays: [1], validFrom: null, validUntil: null } }) })}>Festen Termin ergänzen</button>
+    <button type="button" onClick={() => {
+      const id = crypto.randomUUID(); setNewId(id)
+      change(settings => { settings.commitments.push({ id, title: 'Vorlesung', category: 'lecture', moduleId: null,
+        startTime: '09:00', endTime: '10:00', schedule: { kind: 'weekly', weekdays: [1], validFrom: null, validUntil: null } }) })
+    }}>Festen Termin ergänzen</button>
 
     <details className="planning-card"><summary>Ausgefallene oder verschobene Serientermine ({draft.commitmentExceptions.length})</summary>
       <FieldError path="commitmentExceptions" />

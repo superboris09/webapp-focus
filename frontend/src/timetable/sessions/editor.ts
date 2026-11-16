@@ -12,15 +12,17 @@ export type AllocationDraft = { id: string; moduleId: string; date: string; minu
 export type SessionDraft = { outcome: SessionOutcome | ''; allocations: AllocationDraft[]; understanding: string; note: string }
 export function changeSessionOutcome(draft: SessionDraft, outcome: SessionOutcome | '', plannedModuleId: string): SessionDraft {
   return { ...draft, outcome, understanding: outcome === 'skipped' ? '' : draft.understanding,
-    allocations: draft.allocations.map(row => row.moduleId === plannedModuleId && outcome === 'changed' ? { ...row, moduleId: '' } : row) }
+    allocations: draft.allocations.map(row => row.moduleId === plannedModuleId && outcome === 'changed' ? { ...row, moduleId: '' }
+      : !row.moduleId && (outcome === 'completed' || outcome === 'partial') ? { ...row, moduleId: plannedModuleId } : row) }
 }
 export function newAllocation(moduleId: string, date: string, createId = () => crypto.randomUUID()): AllocationDraft {
   return { id: createId(), moduleId, date, minutes: '', minutesOnly: true }
 }
 export function createSessionDraft(existing: StudySession | undefined, block: LearningBlock | undefined, date: string, createId = () => crypto.randomUUID()): SessionDraft {
+  const known = existing?.kind === 'planned' ? existing.planned : block
   return { outcome: existing?.outcome ?? '', understanding: existing?.outcome === 'skipped' ? '' : existing?.feedback?.understanding?.toString() ?? '', note: existing?.feedback?.note ?? '',
     allocations: existing?.allocations.length ? existing.allocations.map(part => ({ id: part.id, moduleId: part.moduleId, date: part.date,
-      minutes: String(part.minutes), minutesOnly: !part.startedAt, original: structuredClone(part) })) : [newAllocation(block?.moduleId ?? '', block?.date ?? date, createId)] }
+      minutes: String(part.minutes), minutesOnly: !part.startedAt, original: structuredClone(part) })) : [newAllocation(known?.moduleId ?? '', known?.date ?? date, createId)] }
 }
 /** Rebase only after explicit review; never turn a missing planned block into spontaneous learning. */
 export function resolveSessionBaseline(document: LearningActivityDocument, previous: StudySession | undefined, plannedBlockId?: string) {

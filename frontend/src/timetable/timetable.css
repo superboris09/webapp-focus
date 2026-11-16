@@ -1,34 +1,88 @@
-.timetable-page { max-width: 100rem; margin: 0 auto; padding: 3rem 2rem 5rem; color: var(--ink); }
-.timetable-page .timetable-heading { border-bottom: 1px solid var(--line); padding-bottom: 2rem; }
-.timetable-page .timetable-heading h1 { max-width: 15ch; margin: 0.5rem 0 1rem; font: 500 clamp(2.6rem, 6vw, 4.8rem)/1.06 var(--font-display); letter-spacing: -0.035em; }
-.timetable-page .timetable-lead { max-width: 42rem; color: var(--ink-soft); font-size: 1.15rem; }
-.timetable-page .timetable-nav { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; padding-top: 0.5rem; }
-.timetable-page .timetable-storage { margin-top: 1.5rem; padding: 1rem 1.25rem; background: var(--moss-wash); border-left: 3px solid var(--moss); }
-.timetable-page .timetable-storage strong { color: var(--moss); }
-.timetable-page .timetable-storage p { margin: 0.5rem 0 0; }
-.timetable-page section > h1 { font: 500 2rem/1.2 var(--font-display); overflow-wrap: anywhere; }
-.timetable-page .module-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem; margin-top: 1.75rem; }
-.timetable-page .module-card { border-radius: 0; border-top: 3px solid var(--clay); padding: 1.5rem; }
-.timetable-page .module-card h2 { font: 500 1.65rem/1.2 var(--font-display); }
-.timetable-page .module-card h2 a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+﻿/* Focus learning area: shared scale and states, using the existing day/night palette. */
+.timetable-page {
+  --focus-radius: .75rem;
+  --focus-space: 1.25rem;
+  max-width: 84rem; margin: 0 auto; padding: 1.5rem 2rem 4rem;
+  color: var(--ink); font-size: 1.0625rem; line-height: 1.55;
+}
+.timetable-page *, .timetable-page *::before, .timetable-page *::after { box-sizing: border-box; }
+.timetable-page :where(section, div, fieldset, li, form, nav) { min-width: 0; }
+.timetable-page :where(h1, h2, h3, p, li, a, summary, label, dt, dd, strong) { overflow-wrap: anywhere; }
+.timetable-page .timetable-heading { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+.timetable-page .timetable-heading h1 { margin: .25rem 0 1rem; font: 500 clamp(2rem, 4vw, 2.8rem)/1.15 var(--font-display); letter-spacing: -.025em; }
+.timetable-page.module-area :is(section > h1, section > h2, .plan-preview h2, .weekly-review h2) { font: 500 clamp(1.6rem, 3vw, 2rem)/1.2 var(--font-display); }
+.timetable-page h3 { font: 600 1.25rem/1.3 var(--font-body); }
+.timetable-page .timetable-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.timetable-nav a { display: flex; justify-content: center; align-items: center; min-height: 48px; padding: .65rem; border: 1px solid var(--ink-soft); border-radius: .5rem; text-decoration: none; color: var(--ink); }
+.timetable-nav a[aria-current='page'] { background: var(--moss-wash); border-color: var(--moss); box-shadow: inset 0 -3px var(--moss); font-weight: 700; }
+.timetable-secondary { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; margin-top: .5rem; }
+.timetable-secondary a { display: inline-flex; align-items: center; min-height: 44px; }
+.timetable-page .timetable-storage { margin-top: 1rem; padding: .25rem 1rem; background: var(--moss-wash); border-radius: .5rem; }
+.timetable-page .timetable-storage p { margin: .5rem 0; }
+.timetable-page .focus-data-options { margin: .5rem 0; }
+.timetable-page.module-area button, .timetable-page .module-button { min-height: 44px; border-radius: .5rem; font-size: 1rem; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.timetable-page.module-area button:disabled { cursor: not-allowed; opacity: .6; }
+.timetable-page button:enabled:hover { filter: brightness(.95); }
+.timetable-page .module-actions { gap: .65rem; padding-top: .5rem; }
+.timetable-page .module-actions > * { max-width: 100%; }
+.timetable-page .module-form { width: 100%; max-width: 44rem; }
+.timetable-page .module-form fieldset { min-width: 0; border: 0; border-top: 1px solid var(--line); padding: 1rem 0; gap: .65rem; }
+.timetable-page .module-form legend { padding-right: .75rem; color: var(--ink); font-weight: 600; }
+.timetable-page :is(input, select, textarea) { max-width: 100%; font-size: 1rem; }
+.timetable-page .module-form :is(input:not([type='radio']):not([type='checkbox']), select, textarea) { min-height: 44px; border: 1px solid var(--ink-soft); border-radius: .4rem; padding: .75rem; }
+.timetable-page input[type='checkbox'], .timetable-page input[type='radio'] { accent-color: var(--moss); }
+.timetable-page .planning-check { min-height: 44px; }
+.timetable-page summary { min-height: 44px; cursor: pointer; padding: .65rem 0; }
+.timetable-page :focus-visible { outline: 3px solid var(--moss); outline-offset: 4px; }
+.timetable-page [id] { scroll-margin-top: calc(var(--header-h, 6rem) + 1rem); }
+.timetable-page .module-field-error { display: block; font-weight: 600; }
+.timetable-page .module-form [aria-invalid='true'] { border-color: var(--clay); border-width: 2px; }
+.timetable-page.module-area :is(.focus-message, .module-error, .plan-preview-notice, .plan-acceptance-success, .session-conflict) { padding: 1rem; margin-block: 1rem; border: 1px solid var(--line); border-left: 4px solid var(--moss); border-radius: .5rem; background: var(--moss-wash); color: var(--ink); }
+.timetable-page.module-area :is(.focus-message-warning, .focus-message-error, .module-error, .plan-preview-notice, .session-conflict) { border-left-color: var(--clay); background: var(--clay-wash); }
+.timetable-page .focus-message-title { display: block; margin-bottom: .35rem; }
+.timetable-page .focus-message > :first-child { margin-top: 0; }
+.timetable-page .focus-message > :last-child { margin-bottom: 0; }
+.timetable-page .focus-badge { display: inline-block; font-size: 1rem; padding: .25rem .6rem; border: 1px solid var(--moss); border-radius: .4rem; background: var(--moss-wash); color: var(--ink); }
+.timetable-page :is(.plan-preview, .learning-block-panel, .module-card, .review-recommendation, .planning-card, .planning-day) { border-radius: var(--focus-radius); }
+.timetable-page.module-area :is(.session-hint, .week-calendar-help, .week-entry-legend, .planning-field small, .planning-settings small) { font-size: 1rem; color: var(--ink-soft); }
+.timetable-page :is(.today-view, .progress-content, .planning-settings) { max-width: 70rem; }
+.today-next, .today-notice { padding: var(--focus-space); margin: 1rem 0; background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--focus-radius); }
+.today-next { border-left: 5px solid var(--moss); }
+.today-next h3 { margin-top: 0; }
+.today-next .module-button { display: inline-flex; align-items: center; }
+.today-notice { border-left: 4px solid var(--clay); }
+.today-blocks { padding: 0; list-style: none; display: grid; gap: .75rem; }
+.today-blocks > li { padding: 1rem; border: 1px solid var(--line); border-radius: var(--focus-radius); background: var(--paper-raised); }
+.today-blocks > li > span { display: block; color: var(--ink-soft); }
+.timetable-page .module-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+.timetable-page .module-card { border-top: 3px solid var(--clay); padding: 1.25rem; }
+.timetable-page .module-card h2 { font: 500 1.6rem/1.2 var(--font-display); }
+.timetable-page .module-card h2 a { color: var(--ink); text-underline-offset: .2em; }
 .timetable-page .module-card p { color: var(--ink-soft); }
-.timetable-page .module-actions { padding-top: 0.5rem; }
-.timetable-page .module-toolbar button { background: transparent; color: var(--ink); border-color: var(--line); }
-.timetable-page .module-button, .timetable-page .module-form button { border-radius: 2rem; padding-inline: 1.5rem; }
-.timetable-page .module-button:hover, .timetable-page .module-form button:hover:not(:disabled) { background: var(--clay); border-color: var(--clay); }
-.timetable-page .module-form fieldset { border: 0; border-top: 1px solid var(--line); padding: 1.5rem 0; gap: 0.75rem; }
-.timetable-page .module-form legend { padding-right: 1rem; color: var(--ink-soft); }
-.timetable-page .module-form input, .timetable-page .module-form select { border-radius: 0; border-color: var(--line); padding: 0.85rem; }
-.timetable-page .module-form [aria-invalid='true'] { border-color: var(--clay); }
-.timetable-page .timetable-exams { margin: 2rem 0; padding: 1.5rem; border: 1px solid var(--line); background: var(--paper-raised); }
-.timetable-page .timetable-exams h2 { margin-top: 0; font: 500 1.8rem/1.2 var(--font-display); }
-.timetable-page .timetable-exam-list { list-style: none; padding: 0; margin-bottom: 0; }
-.timetable-page .timetable-exam-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 1rem; align-items: baseline; padding: 1rem 0; border-top: 1px solid var(--line); }
-.timetable-page .timetable-exam-list a { overflow-wrap: anywhere; }
-.timetable-page .timetable-exam-list strong { color: var(--moss); }
+.timetable-page .timetable-exams { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line); background: var(--paper-raised); border-radius: var(--focus-radius); }
+.timetable-page .timetable-exam-list { list-style: none; padding: 0; }
+.timetable-page .timetable-exam-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+.focus-skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 100; padding: 1rem; background: var(--paper-raised); color: var(--ink); transform: translateY(-200%); }
+.focus-skip-link:focus { transform: translateY(0); outline: 3px solid var(--moss); }
+.learning-shell .site-header { min-height: 0; } /* Measure intrinsic height instead of feeding --header-h back into itself. */
 @media (max-width: 40rem) {
-  .timetable-page { padding: 2rem 1rem 3rem; }
-  .timetable-page .module-card { padding: 1rem; }
-  .timetable-page .timetable-exams { padding: 1rem; }
-  .timetable-page .timetable-exam-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; }
+  .timetable-page { padding: 1rem .75rem 3rem; }
+  .timetable-page .timetable-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .timetable-page .timetable-exam-list li { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .timetable-page :is(.plan-preview, .learning-block-panel, .review-recommendation) { padding: 1rem; }
+  .timetable-page .module-actions { align-items: stretch; }
+  .timetable-page .module-actions > button { flex: 1 1 12rem; }
+  .timetable-page .planning-save-actions { position: static; }
+  .timetable-page .today-blocks > li { padding: .85rem; }
+}
+@media (forced-colors: active) {
+  .timetable-nav a[aria-current='page'] { border: 3px solid Highlight; }
+  .timetable-page .session-outcomes label:has(input:checked) { outline: 2px solid Highlight; }
+}
+@media (max-width: 40rem) {
+  .learning-shell .site-header { flex-wrap: wrap; padding: .65rem .75rem; gap: .5rem; }
+  .learning-shell .header-nav { flex-basis: 100%; justify-content: flex-start; min-width: 0; }
+  .learning-shell .header-nav :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; }
+  .learning-shell .header-student { max-width: 100%; overflow-wrap: anywhere; }
+  .timetable-page.module-area .planning-save-actions { position: static; }
 }

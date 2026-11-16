@@ -67,7 +67,7 @@ export function PreferenceField({ path, allowed, preferred, onChange }: {
   path: string; allowed: TimeWindow[]; preferred: TimeWindow[]; onChange: (windows: TimeWindow[]) => void
 }) {
   const choice = preferenceOf(allowed, preferred)
-  return <><SelectField path={path} label="Bevorzugte Lernzeit (weiche Präferenz)" value={choice}
+  return <><SelectField path={path} label="Wann lernst du am liebsten?" value={choice}
     onChange={value => { if (value !== 'custom') onChange(preferredWindowsFor(allowed, value as Exclude<Preference, 'custom'>)) }}>
     <option value="flexible">Flexibel – keine Präferenz</option><option value="morning">Vormittag (06–12 Uhr)</option>
     <option value="afternoon">Nachmittag (12–18 Uhr)</option><option value="evening">Abend (ab 18 Uhr)</option>

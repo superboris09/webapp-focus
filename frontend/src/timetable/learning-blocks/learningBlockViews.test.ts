@@ -40,6 +40,17 @@ function render(content: ReactNode) {
 }
 
 describe('Wochenkalender und Lernblockansichten', () => {
+  it('markiert für die mobile Tagesliste genau einen Tag und bietet sieben erreichbare Tagesbuttons', () => {
+    const html = render(createElement(WeekCalendar, { week: '2027-03-22', onWeekChange() {}, today: '2027-03-25' }))
+    const picker = html.match(/<nav class="week-day-picker"[\s\S]*?<\/nav>/)?.[0] ?? ''
+    expect(picker).toContain('aria-label="Tag auswählen"')
+    expect(picker.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(picker.match(/<button /g)).toHaveLength(7)
+    expect(html.match(/data-selected="true"/g)).toHaveLength(1)
+    expect(html).toContain('week-status-feedback-open')
+    expect(html).toContain('<details class="calendar-options">')
+    expect(blocks.getSnapshot().blocks).toEqual([block])
+  })
   it('zeigt die aktuelle Montag-bis-Sonntag-Woche, Navigation und zeitlich positionierte Blöcke', () => {
     const html = render(createElement(WeekCalendar))
     for (const text of ['22.03.2027', '28.03.2027', 'Montag', 'Sonntag', 'Vorherige Woche', 'Nächste Woche', 'Aktuelle Woche',

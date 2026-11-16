@@ -182,11 +182,29 @@ describe('Session entry view models and persistence workflow', () => {
 })
 
 describe('Session rendering in timetable, history and entry form', () => {
-  it('offers the four explicit outcomes and blank actual minutes with optional collapsed understanding', async () => {
+  it('keeps known allocation fields collapsed while preserving editable minutes and radio selection', async () => {
+    const { render } = await setup()
+    const html = render(createElement(SessionForm, { existing: session('partial'), timeZone: 'Europe/Berlin', onSaved() {}, onCancel() {} }))
+    expect(html).toContain('<details class="session-allocation-options">')
+    expect(html).toContain('Modul oder Lerndatum ändern')
+    expect(html).toContain('value="40"')
+    expect(html.match(/<input[^>]*value="partial"[^>]*>/)?.[0]).toContain('checked=""')
+    expect(html.match(/type="radio"/g)).toHaveLength(4)
+    expect(html).toContain('Weitere Lernanteile')
+  })
+  it('opens the necessary module selection when another module was learned', async () => {
+    const { render } = await setup()
+    const html = render(createElement(SessionForm, { existing: session('changed'), onSaved() {}, onCancel() {} }))
+    expect(html).toContain('<details class="session-allocation-options" open="">')
+    expect(html).toContain('Tatsächlich gelerntes Modul')
+    expect(html.match(/<input[^>]*value="changed"[^>]*>/)?.[0]).toContain('checked=""')
+  })
+  it('offers four direct outcomes before requesting actual minutes, with optional collapsed understanding', async () => {
     const { original, render } = await setup()
     const html = render(createElement(SessionForm, { block: original, timeZone: 'Europe/Berlin', onSaved() {}, onCancel() {} }))
-    for (const text of ['Vollständig geschafft', 'Teilweise geschafft', 'Nicht gelernt', 'Stattdessen anderes Modul gelernt', 'Ursprünglich geplant', '60 Minuten', 'Tatsächlich gelernt (Minuten)', 'Verständnis und Notiz (optional)', 'Gut verstanden', 'Teilweise verstanden', 'Kaum verstanden', 'Rückmeldung speichern']) expect(html).toContain(text)
-    expect(html).toContain('placeholder="z. B. 45" value=""')
+    for (const text of ['Geschafft', 'Teilweise geschafft', 'Nicht gelernt', 'Anderes Modul gelernt', 'Ursprünglich geplant', '60 Minuten', 'Verständnis und Notiz (optional)', 'Gut verstanden', 'Teilweise verstanden', 'Kaum verstanden', 'Rückmeldung speichern']) expect(html).toContain(text)
+    expect(html.match(/type="radio"/g)).toHaveLength(4)
+    expect(html).not.toContain('Tatsächlich gelernt (Minuten)')
     expect(html).toContain('<details class="session-optional">')
     expect(html).not.toContain('moduleProgressPercent')
   })

@@ -10,6 +10,7 @@ import { browserTimeZone, useSessionActivities } from './useSessionActivities'
 import SessionSummary, { PlannedSummary } from './SessionSummary'
 import { dateInZone } from './time'
 import './sessions.css'
+import { displayDate } from '../learning-blocks/calendar'
 
 export default function SessionForm({ block, existing, timeZone = browserTimeZone(), onSaved, onCancel }: {
   block?: LearningBlock; existing?: StudySession; timeZone?: string; onSaved: () => void; onCancel: () => void
@@ -64,6 +65,13 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
   }
   const fieldProps = (field: string) => ({ id: `${prefix}-${field}`, 'aria-invalid': errors[field] ? true as const : undefined,
     'aria-describedby': errors[field] ? `${prefix}-errors` : undefined })
+  function focusError(field: string) {
+    const target = field === 'outcome' ? 'outcome-completed' : field === 'moduleId' ? 'allocations.0.moduleId' : field
+    const input = document.getElementById(`${prefix}-${target}`)
+    let parent = input?.parentElement
+    while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement }
+    input?.focus()
+  }
   return <section className="learning-block-panel session-editor" aria-labelledby={`${prefix}-title`}>
     <h3 id={`${prefix}-title`} ref={heading} tabIndex={-1}>{base ? 'Rückmeldung korrigieren' : planned ? 'Lerneinheit rückmelden' : 'Spontanes Lernen erfassen'}</h3>
     {planned && <PlannedSummary planned={planned} modules={modules} />}
@@ -71,7 +79,7 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
     {moduleError && <p role="alert">Module konnten nicht geladen werden: {moduleError.message}</p>}
     <form className="module-form" onSubmit={submit} noValidate>
       {(error || Object.keys(errors).length > 0) && <div id={`${prefix}-errors`} ref={alert} tabIndex={-1} role="alert" className="module-error">
-        {error}{Object.entries(errors).map(([field, message]) => <p key={field}>{message}</p>)}<p>Deine Eingaben bleiben erhalten.</p>
+        {error}{Object.entries(errors).map(([field, message]) => <p key={field}><a href={`#${prefix}-${field}`} onClick={event => { event.preventDefault(); focusError(field) }}>{message}</a></p>)}<p>Deine Eingaben bleiben erhalten.</p>
       </div>}
       {conflict && <div className="session-conflict"><p>Der gespeicherte Stand hat sich geändert. Lade ihn zuerst und prüfe deine Eingaben vor einer erneuten Übernahme.</p>
         <button type="button" disabled={busy} onClick={() => { void reloadConflict() }}>Aktuellen Stand laden</button></div>}
@@ -81,16 +89,24 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
       </div>}
       <fieldset disabled={busy}>
         <legend>{planned ? 'Ergebnis und tatsächlich gelernt' : 'Tatsächlich gelernt'}</legend>
-        {planned && <><label htmlFor={`${prefix}-outcome`}>Wie lief die Lerneinheit?</label>
-          <select {...fieldProps('outcome')} value={draft.outcome} required onChange={event => {
-            const outcome = event.target.value as SessionOutcome | ''
-            setDraft(value => changeSessionOutcome(value, outcome, planned.moduleId))
-          }}><option value="">Bitte wählen</option><option value="completed">Vollständig geschafft</option><option value="partial">Teilweise geschafft</option>
-            <option value="skipped">Nicht gelernt</option><option value="changed">Stattdessen anderes Modul gelernt</option></select></>}
-        {planned && draft.outcome === 'skipped' ? <p>Es werden keine geleisteten Lernminuten gespeichert.</p> : <>
+        {planned && <fieldset className="session-outcomes" aria-describedby={errors.outcome ? `${prefix}-errors` : undefined} aria-invalid={errors.outcome ? true : undefined}>
+          <legend>Wie lief die Lerneinheit?</legend>
+          {([['completed', 'Geschafft'], ['partial', 'Teilweise geschafft'], ['skipped', 'Nicht gelernt'], ['changed', 'Anderes Modul gelernt']] as const).map(([outcome, label]) =>
+            <label key={outcome} htmlFor={`${prefix}-outcome-${outcome}`}>
+              <input id={`${prefix}-outcome-${outcome}`} type="radio" name={`${prefix}-outcome`} value={outcome} checked={draft.outcome === outcome} required
+                onChange={() => setDraft(value => changeSessionOutcome(value, outcome as SessionOutcome, planned.moduleId))} />{label}
+            </label>)}
+        </fieldset>}
+        {planned && draft.outcome === 'skipped' ? <p>Es werden keine geleisteten Lernminuten gespeichert.</p> : (!planned || draft.outcome) && <>
           {draft.allocations.map((row, index) => {
             const key = `allocations.${index}`, orphan = row.original && !modules.some(module => module.id === row.original!.moduleId)
             return <div className="session-allocation" key={row.id}>
+              <p className="session-allocation-known">{modules.find(module => module.id === row.moduleId)?.name ?? (orphan ? 'Gelöschtes Modul' : 'Modul auswählen')} · {displayDate(row.date)}</p>
+              <label htmlFor={`${prefix}-${key}.minutes`}>Tatsächlich gelernt (Minuten)</label>
+              <input {...fieldProps(`${key}.minutes`)} type="number" inputMode="numeric" required min="1" max="1500" step="1" placeholder="z. B. 45" value={row.minutes} disabled={!row.minutesOnly}
+                onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, minutes: event.target.value } : part) })} />
+              <details className="session-allocation-options" open={!planned || draft.outcome === 'changed' || !row.moduleId || !!errors[`${key}.moduleId`] || !!errors[`${key}.date`] || undefined}>
+                <summary>Modul oder Lerndatum ändern</summary>
               <label htmlFor={`${prefix}-${key}.moduleId`}>Tatsächlich gelerntes Modul{draft.allocations.length > 1 ? ` (${index + 1})` : ''}</label>
               <select {...fieldProps(`${key}.moduleId`)} required value={row.moduleId} onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, moduleId: event.target.value } : part) })}>
                 <option value="">Bitte wählen</option>{orphan && <option value={row.original!.moduleId}>Gelöschtes Modul</option>}
@@ -98,15 +114,15 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
               </select>
               <label htmlFor={`${prefix}-${key}.date`}>Tatsächliches Lerndatum</label>
               <input {...fieldProps(`${key}.date`)} type="date" required value={row.date} disabled={!row.minutesOnly} onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, date: event.target.value } : part) })} />
-              <label htmlFor={`${prefix}-${key}.minutes`}>Tatsächlich gelernt (Minuten)</label>
-              <input {...fieldProps(`${key}.minutes`)} type="number" inputMode="numeric" required min="1" max="1500" step="1" placeholder="z. B. 45" value={row.minutes} disabled={!row.minutesOnly}
-                onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, minutes: event.target.value } : part) })} />
-              {row.original?.startedAt && <label><input type="checkbox" checked={row.minutesOnly} onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, minutesOnly: event.target.checked, ...(!event.target.checked ? { minutes: String(part.original!.minutes), date: part.original!.date } : {}) } : part) })} /> Erfassten Zeitraum durch eine reine Minutenangabe ersetzen</label>}
               <p className="session-hint">Zeitzone: {row.original?.timeZone ?? planned?.timeZone ?? timeZone}</p>
+              </details>
+              {row.original?.startedAt && <label><input type="checkbox" checked={row.minutesOnly} onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, minutesOnly: event.target.checked, ...(!event.target.checked ? { minutes: String(part.original!.minutes), date: part.original!.date } : {}) } : part) })} /> Erfassten Zeitraum durch eine reine Minutenangabe ersetzen</label>}
               {draft.allocations.length > 1 && <button type="button" onClick={() => change({ allocations: draft.allocations.filter(part => part.id !== row.id) })}>Lernanteil entfernen</button>}
             </div>
           })}
-          <button type="button" onClick={() => change({ allocations: [...draft.allocations, newAllocation('', draft.allocations[0]?.date ?? dateInZone(new Date().toISOString(), timeZone))] })}>Weiteren Lernanteil hinzufügen</button>
+          <details><summary>Weitere Lernanteile</summary>
+            <button type="button" onClick={() => change({ allocations: [...draft.allocations, newAllocation('', draft.allocations[0]?.date ?? dateInZone(new Date().toISOString(), timeZone))] })}>Weiteren Lernanteil hinzufügen</button>
+          </details>
         </>}
         <details className="session-optional"><summary>{planned && draft.outcome === 'skipped' ? 'Notiz (optional)' : 'Verständnis und Notiz (optional)'}</summary>
           {!(planned && draft.outcome === 'skipped') && <><label htmlFor={`${prefix}-understanding`}>Wie gut hast du es verstanden?</label>
@@ -117,7 +133,7 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
           <label htmlFor={`${prefix}-note`}>{planned ? 'Kurze Notiz' : 'Lernziel oder Notiz'} (optional, höchstens 1000 Zeichen)</label>
           <textarea id={`${prefix}-note`} rows={3} maxLength={1000} value={draft.note} onChange={event => change({ note: event.target.value })} />
         </details>
-        <button type="submit" disabled={conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : base ? 'Korrektur speichern' : 'Rückmeldung speichern'}</button>
+        <button type="submit" disabled={!!planned && !draft.outcome || conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : base ? 'Korrektur speichern' : 'Rückmeldung speichern'}</button>
       </fieldset>
       <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>
     </form>

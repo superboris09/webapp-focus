@@ -50,3 +50,30 @@
   .timetable-page .week-empty-day { display: block; color: var(--ink-soft); }
   .timetable-page .learning-block-panel { padding: 1rem; }
 }
+
+/* Mobile: one chosen day, no compressed week matrix or seven long lists. */
+.timetable-page .week-day-picker { display: none; }
+.timetable-page .week-day .week-block { font-size: .95rem; }
+.timetable-page .week-day .week-status-completed { border-left: 5px solid var(--moss); }
+.timetable-page .week-day .week-status-skipped { border-left: 5px solid var(--clay); background: var(--paper-raised); }
+.timetable-page .week-status-feedback-open .session-status { font-weight: 700; }
+.timetable-page .calendar-options { margin-block: .5rem; }
+@media (max-width: 50rem) {
+  .timetable-page .week-day-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-top: 1rem; }
+  .timetable-page .week-day-picker button { min-width: 0; padding: .6rem .2rem; font-size: 1rem; background: var(--paper-raised); color: var(--ink); border: 1px solid var(--line); }
+  .timetable-page .week-day-picker button[aria-pressed='true'] { background: var(--moss-wash); border-color: var(--moss); font-weight: 700; }
+  .timetable-page .week-day-picker time { display: block; }
+  .timetable-page .week-day[data-selected='false'] { display: none; }
+  .timetable-page .week-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+  .timetable-page .week-navigation button { min-width: 0; padding: .65rem .35rem; font-size: 1rem; }
+  .timetable-page .week-day .week-block { font-size: 1rem; }
+}
+.timetable-page .block-duration-options { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .5rem; }
+@media (max-width: 50rem) { .timetable-page .week-calendar .week-view-toggle { display: none; } }
+.timetable-page .week-day-count { display: block; font-size: .85rem; font-weight: 400; }
+@media (min-width: 50.01rem) {
+  .timetable-page .week-scroll:not(.week-list-view) .week-block { line-height: 1.1; min-height: min(44px, var(--block-height)); }
+  .timetable-page .week-scroll:not(.week-list-view) .week-entry-kind,
+  .timetable-page .week-scroll:not(.week-list-view) .week-entry-goal { display: none; }
+  .timetable-page .week-scroll:not(.week-list-view) :is(.session-status, .week-entry-time) { font-size: .8rem; }
+}

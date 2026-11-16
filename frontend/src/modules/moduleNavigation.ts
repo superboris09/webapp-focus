@@ -11,4 +11,4 @@ function moduleNavigation(overview: string, modules: string): ModuleNavigation {
 }
 
 export const demoModuleNavigation = moduleNavigation('/demo/modules', '/demo/modules')
-export const timetableModuleNavigation = moduleNavigation('/timetable', '/timetable/modules')
+export const timetableModuleNavigation = moduleNavigation('/timetable/modules', '/timetable/modules')

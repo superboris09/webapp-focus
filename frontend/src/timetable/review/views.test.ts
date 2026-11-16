@@ -46,6 +46,8 @@ describe('Inline weekly review', () => {
     expect(html).toContain('Fehlende Rückmeldungen nachtragen')
     expect(html).toContain('Rückmeldung erfassen')
     expect(html).toContain('geplante Zeit wird nicht als Leistung gezählt')
+    expect(html).toContain('<details class="review-missing" open="">')
+    expect(html.indexOf('class="review-missing"')).toBeLessThan(html.indexOf('class="review-module"'))
   })
   it('presents explicit limited additions and separates consent from calendar changes', () => {
     const { render, preview } = setup(); preview()

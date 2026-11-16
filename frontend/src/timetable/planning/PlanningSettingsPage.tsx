@@ -11,6 +11,7 @@ import ModuleLearningDemandForm from './ModuleLearningDemandForm'
 import './planning.css'
 
 const areaLabels: Record<PlanningArea, string> = { availability: 'Lernzeiten', commitments: 'Verpflichtungen', demands: 'Lernziele' }
+const areaQuestions: Record<PlanningArea, string> = { availability: 'Wann kann ich lernen?', commitments: 'Wann habe ich feste Termine?', demands: 'Wie viel möchte ich lernen?' }
 const discardMessage = 'Du hast ungespeicherte Änderungen. Möchtest du sie verwerfen?'
 
 /** Browser unload and ordinary in-app links. Browser-history SPA navigation has no blocker in BrowserRouter. */
@@ -75,13 +76,13 @@ function PlanningEditor({ document: current }: { document: DeepReadonly<Planning
 
   return <section className="planning-settings" aria-labelledby="planning-title">
     <header><p className="kicker">Deine Planung vorbereiten</p><h1 id="planning-title">Persönliche Planungseinstellungen</h1>
-      <p>Deine Woche, deine Lernzeiten. Hier bereitest du die spätere Wochenplanung vor.</p>
-      <p className="planning-local">Nur lokal in diesem Browser gespeichert. Noch keine Synchronisierung und keine automatische Planerstellung.</p>
+      <p>Ändere nur den Bereich, den du gerade brauchst.</p>
+      <p className="planning-local">Nur lokal in diesem Browser gespeichert. Deine Änderungen gelten für künftige Planungsvorschläge.</p>
     </header>
     <nav className="planning-area-nav" aria-label="Einstellungsbereiche">{(Object.keys(areaLabels) as PlanningArea[]).map(area =>
       <button key={area} type="button" aria-pressed={state.area === area} disabled={busy} onClick={() => {
         if (area !== state.area && session.reset(current, area, () => window.confirm(discardMessage))) requestAnimationFrame(() => heading.current?.focus())
-      }}>{areaLabels[area]}</button>)}</nav>
+      }}>{areaQuestions[area]}</button>)}</nav>
     <div className="planning-feedback" aria-live="polite">
       {busy && <p role="status">{isLoading ? 'Planungseinstellungen werden geladen …' : 'Planungseinstellungen werden gespeichert …'}</p>}
       {state.saved && <p role="status">{areaLabels[state.area]} gespeichert.</p>}
@@ -113,7 +114,7 @@ function PlanningEditor({ document: current }: { document: DeepReadonly<Planning
     </PlanningErrors.Provider>
     <div className="module-actions">
       <button type="button" className="planning-secondary" disabled={busy} onClick={() => { void reload() }}>Gespeicherten Stand neu laden</button>
-      <Link to="/timetable">Zurück zum Wochenkalender</Link>
+      <Link to="/timetable/calendar">Zurück zum Wochenkalender</Link>
     </div>
   </section>
 }

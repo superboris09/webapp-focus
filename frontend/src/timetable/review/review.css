@@ -9,3 +9,8 @@
 .timetable-page .review-recommendation { padding: 1rem; margin-top: 1rem; background: var(--paper-raised); border: 1px solid var(--line); }
 .timetable-page .weekly-review :is(summary, button):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
 @media (max-width: 50rem) { .timetable-page .weekly-review .module-actions { align-items: stretch; flex-direction: column; } }
+.timetable-page .review-explanation { margin-block: .75rem; }
+.timetable-page .review-missing { padding: .5rem 1rem; border: 1px solid var(--clay); border-radius: .5rem; background: var(--paper-raised); }
+.timetable-page .review-missing ul { padding-left: 1rem; }
+.timetable-page .review-missing li { margin-block: .75rem; }
+@media (max-width: 40rem) { .timetable-page .review-missing button { display: block; margin-inline: 0; width: 100%; } }

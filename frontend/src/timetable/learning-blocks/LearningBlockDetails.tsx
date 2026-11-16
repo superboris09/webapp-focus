@@ -51,10 +51,6 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
     <p>{displayDate(block.date)} · {block.startTime}–{block.endTime} Uhr</p>
     <p className="session-status">Status: {status}</p>
     <p><strong>Lernziel:</strong> {block.goal || 'Kein Lernziel eingetragen.'}</p>
-    <p><strong>Herkunft:</strong> {block.source === 'planner' ? 'Aus einem bestätigten Wochenplan übernommen.' : 'Manuell erstellt.'}</p>
-    {block.source === 'planner' && <p>Übernommen am {new Date(block.acceptedAt).toLocaleString('de-DE')}. Die Herkunft bleibt auch nach einer Bearbeitung erhalten.</p>}
-    {block.source === 'planner' && <button type="button" aria-pressed={activity.document?.lockedBlockIds?.includes(block.id) ?? false}
-      disabled={isLoading || isSaving || feedback} onClick={() => { void toggleProtection() }}>{activity.document?.lockedBlockIds?.includes(block.id) ? 'Vor Umplanung geschützt – Schutz aufheben' : 'Vor Umplanung schützen'}</button>}
     {!module && <p>Der Lernblock bleibt erhalten, auch wenn sein Modul gelöscht wurde.</p>}
     {effective && !feedback && <SessionSummary session={effective} modules={modules} />}
     {success && <p role="status">{success}</p>}
@@ -65,9 +61,15 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
     }} onCancel={() => { setFeedback(false); requestAnimationFrame(() => feedbackButton.current?.focus()) }} />}
     {error && <p role="alert" className="module-error">{error}</p>}
     <div className="module-actions">
-      <button type="button" disabled={isLoading || isSaving || feedback} onClick={onEdit}>Bearbeiten</button>
-      <button type="button" className="module-delete-button" disabled={isLoading || isSaving || feedback} onClick={() => { void deleteBlock() }}>Lernblock löschen</button>
+      <button type="button" className="planning-secondary" disabled={isLoading || isSaving || feedback} onClick={onEdit}>Bearbeiten</button>
       <button type="button" disabled={isSaving} onClick={onClose}>Schließen</button>
     </div>
+    <details><summary>Weitere Optionen und Herkunft</summary>
+      <p><strong>Herkunft:</strong> {block.source === 'planner' ? 'Aus einem bestätigten Wochenplan übernommen.' : 'Manuell erstellt.'}</p>
+      {block.source === 'planner' && <><p>Übernommen am {new Date(block.acceptedAt).toLocaleString('de-DE')}. Die Herkunft bleibt auch nach einer Bearbeitung erhalten.</p>
+        <button type="button" aria-pressed={activity.document?.lockedBlockIds?.includes(block.id) ?? false}
+          disabled={isLoading || isSaving || feedback} onClick={() => { void toggleProtection() }}>{activity.document?.lockedBlockIds?.includes(block.id) ? 'Vor Umplanung geschützt – Schutz aufheben' : 'Vor Umplanung schützen'}</button></>}
+      <button type="button" className="module-delete-button" disabled={isLoading || isSaving || feedback} onClick={() => { void deleteBlock() }}>Lernblock löschen</button>
+    </details>
   </section>
 }
