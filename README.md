@@ -4,9 +4,9 @@ A focus timer with student accounts. The frontend is a Vite app. The backend is 
 
 ## Node.js
 
-`.nvmrc` is `26.13.0`. That is the newest 26.x LTS release listed in [the Node distribution index](https://nodejs.org/dist/index.json) (v26.13.0, 2026-10-28, codename Lithium). The [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) was announced for 22.x, 24.x, and 26.x, but it was not in the index yet, so this pin stays on the newest listed 26.x build.
+`.nvmrc` is `26.13.1`. This repo already targets the 26.x line, and [v26.13.1](https://nodejs.org/dist/v26.13.1/) (2026-11-10, codename Lithium, marked `security` in [the Node distribution index](https://nodejs.org/dist/index.json)) is the newest patched 26.x build. It is the 26.x package from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases).
 
-`backend/package.json` allows Node `>=22.5`, which is the first version with `node:sqlite`. `node:sqlite` needs `--experimental-sqlite` on 22.5.0 through 22.12.x and on 23.0.0 through 23.3.x. The flag is unnecessary from 22.13.0 and from 23.4.0 onward. `npm run dev`, `npm start`, and `npm test` add the flag only on the versions that still require it.
+`backend/package.json` requires Node `>=24`. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
 
 ## Backend setup
 

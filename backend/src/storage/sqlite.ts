@@ -137,7 +137,7 @@ function openNative(filename: string): NativeDatabase {
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     throw new Error(
-      `node:sqlite is unavailable (${detail}). Use Node.js >= 22.5. Versions before 22.13.0, and 23.0.0 through 23.3.x, also need --experimental-sqlite. The npm scripts add that flag when this Node version requires it.`,
+      `node:sqlite is unavailable (${detail}). Use Node.js >= 24.`,
     )
   }
   const Ctor = sqlite.DatabaseSync ?? sqlite.Database
