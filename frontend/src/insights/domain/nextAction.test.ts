@@ -81,8 +81,7 @@ describe('pickNextAction', () => {
     expect(action.moduleId).toBe('later')
     expect(action.chapterId).toBe('h3')
     expect(action.minutes).toBe(15)
-    expect(action.message).toContain('History exam is in 40 days')
-    expect(action.message).toContain('Chapter 3: The long century')
+    expect(action.message).toBe('History needs the most help right now. Next: 1 short session on Chapter 3.')
 
     const tied = snapshot(
       [

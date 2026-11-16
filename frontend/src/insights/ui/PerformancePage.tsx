@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { usePrefersReducedMotion } from '../../public/usePrefersReducedMotion'
@@ -19,6 +19,7 @@ import {
   periodGoalHours,
   periodRange,
   pomodoroThisWeek,
+  studyPeriodSentence,
   quizSeries,
   readinessRows,
   sessionStacks,
@@ -86,6 +87,7 @@ export default function PerformancePage() {
   }, [clockToday])
 
   const palette = seriesPalette(theme === 'dark')
+  useSectionNavOffset()
 
   return (
     <>
@@ -183,14 +185,17 @@ function Loaded({
             cardId="study-time"
             label="Study time"
             value={formatDuration(glance.focusMinutes)}
-            sentence={glance.focusSentence}
+            sentence={studyPeriodSentence(snapshot, today, 'term')}
             kinds={['donut', 'bar', 'line']}
             defaultKind="bar"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
             details="Hours are focus minutes added up. The goal line is the weekly goal. The short bar in the week of 5 Oct is the light week."
-            build={(period, compare) => studyBundle(snapshot, today, period, compare)}
+            build={(period, compare) => ({
+              ...studyBundle(snapshot, today, period, compare),
+              sentence: studyPeriodSentence(snapshot, today, period),
+            })}
           />
           <MetricCard
             cardId="sessions"
@@ -272,6 +277,7 @@ interface Bundle {
   topics?: ChartTopic[]
   labels?: string[]
   stacks?: StackPoint[]
+  sentence?: string
   unit: string
   actualLabel: string
   goalLabel: string
@@ -284,6 +290,7 @@ function toPoints(points: SeriesPoint[]): ChartPoint[] {
     actual: point.actual,
     goal: point.goal,
     previous: point.previous,
+    inProgress: point.inProgress,
   }))
 }
 
@@ -435,18 +442,20 @@ function MetricCard({
         {unit ? <span className="insight-unit">{unit}</span> : null}
       </p>
       <p className="insight-sentence" id={sentenceId}>
-        {sentence}
+        {bundle.sentence ?? sentence}
       </p>
       <div className="insight-controls">
-        <div className="tabs-type">
-          <Tabs
-            label={`Chart type for ${label}`}
-            tabs={kinds.map((item) => ({ id: item, label: chartLabel(item) }))}
-            value={safeKind}
-            onChange={(next) => setKind(next as ChartKind)}
-            panelId={panelId}
-          />
-        </div>
+        {kinds.length > 1 ? (
+          <div className="tabs-type">
+            <Tabs
+              label={`Chart type for ${label}`}
+              tabs={kinds.map((item) => ({ id: item, label: chartLabel(item) }))}
+              value={safeKind}
+              onChange={(next) => setKind(next as ChartKind)}
+              panelId={panelId}
+            />
+          </div>
+        ) : null}
         <div className="tabs-period">
           <Tabs
             label={`Period for ${label}`}
@@ -490,7 +499,7 @@ function MetricCard({
             </div>
           </motion.div>
         </div>
-        <figcaption className="sr-only">{summary ?? sentence}</figcaption>
+        <figcaption className="sr-only">{summary ?? bundle.sentence ?? sentence}</figcaption>
       </figure>
       <ul className="chart-legend">
         {legend.map((item) => (
@@ -800,15 +809,6 @@ function ExamSection({
             Solid line is readiness so far. Dotted line is the projection, an estimate. The shaded band is the slower and faster recent pace.
           </p>
           <div className="insight-controls">
-            <div className="tabs-type">
-              <Tabs
-                label="Chart type for readiness"
-                tabs={[{ id: 'line', label: 'Line' }]}
-                value="line"
-                onChange={() => undefined}
-                panelId={panelId}
-              />
-            </div>
             <div className="tabs-period">
               <Tabs
                 label="Period for readiness"
@@ -936,6 +936,7 @@ function VerdictChip({ verdict }: { verdict: Verdict }) {
           if (event.key === 'Escape') setOpen(false)
         }}
       >
+        {verdict === 'likely' ? null : <span className={`chip-swatch chip-swatch-${verdict}`} aria-hidden="true" />}
         <VerdictIcon verdict={verdict} />
         {VERDICT_LABEL[verdict]}
       </button>
@@ -1135,6 +1136,20 @@ function useChartMotion(reduced: boolean) {
     return () => window.clearTimeout(timer)
   }, [reduced])
   return animate && !reduced
+}
+
+function useSectionNavOffset() {
+  useLayoutEffect(() => {
+    const nav = document.querySelector('.performance-nav')
+    if (!nav) return
+    const apply = () => {
+      document.documentElement.style.setProperty('--section-nav-h', `${nav.getBoundingClientRect().height}px`)
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [])
 }
 
 function chartLabel(kind: ChartKind) {

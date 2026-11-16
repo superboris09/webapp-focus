@@ -16,16 +16,15 @@ function chapterFor(snapshot: InsightsSnapshot, moduleId: string): Chapter | nul
   )
 }
 
-function whenPhrase(daysLeft: number) {
-  if (daysLeft === 0) return 'is today'
-  if (daysLeft === 1) return 'is in 1 day'
-  return `is in ${daysLeft} days`
+function shortChapter(title: string) {
+  const head = title.split(':')[0]?.trim() ?? title
+  return /^chapter\s+\d+/i.test(head) ? head : title
 }
 
 function actionMessage(module: StudyModule, daysLeft: number | null, chapter: Chapter | null) {
-  const next = chapter ? `Next: 1 short session on ${chapter.title}.` : 'Next: 1 short session.'
+  const next = chapter ? `Next: 1 short session on ${shortChapter(chapter.title)}.` : 'Next: 1 short session.'
   if (daysLeft === null) return `${module.name}. ${next}`
-  return `${module.name} exam ${whenPhrase(daysLeft)}. ${next}`
+  return `${module.name} needs the most help right now. ${next}`
 }
 
 function moduleWithMostFocus(snapshot: InsightsSnapshot, today: string): StudyModule | null {

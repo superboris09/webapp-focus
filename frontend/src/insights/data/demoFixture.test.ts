@@ -65,7 +65,8 @@ describe('demo fixture', () => {
 
   it('includes a light week and a lighter current week', () => {
     const glance = buildGlance(DEMO_SNAPSHOT, DEMO_TODAY)
-    expect(glance.focusSentence).toContain('A lighter week is fine.')
+    expect(glance.focusSentence).toBe('1 h 30 min so far. The week has just started.')
+    expect(glance.focusSentence).not.toContain('%')
     expect(glance.lightWeekSentence).toContain('5 Oct')
     expect(glance.lightWeekSentence).toContain('A lighter week is fine.')
     const light = DEMO_SNAPSHOT.dailyStudy
@@ -77,7 +78,9 @@ describe('demo fixture', () => {
     expect(light).toBeLessThan(180)
     expect(next).toBeGreaterThan(light)
     expect(DEMO_SNAPSHOT.health?.length).toBeGreaterThan(0)
-    expect(DEMO_SNAPSHOT.health?.every((day) => day.sleepMinutes === 420)).toBe(true)
+    const sleep = DEMO_SNAPSHOT.health?.map((day) => day.sleepMinutes ?? 0) ?? []
+    expect(sleep.every((minutes) => minutes >= 372 && minutes <= 480)).toBe(true)
+    expect(new Set(sleep).size).toBeGreaterThan(1)
   })
 
   it('splits each day into finished and ended-early sessions that add up to the old total', () => {

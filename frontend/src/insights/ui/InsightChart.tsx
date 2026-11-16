@@ -5,6 +5,7 @@ import {
   Cell,
   ComposedChart,
   Customized,
+  LabelList,
   Line,
   Pie,
   PieChart,
@@ -24,6 +25,7 @@ export interface ChartPoint {
   actual: number | null
   goal: number | null
   previous: number | null
+  inProgress?: boolean
 }
 
 export interface ChartSlice {
@@ -44,6 +46,7 @@ export interface StackPoint {
   endedEarly: number
   previousFinished: number | null
   previousEndedEarly: number | null
+  inProgress?: boolean
 }
 
 export interface ExamPoint {
@@ -184,7 +187,20 @@ export default function InsightChart({
             <Line type="monotone" dataKey="finished" stroke={palette.actual} strokeWidth={2} dot={{ r: 3, fill: palette.actual }} isAnimationActive={animate} animationDuration={300} />
           )}
           {kind === 'bar' ? (
-            <Bar dataKey="endedEarly" stackId="sessions" fill={`url(#${prefix}-hatch)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} />
+            <Bar dataKey="endedEarly" stackId="sessions" fill={`url(#${prefix}-hatch)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300}>
+              <LabelList
+                content={(props: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
+                  const point = stacks[props.index ?? -1]
+                  if (!point?.inProgress || props.x == null || props.y == null) return <g />
+                  const cx = Number(props.x) + Number(props.width ?? 0) / 2
+                  return (
+                    <text x={cx} y={Number(props.y) - 6} textAnchor="middle" fill={ink} fontSize={11} fontFamily="Source Sans 3, sans-serif">
+                      so far
+                    </text>
+                  )
+                }}
+              />
+            </Bar>
           ) : (
             <Line type="monotone" dataKey="endedEarly" stroke={palette.actual} strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={animate} animationDuration={300} />
           )}
@@ -272,13 +288,31 @@ export default function InsightChart({
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={points} margin={{ top: 28, right: 36, left: 0, bottom: 0 }}>
+      <ComposedChart data={points} margin={{ top: 16, right: 84, left: 0, bottom: 0 }}>
         <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
         <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
         <XAxis dataKey="label" tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
         <YAxis tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={44} tickFormatter={(value: number) => formatTick(Number(value), unit)} />
         {kind === 'bar' ? (
-          <Bar dataKey="actual" fill={`url(#${prefix}-solid)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} animationEasing="ease-out" />
+          <Bar dataKey="actual" maxBarSize={36} isAnimationActive={animate} animationDuration={300} animationEasing="ease-out">
+            {points.map((point) => (
+              <Cell key={point.label} fill={point.inProgress ? `url(#${prefix}-hatch)` : `url(#${prefix}-solid)`} />
+            ))}
+            <LabelList
+              content={(props: { x?: number | string; y?: number | string; width?: number | string; value?: number | string; index?: number }) => {
+                const point = points[props.index ?? -1]
+                if (!point?.inProgress || props.x == null || props.y == null || props.value == null) return null
+                const barRight = Number(props.x) + Number(props.width ?? 0)
+                const mid = Number(props.y) + 8
+                return (
+                  <text x={barRight + 6} y={mid} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+                    {formatTick(Number(props.value), unit)}
+                    {estimate ? ' est.' : ''} so far
+                  </text>
+                )
+              }}
+            />
+          </Bar>
         ) : (
           <Line
             type="monotone"
@@ -301,16 +335,11 @@ export default function InsightChart({
         {showGoal ? (
           <Line type="monotone" dataKey="goal" stroke={palette.goal} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={animate} connectNulls />
         ) : null}
-        {last && last.actual != null ? (
+        {kind === 'line' && last?.inProgress && last.actual != null ? (
           <ReferenceLine
             x={last.label}
             stroke="transparent"
-            label={{
-              value: `${formatTick(last.actual, unit)}${estimate ? ' est.' : ''}`,
-              position: 'top',
-              fill: ink,
-              fontSize: 12,
-            }}
+            label={{ value: `${formatTick(last.actual, unit)} so far`, position: 'top', fill: ink, fontSize: 12 }}
           />
         ) : null}
       </ComposedChart>
@@ -350,17 +379,26 @@ export function ExamChart({
   const lastProjected = [...points].reverse().find((point) => point.projected != null)
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={points} margin={{ top: 28, right: 28, left: 0, bottom: 0 }}>
+      <ComposedChart data={points} margin={{ top: 28, right: 48, left: 0, bottom: 8 }}>
         <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
         <XAxis dataKey="date" tickFormatter={(value: string) => points.find((point) => point.date === value)?.label ?? value} tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
         <YAxis domain={[0, 100]} tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={40} tickFormatter={(value: number) => `${value}%`} />
         <Customized component={(chartProps: { xAxisMap?: Record<string, { scale: (value: string) => number }>; yAxisMap?: Record<string, { scale: (value: number) => number }> }) => <BandShape {...chartProps} data={points} fill={palette.band} />} />
         {showPlan ? (
-          <Line type="linear" dataKey="required" stroke={palette.goal} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls />
+          <Line type="linear" dataKey="required" stroke={ink} strokeWidth={1} strokeDasharray="4 3" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls />
         ) : null}
         <Line type="monotone" dataKey="actual" stroke={palette.actual} strokeWidth={2} dot={false} isAnimationActive={animate} animationDuration={300} connectNulls={false} />
-        <Line type="monotone" dataKey="projected" stroke={palette.actual} strokeWidth={2} strokeDasharray="2 4" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls={false} />
-        <ReferenceLine x={examDate} stroke={ink} strokeDasharray="4 4" label={{ value: 'Exam', position: 'insideTopRight', fill: ink, fontSize: 12 }} />
+        <Line type="monotone" dataKey="projected" stroke={palette.actual} strokeWidth={2.5} strokeDasharray="2 4" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls={false} />
+        <ReferenceLine
+          x={examDate}
+          stroke={ink}
+          strokeDasharray="4 4"
+          label={(props: { viewBox?: { x?: number; y?: number } }) => (
+            <text x={(props.viewBox?.x ?? 0) + 8} y={(props.viewBox?.y ?? 0) + 36} fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+              Exam
+            </text>
+          )}
+        />
         {lastProjected?.projected != null ? (
           <ReferenceLine
             x={lastProjected.date}

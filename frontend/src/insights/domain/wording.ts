@@ -38,14 +38,52 @@ export function previousCompareLabel(period: Period) {
 }
 
 export function focusWeekSentence(thisMinutes: number, lastMinutes: number, goalMinutes: number) {
-  if (thisMinutes <= 0) return 'No sessions yet this week. One short session gets this started.'
-  const time = formatDuration(thisMinutes)
-  const goal = goalMinutes > 0 ? `, ${Math.round((thisMinutes / goalMinutes) * 100)}% of the goal` : ''
-  if (thisMinutes < lastMinutes) return `${time} this week${goal}. A lighter week is fine.`
-  if (thisMinutes > lastMinutes) {
-    return `${time} this week${goal}. That's ${formatDuration(thisMinutes - lastMinutes)} more than last week.`
+  return focusPeriodSentence(thisMinutes, lastMinutes, goalMinutes, 'week', false)
+}
+
+/** Goal percent is for a finished period. A period still running says "so far" and skips the percent. */
+export function focusPeriodSentence(
+  minutes: number,
+  comparisonMinutes: number,
+  goalMinutes: number,
+  period: Period,
+  inProgress: boolean,
+) {
+  if (minutes <= 0) {
+    if (period === 'day') return 'No sessions yet today. One short session gets this started.'
+    if (period === 'term') return 'No sessions yet this term. One short session gets this started.'
+    return 'No sessions yet this week. One short session gets this started.'
   }
-  return `${time} this week${goal}. Level with last week.`
+  const time = formatDuration(minutes)
+  if (inProgress) {
+    if (period === 'day') return `${time} so far. The day has just started.`
+    if (period === 'term') return `${time} so far. The term is still going.`
+    return `${time} so far. The week has just started.`
+  }
+  const name = period === 'day' ? 'today' : period === 'term' ? 'this term' : 'this week'
+  const lastName = period === 'day' ? 'yesterday' : period === 'term' ? 'last term' : 'last week'
+  const lighter = period === 'day' ? 'day' : period === 'term' ? 'term' : 'week'
+  const goal = goalMinutes > 0 ? `, ${Math.round((minutes / goalMinutes) * 100)}% of the goal` : ''
+  if (minutes < comparisonMinutes) return `${time} ${name}${goal}. A lighter ${lighter} is fine.`
+  if (minutes > comparisonMinutes) {
+    return `${time} ${name}${goal}. That's ${formatDuration(minutes - comparisonMinutes)} more than ${lastName}.`
+  }
+  return `${time} ${name}${goal}. Level with ${lastName}.`
+}
+
+export function sessionsPeriodSentence(count: number, last: number, period: Period, inProgress: boolean) {
+  if (inProgress) {
+    if (count <= 0) {
+      if (period === 'day') return 'No sessions yet today. One short session gets this started.'
+      if (period === 'term') return 'No sessions yet this term. One short session gets this started.'
+      return 'No sessions yet this week. One short session gets this started.'
+    }
+    const noun = count === 1 ? 'session' : 'sessions'
+    if (period === 'day') return `${count} ${noun} so far. The day has just started.`
+    if (period === 'term') return `${count} ${noun} so far. The term is still going.`
+    return `${count} ${noun} so far. The week has just started.`
+  }
+  return sessionsSentence(count, last)
 }
 
 export function pomodoroSentence(finished: number, endedEarly: number) {

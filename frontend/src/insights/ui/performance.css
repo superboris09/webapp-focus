@@ -47,6 +47,8 @@ html[data-theme='dark'] .performance-page :focus-visible {
 }
 
 .performance-wrap {
+  container-name: performance;
+  container-type: inline-size;
   width: min(960px, calc(100% - 2rem));
   margin: 0 auto;
   padding: 1rem 0 3.5rem;
@@ -63,9 +65,13 @@ html[data-theme='dark'] .performance-page :focus-visible {
   font-size: 1.7rem;
 }
 
+.performance-section,
+#next-action {
+  scroll-margin-top: calc(var(--header-h) + var(--section-nav-h, 3.5rem) + 16px);
+}
+
 .performance-section {
   margin-top: 2rem;
-  scroll-margin-top: calc(var(--header-h) + 3.25rem);
 }
 
 .section-lead {
@@ -196,6 +202,11 @@ html[data-theme='dark'] .sample-banner {
   font-size: 2rem;
   font-weight: 500;
   line-height: 1.05;
+}
+
+.glance-tile .insight-value {
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  white-space: nowrap;
 }
 
 .insight-unit {
@@ -463,20 +474,33 @@ html[data-theme='dark'] .verdict-likely {
   border-color: var(--series-actual);
 }
 
-.verdict-possible {
+.verdict-possible,
+.verdict-postpone {
+  background: var(--paper);
   color: var(--ink);
-  border: 1.5px solid var(--series-ochre);
+}
+
+.verdict-possible { border: 1.5px solid var(--series-ochre); }
+.verdict-postpone { border: 1.5px dashed var(--series-slate); }
+
+.chip-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.chip-swatch-possible {
   background: repeating-linear-gradient(
     45deg,
-    transparent 0 4px,
-    color-mix(in srgb, var(--series-ochre) 45%, transparent) 4px 6px
+    transparent 0 2px,
+    var(--series-ochre) 2px 4px
   );
 }
 
-.verdict-postpone {
-  color: var(--ink);
-  border: 1.5px dashed var(--series-slate);
-  background: radial-gradient(circle, var(--series-slate) 1px, transparent 1.2px) 0 0 / 7px 7px;
+.chip-swatch-postpone {
+  background: radial-gradient(circle, var(--series-slate) 1.2px, transparent 1.4px) 0 0 / 6px 6px;
+  border: 1px solid var(--series-slate);
 }
 
 .estimate-score {
@@ -592,19 +616,23 @@ html[data-theme='dark'] .health-switch.is-on .health-knob { background: #1b1713;
   .glance-grid,
   .card-grid,
   .health-grid { gap: 20px; }
-  .card-grid,
-  .health-grid { grid-template-columns: 1fr 1fr; }
   .insight-controls { flex-wrap: wrap; }
   .tabs-type { flex: 0 1 auto; }
-  .chart-frame { height: 240px; }
-  .insight-value { font-size: 2.5rem; }
   .next-action { margin-top: 20px; }
 }
 
-@media (min-width: 1024px) {
-  .glance-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+@container performance (min-width: 880px) {
   .card-grid,
-  .health-grid { gap: 24px; }
+  .health-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .glance-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .chart-frame { height: 240px; }
+  .insight-card .insight-value { font-size: 2.5rem; }
   .next-action { margin-top: 24px; }
 }
 

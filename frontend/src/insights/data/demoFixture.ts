@@ -159,7 +159,7 @@ for (let day = TERM_START; day <= DEMO_TODAY; day = addDays(day, 7)) {
 const moods: HealthDay['mood'][] = ['good', 'okay', 'good', 'okay', 'low', 'okay', 'good']
 const health: HealthDay[] = eachDate('2026-11-03', DEMO_TODAY).map((date, index) => ({
   date,
-  sleepMinutes: 7 * 60,
+  sleepMinutes: 372 + ((index * 37) % 109),
   steps: 7000 + (index % 5) * 400,
   calories: 2200 + (index % 4) * 50,
   waterMl: 1600 + (index % 3) * 100,

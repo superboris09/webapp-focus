@@ -3,7 +3,9 @@ import { writeExamThisTerm } from './examRecommendation'
 import {
   chaptersSentence,
   creditsSentence,
+  focusPeriodSentence,
   focusWeekSentence,
+  sessionsPeriodSentence,
   formatDuration,
   formatHours,
   previousCompareLabel,
@@ -52,6 +54,18 @@ describe('wording', () => {
     for (const sentence of [lighter, sessionsSentence(3, 8), sleepSentence(7), creditsSentence(14, 30, 3)]) {
       expect(sentence).not.toMatch(BANNED)
     }
+  })
+
+  it('keeps the goal percent off a period that is still running', () => {
+    expect(focusPeriodSentence(90, 400, 900, 'week', true)).toBe('1 h 30 min so far. The week has just started.')
+    expect(focusPeriodSentence(90, 400, 900, 'week', true)).not.toContain('%')
+    expect(focusPeriodSentence(30, 0, 120, 'day', true)).toBe('30 min so far. The day has just started.')
+    expect(focusPeriodSentence(250, 100, 600, 'term', true)).toBe('4 h 10 min so far. The term is still going.')
+    expect(focusPeriodSentence(90, 400, 900, 'week', false)).toContain('10% of the goal')
+    expect(sessionsPeriodSentence(3, 8, 'week', true)).toBe('3 sessions so far. The week has just started.')
+    expect(sessionsPeriodSentence(3, 8, 'day', true)).toBe('3 sessions so far. The day has just started.')
+    expect(sessionsPeriodSentence(3, 8, 'term', true)).toBe('3 sessions so far. The term is still going.')
+    expect(sessionsPeriodSentence(9, 3, 'week', false)).toContain('Every start counts as showing up.')
   })
 
   it('keeps a zero weekly need when the tracked hours already cover the plan', () => {

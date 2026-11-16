@@ -7,13 +7,13 @@ import {
   caloriesSentence,
   chaptersSentence,
   creditsSentence,
-  focusWeekSentence,
+  focusPeriodSentence,
+  sessionsPeriodSentence,
   formatDuration,
   MOOD_LABEL,
   moodSentence,
   nextExamSentence,
   pomodoroSentence,
-  sessionsSentence,
   sleepSentence,
   STATUS_LABEL,
   stepsSentence,
@@ -27,6 +27,8 @@ export interface SeriesPoint {
   actual: number | null
   goal: number | null
   previous: number | null
+  /** The bucket includes today and the period has not finished. */
+  inProgress?: boolean
 }
 
 export interface SlicePoint {
@@ -155,9 +157,9 @@ export function buildGlance(snapshot: InsightsSnapshot, today: string): GlanceMo
   const days = next?.exam ? Math.max(0, daysBetween(today, next.exam.date)) : null
   return {
     focusMinutes: focus,
-    focusSentence: focusWeekSentence(focus, lastFocus, goalMinutes(snapshot, week)),
+    focusSentence: focusPeriodSentence(focus, lastFocus, goalMinutes(snapshot, week), 'week', true),
     sessions,
-    sessionsSentence: sessionsSentence(sessions, lastSessions),
+    sessionsSentence: sessionsPeriodSentence(sessions, lastSessions, 'week', true),
     chaptersDone: done,
     chaptersInProgress: inProgress,
     chaptersNotStarted: notStarted,
@@ -203,6 +205,7 @@ export interface StackPoint {
   endedEarly: number
   previousFinished: number | null
   previousEndedEarly: number | null
+  inProgress?: boolean
 }
 
 export function pomodoroThisWeek(snapshot: InsightsSnapshot, today: string) {
@@ -223,6 +226,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
         endedEarly: current.endedEarly,
         previousFinished: previous.finished,
         previousEndedEarly: previous.endedEarly,
+        inProgress: true,
       },
     ]
   }
@@ -237,6 +241,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
         endedEarly: current.endedEarly,
         previousFinished: previous.finished,
         previousEndedEarly: previous.endedEarly,
+        inProgress: date === today,
       }
     })
   }
@@ -253,6 +258,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
       endedEarly: current.endedEarly,
       previousFinished: null,
       previousEndedEarly: null,
+      inProgress: week === last,
     })
     week = addDays(week, 7)
   }
@@ -279,6 +285,7 @@ function timePoints(
         actual: read(today, today),
         goal,
         previous: read(yesterday, yesterday),
+        inProgress: true,
       },
     ]
   }
@@ -290,6 +297,7 @@ function timePoints(
       actual: date > today ? null : read(date, date),
       goal: goalDay,
       previous: read(addDays(date, -7), addDays(date, -7)),
+      inProgress: date === today,
     }))
   }
   const points: SeriesPoint[] = []
@@ -304,10 +312,21 @@ function timePoints(
       actual: read(from, to),
       goal: goal && goal > 0 ? goal : null,
       previous: null,
+      inProgress: week === last,
     })
     week = addDays(week, 7)
   }
   return points
+}
+
+export function studyPeriodSentence(snapshot: InsightsSnapshot, today: string, period: Period) {
+  const range = periodRange(snapshot, today, period)
+  const minutes = focusMinutes(snapshot, range.start, range.end)
+  const previous =
+    range.previousStart && range.previousEnd ? focusMinutes(snapshot, range.previousStart, range.previousEnd) : 0
+  const goal = periodGoalHours(snapshot, today, period) * 60
+  const inProgress = period === 'term' ? today < snapshot.term.end : true
+  return focusPeriodSentence(minutes, previous, goal, period, inProgress)
 }
 
 export function chapterSlices(snapshot: InsightsSnapshot): SlicePoint[] {
