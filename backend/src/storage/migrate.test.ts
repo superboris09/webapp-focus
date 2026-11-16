@@ -32,7 +32,13 @@ function withDatabase(run: (db: SqliteDatabase, directory: string) => void): voi
 describe('migrations', () => {
   it('uses standard SQL in the numbered files', () => {
     const files = readdirSync(migrationsDirectory).filter((name) => name.endsWith('.sql')).sort()
-    assert.deepEqual(files, ['0001_identity.sql', '0002_focus_sessions.sql', '0003_notes.sql', '0004_note_library.sql'])
+    assert.deepEqual(files, [
+      '0001_identity.sql',
+      '0002_focus_sessions.sql',
+      '0003_notes.sql',
+      '0004_focus_capabilities.sql',
+      '0005_note_library.sql',
+    ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
       assert.equal(pattern.test(sql), false, pattern.source)
@@ -42,11 +48,23 @@ describe('migrations', () => {
   it('applies every migration on a fresh database and does nothing on a re-run', () => {
     withDatabase((db) => {
       const first = migrate(db, migrationsDirectory)
-      assert.deepEqual(first, ['0001_identity', '0002_focus_sessions', '0003_notes', '0004_note_library'])
+      assert.deepEqual(first, [
+        '0001_identity',
+        '0002_focus_sessions',
+        '0003_notes',
+        '0004_focus_capabilities',
+        '0005_note_library',
+      ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
         applied.map((row) => row.version),
-        ['0001_identity', '0002_focus_sessions', '0003_notes', '0004_note_library'],
+        [
+          '0001_identity',
+          '0002_focus_sessions',
+          '0003_notes',
+          '0004_focus_capabilities',
+          '0005_note_library',
+        ],
       )
 
       const second = migrate(db, migrationsDirectory)
@@ -58,6 +76,7 @@ describe('migrations', () => {
         .map((row) => row.name)
       assert.deepEqual(tables, [
         'accounts',
+        'focus_cancellations',
         'focus_sessions',
         'login_sessions',
         'note_progress',

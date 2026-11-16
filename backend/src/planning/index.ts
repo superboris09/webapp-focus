@@ -7,13 +7,15 @@
  * repository. The process default is SQLite. A session started for a signed-in
  * student stores that student's id. Anonymous sessions stay unattached.
  * Each session is work or pause. Stopping one that is already stopped returns it.
- * Viewer heartbeats and the study-week chart are also planned here. Pomodoro
- * hours are read from the focus-session repository. They are not copied into Notes.
+ * A client may mint the id and a capability before create, so a stop that
+ * wins the race is remembered in the repository until it expires.
+ * Viewer heartbeats and the study-week chart are also planned here. The grey
+ * chart line is last week's viewer time, not a copy of focus sessions.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { createFocusSessions } from './focus-session'
+import { createFocusSessions, type CancellationLimits } from './focus-session'
 import type { FocusSessionRepository } from './repository'
 import { handleStudyRequest, type SendJson } from './study-http'
 import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time'
@@ -23,11 +25,14 @@ export {
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
   createFocusSessions,
+  defaultCancellationLimits,
   isFocusSessionMode,
   listOwnedFocusHistory,
+  mintFocusCredentials,
 } from './focus-session'
 
 export type {
+  CancellationLimits,
   FocusSessionContext,
   FocusSessionErrorCode,
   FocusSessionHistoryItem,
@@ -55,8 +60,9 @@ export const planningCommands = [
 export function createPlanning(
   repo: FocusSessionRepository,
   studyTime: StudyTimeRepository = new MemoryStudyTimeRepository(),
+  options?: { limits?: Partial<CancellationLimits> },
 ) {
-  const store = createFocusSessions(repo)
+  const store = createFocusSessions(repo, options)
   return {
     name: 'planning' as const,
     /** Week engine only. Focus session start/stop is implemented separately. */

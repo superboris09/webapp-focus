@@ -9,6 +9,15 @@ export type FocusSessionRow = {
   stoppedAt: string | null
   elapsedSeconds: number | null
   studentId: string | null
+  /** SHA-256 of the client capability, or null when the row has none. */
+  capabilityHash: string | null
+}
+
+export type FocusCancellationRow = {
+  sessionId: string
+  capabilityHash: string
+  expiresAt: string
+  createdAt: string
 }
 
 export interface FocusSessionRepository {
@@ -27,4 +36,15 @@ export interface FocusSessionRepository {
   /** Every row for this student. Anonymous rows are not included. */
   listByStudent(studentId: string): FocusSessionRow[]
   count(): number
+  /** Drop cancellations whose expiry is at or before `nowIso`. */
+  purgeCancellations(nowIso: string): void
+  findCancellation(sessionId: string, capabilityHash: string, nowIso: string): { expiresAt: string } | null
+  /** Move the expiry of a stored cancellation. Returns false when it is absent. */
+  touchCancellation(sessionId: string, capabilityHash: string, expiresAt: string): boolean
+  insertCancellation(row: FocusCancellationRow): void
+  /** Live cancellations inserted at or after `sinceIso`. A refresh does not count. */
+  countRecentCancellationInserts(sinceIso: string): number
+  /** Distinct session ids that still have a live cancellation. */
+  countCancellationIds(nowIso: string): number
+  hasLiveCancellation(sessionId: string, nowIso: string): boolean
 }

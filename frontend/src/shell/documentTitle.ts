@@ -8,6 +8,7 @@ const TITLES: Record<string, string> = {
   '/login': 'Log in · Focus',
   '/terms': 'Terms · Focus',
   '/contact': 'Contact · Focus',
+  '/performance': 'Performance (sample) · Focus',
 }
 
 export function documentTitle(pathname: string) {
