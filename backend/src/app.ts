@@ -19,6 +19,7 @@ import { createNotes } from './notes'
 import { SqliteNoteRepository } from './notes/sqlite-repository'
 import { createPlanning } from './planning'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
+import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository'
 import { publicSite } from './public'
 import type { SqlDatabase } from './storage/sql'
 
@@ -30,7 +31,7 @@ export function createApp(db: SqlDatabase) {
       implemented: true as const,
       ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db)),
     },
-    planning: createPlanning(new SqliteFocusSessionRepository(db)),
+    planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
     notes: createNotes(new SqliteNoteRepository(db)),
   }

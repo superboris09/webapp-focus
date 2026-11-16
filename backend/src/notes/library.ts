@@ -8,7 +8,7 @@ import {
   PREVIEW_PDF_NAME,
   readingPercent,
   serveHeaders,
-  SHARE_TTL_MS,
+  MAX_SHARE_DAYS,
   THUMB_NAME,
   toDocumentView,
   toProgressView,
@@ -58,7 +58,7 @@ export type Library = {
   updateDocument(studentId: string, documentId: string, body: unknown): Promise<LibraryResult<DocumentView>>
   deleteDocuments(studentId: string, body: unknown): Promise<LibraryResult<{ deleted: string[] }>>
   saveProgress(studentId: string, documentId: string, body: unknown): Promise<LibraryResult<DocumentProgressView>>
-  createShare(studentId: string, documentId: string): Promise<LibraryResult<ShareCreated>>
+  createShare(studentId: string, documentId: string, expiresInDays?: number): Promise<LibraryResult<ShareCreated>>
   revokeShare(studentId: string, documentId: string): Promise<LibraryResult<{ ok: true }>>
   readShare(token: string): Promise<SharedNoteView | null>
   readFile(studentId: string, documentId: string, kind: ServeKind): Promise<FilePayload | null>
@@ -327,16 +327,19 @@ export function createLibrary(options: {
       })
     },
 
-    async createShare(studentId, documentId) {
+    async createShare(studentId, documentId, expiresInDays = MAX_SHARE_DAYS) {
       const owner = asUuid(studentId)
       const id = asUuid(documentId)
       if (!owner || !id) return missing()
+      if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > MAX_SHARE_DAYS) {
+        return invalid('Share links last at most 7 days.')
+      }
       return withLock(owner, async () => {
         const document = await repository.get(owner, id)
         if (!document) return missing()
         const clock = now()
         const token = randomBytes(32).toString('base64url')
-        const expiresAt = new Date(clock.getTime() + SHARE_TTL_MS).toISOString()
+        const expiresAt = new Date(clock.getTime() + expiresInDays * 24 * 60 * 60 * 1000).toISOString()
         await repository.insertShare({
           tokenHash: hashShareToken(token),
           studentId: owner,

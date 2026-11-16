@@ -18,6 +18,6 @@ A client may send its own `id` and `capability` on create (both, or neither). Th
 
 The Notes page calls two planning routes. Viewer slices are stored for the signed-in student. The document must belong to that student.
 
-`POST /api/notes/study-sessions/heartbeat` with `{ documentId, sliceId, seconds }` upserts one viewer slice. `seconds` is the running total for that `sliceId`. A smaller later total does not replace a larger one. An increase of more than 120 seconds is clamped, and a calendar day cannot go above 10 hours. An extra `clientStartedAt` is ignored. The response is `{ id, seconds }` where `id` is the slice id.
+`POST /api/notes/study-sessions/heartbeat` with `{ documentId, sliceId, seconds }` upserts one viewer slice. `seconds` is the running total for that `sliceId`. A smaller later total does not replace a larger one. An increase of more than 120 seconds is clamped, and one Europe/Berlin calendar day cannot go above 10 hours. An extra `clientStartedAt` is ignored. The response is `{ id, seconds }` where `id` is the slice id.
 
 `GET /api/notes/study-week?week=current&tz=` returns `{ weekStart, timezone, days, yMax, yStep }`. Each day is `{ date, weekday, viewerHours, lastWeekViewerHours }` for Monday through Sunday in that timezone. `viewerHours` is this week. `lastWeekViewerHours` is the same weekday of the previous calendar week. An unrecognized timezone is `400 { "error": "invalid_query" }`. Yours is the only student whose rows are counted.

@@ -117,7 +117,7 @@ export type StudyDay = {
   date: string
   weekday: string
   viewerHours: number
-  pomodoroWorkHours: number
+  lastWeekViewerHours: number
 }
 
 export type StudyWeek = {
@@ -155,7 +155,6 @@ export type ProgressWrite = {
 export type HeartbeatWrite = {
   documentId: string
   sliceId: string
-  clientStartedAt: string
   seconds: number
 }
 
@@ -363,7 +362,7 @@ export function mapWeekSeries(
 
 export function seriesFromStudyWeek(
   week: StudyWeek,
-  key: 'viewerHours' | 'pomodoroWorkHours' = 'viewerHours',
+  key: 'viewerHours' | 'lastWeekViewerHours' = 'viewerHours',
 ): WeekPoint[] {
   return mapWeekSeries(
     week.days.map((day) => ({

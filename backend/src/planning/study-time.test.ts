@@ -19,42 +19,14 @@ const DOCUMENT = '00000000-0000-4000-8000-0000000000c1'
 const SLICE = '00000000-0000-4000-8000-0000000000d1'
 
 describe('study week', () => {
-  it('buckets viewer slices and work focus sessions into a Monday week', () => {
+  it('buckets this week and the same weekday last week in the requested timezone', () => {
     const week = buildStudyWeek({
       now: new Date('2026-11-11T12:00:00.000Z'),
       timeZone: 'Europe/Berlin',
       slices: [
         slice(STUDENT_A, '2026-11-09T08:00:00.000Z', 3600),
         slice(STUDENT_A, '2026-11-02T08:00:00.000Z', 7200),
-      ],
-      focusSessions: [
-        {
-          id: 'work',
-          mode: 'work',
-          durationSeconds: 7200,
-          elapsedSeconds: 5400,
-          startedAt: '2026-11-11T10:00:00.000Z',
-          stoppedAt: '2026-11-11T11:30:00.000Z',
-          status: 'stopped',
-        },
-        {
-          id: 'pause',
-          mode: 'pause',
-          durationSeconds: 7200,
-          elapsedSeconds: 7200,
-          startedAt: '2026-11-09T08:00:00.000Z',
-          stoppedAt: '2026-11-09T10:00:00.000Z',
-          status: 'stopped',
-        },
-        {
-          id: 'old',
-          mode: 'work',
-          durationSeconds: 3600,
-          elapsedSeconds: 3600,
-          startedAt: '2026-11-02T10:00:00.000Z',
-          stoppedAt: '2026-11-02T11:00:00.000Z',
-          status: 'stopped',
-        },
+        slice(STUDENT_A, '2026-11-08T23:30:00.000Z', 1800, 'edge'),
       ],
     })
 
@@ -67,11 +39,11 @@ describe('study week', () => {
       ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     )
     assert.equal(week.days[0]?.date, '2026-11-09')
-    assert.equal(week.days[0]?.viewerHours, 1)
-    assert.equal(week.days[0]?.pomodoroWorkHours, 0)
+    assert.equal(week.days[0]?.viewerHours, 1.5)
+    assert.equal(week.days[0]?.lastWeekViewerHours, 2)
     assert.equal(week.days[2]?.weekday, 'Wed')
     assert.equal(week.days[2]?.viewerHours, 0)
-    assert.equal(week.days[2]?.pomodoroWorkHours, 1.5)
+    assert.equal(week.days[2]?.lastWeekViewerHours, 0)
   })
 
   it('rejects an unknown timezone and keeps one student’s slices away from another', async () => {
@@ -81,35 +53,37 @@ describe('study week', () => {
     if (rejected.status !== 400) return
     assert.equal(rejected.body.error, 'invalid_query')
 
+    const now = new Date('2026-11-11T12:00:00.000Z')
     const parsed = parseHeartbeat({
       documentId: DOCUMENT,
       sliceId: SLICE,
-      clientStartedAt: '2026-11-11T12:00:00.000Z',
-      seconds: 3600,
+      clientStartedAt: '2020-01-01T00:00:00.000Z',
+      seconds: 90,
     })
     assert.equal(isHeartbeatWrite(parsed), true)
     if (!isHeartbeatWrite(parsed)) return
-    const first = await applyHeartbeat(STUDENT_A, parsed.value, repository)
+    const first = await applyHeartbeat(STUDENT_A, parsed.value, repository, now)
     assert.equal(first.ok, true)
     if (!first.ok) return
-    assert.deepEqual(first.body, { id: SLICE, seconds: 3600 })
+    assert.deepEqual(first.body, { id: SLICE, seconds: 90 })
 
-    const lower = await applyHeartbeat(STUDENT_A, { ...parsed.value, seconds: 15 }, repository)
-    assert.equal(lower.ok && lower.body.seconds, 3600)
-    const higher = await applyHeartbeat(STUDENT_A, { ...parsed.value, seconds: 7200 }, repository)
-    assert.equal(higher.ok && higher.body.seconds, 7200)
+    const lower = await applyHeartbeat(STUDENT_A, { ...parsed.value, seconds: 15 }, repository, now)
+    assert.equal(lower.ok && lower.body.seconds, 90)
+    const higher = await applyHeartbeat(STUDENT_A, { ...parsed.value, seconds: 500 }, repository, now)
+    assert.equal(higher.ok && higher.body.seconds, 210)
 
     const moved = await applyHeartbeat(
       STUDENT_A,
       { ...parsed.value, documentId: '00000000-0000-4000-8000-0000000000c2' },
       repository,
+      now,
     )
     assert.equal(moved.ok, false)
 
     const other = await readStudyWeek(
       STUDENT_B,
       { week: 'current', timeZone: 'Europe/Berlin' },
-      { now: new Date('2026-11-11T12:00:00.000Z'), repository, listFocusSessions: () => [] },
+      { now: new Date('2026-11-11T12:00:00.000Z'), repository },
     )
     assert.equal(other.status, 200)
     if (other.status !== 200) return
@@ -118,11 +92,40 @@ describe('study week', () => {
     const owner = await readStudyWeek(
       STUDENT_A,
       { week: 'current', timeZone: 'Europe/Berlin' },
-      { now: new Date('2026-11-11T12:00:00.000Z'), repository, listFocusSessions: () => [] },
+      { now: new Date('2026-11-11T12:00:00.000Z'), repository },
     )
     assert.equal(owner.status, 200)
     if (owner.status !== 200) return
-    assert.equal(owner.body.days.reduce((sum, day) => sum + day.viewerHours, 0), 2)
+    assert.equal(owner.body.days.reduce((sum, day) => sum + day.viewerHours, 0), 210 / 3600)
+  })
+
+  it('clamps one increase to 120 seconds and a Berlin day to 10 hours', async () => {
+    const repository = new MemoryStudyTimeRepository()
+    const now = new Date('2026-11-11T12:00:00.000Z')
+    const parsed = parseHeartbeat({ documentId: DOCUMENT, sliceId: SLICE, seconds: 500 })
+    assert.equal(isHeartbeatWrite(parsed), true)
+    if (!isHeartbeatWrite(parsed)) return
+    const first = await applyHeartbeat(STUDENT_A, parsed.value, repository, now)
+    assert.equal(first.ok && first.body.seconds, 120)
+    const again = await applyHeartbeat(STUDENT_A, { ...parsed.value, seconds: 500 }, repository, now)
+    assert.equal(again.ok && again.body.seconds, 240)
+
+    const day = new MemoryStudyTimeRepository()
+    await day.save({
+      studentId: STUDENT_A,
+      documentId: DOCUMENT,
+      sliceId: '00000000-0000-4000-8000-0000000000d2',
+      createdAt: '2026-11-11T08:00:00.000Z',
+      updatedAt: '2026-11-11T08:00:00.000Z',
+      seconds: 10 * 3600 - 30,
+    })
+    const capped = await applyHeartbeat(
+      STUDENT_A,
+      { documentId: DOCUMENT, sliceId: '00000000-0000-4000-8000-0000000000d3', seconds: 90 },
+      day,
+      now,
+    )
+    assert.equal(capped.ok && capped.body.seconds, 30)
   })
 
   it('lists focus sessions for one student and leaves anonymous rows out', async () => {
@@ -141,12 +144,13 @@ describe('study week', () => {
   })
 })
 
-function slice(studentId: string, clientStartedAt: string, seconds: number): ViewerSlice {
+function slice(studentId: string, createdAt: string, seconds: number, sliceId = SLICE): ViewerSlice {
   return {
     studentId,
     documentId: DOCUMENT,
-    sliceId: SLICE,
-    clientStartedAt,
+    sliceId,
+    createdAt,
+    updatedAt: createdAt,
     seconds,
   }
 }

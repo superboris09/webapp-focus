@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import type { FocusSessionRepository } from './repository'
 import {
   applyHeartbeat,
   isHeartbeatWrite,
@@ -15,13 +14,12 @@ const MAX_BODY_BYTES = 16 * 1024
 export type SendJson = (res: ServerResponse, status: number, body: unknown) => void
 
 export type StudyRequestDeps = {
-  focusSessions: FocusSessionRepository
   studyTime: StudyTimeRepository
 }
 
 /**
  * Frontend paths from the Notes page. The rows are planning data:
- * viewer slices live here, and pomodoro hours are read from focus sessions.
+ * viewer slices live here. The grey line is last week's viewer time.
  */
 export async function handleStudyRequest(
   req: IncomingMessage,
@@ -41,7 +39,6 @@ export async function handleStudyRequest(
     req.resume()
     const result = await readStudyWeek(studentId, weekQuery(req), {
       repository: deps.studyTime,
-      focusSessions: deps.focusSessions,
     })
     sendJson(res, result.status, result.body)
     return

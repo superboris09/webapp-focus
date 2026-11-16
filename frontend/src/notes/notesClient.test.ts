@@ -163,7 +163,6 @@ describe('notes client', () => {
     const beat = await sendHeartbeat({
       documentId: 'doc-1',
       sliceId: 'slice-1',
-      clientStartedAt: '2026-11-11T08:00:00.000Z',
       seconds: 15,
     })
     expect(beat.ok && beat.data).toEqual({ id: 'slice-1', seconds: 15 })
@@ -175,7 +174,6 @@ describe('notes client', () => {
     expect(beatInit.body).toBe(JSON.stringify({
       documentId: 'doc-1',
       sliceId: 'slice-1',
-      clientStartedAt: '2026-11-11T08:00:00.000Z',
       seconds: 15,
     }))
   })
@@ -190,13 +188,16 @@ describe('notes client', () => {
         timezone: 'Europe/Berlin',
         yMax: 10,
         yStep: 2,
-        days: [{ date: '2026-11-09', weekday: 'Mon', viewerHours: 1.5, pomodoroWorkHours: 0 }],
+        days: [{ date: '2026-11-09', weekday: 'Mon', viewerHours: 1.5 }],
       })
     })
 
     const result = await loadStudyWeek('America/New_York')
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.data.days[0]?.viewerHours).toBe(1.5)
+    if (result.ok) {
+      expect(result.data.days[0]?.viewerHours).toBe(1.5)
+      expect(result.data.days[0]?.lastWeekViewerHours).toBe(0)
+    }
     expect(urls[0]).toContain('tz=America%2FNew_York')
     expect(urls[1]).toContain('tz=Europe%2FBerlin')
   })

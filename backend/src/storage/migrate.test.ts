@@ -38,6 +38,7 @@ describe('migrations', () => {
       '0003_notes.sql',
       '0004_focus_capabilities.sql',
       '0005_note_library.sql',
+      '0006_note_study.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -54,6 +55,7 @@ describe('migrations', () => {
         '0003_notes',
         '0004_focus_capabilities',
         '0005_note_library',
+        '0006_note_study',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -64,6 +66,7 @@ describe('migrations', () => {
           '0003_notes',
           '0004_focus_capabilities',
           '0005_note_library',
+          '0006_note_study',
         ],
       )
 
@@ -81,6 +84,7 @@ describe('migrations', () => {
         'login_sessions',
         'note_progress',
         'note_share_links',
+        'note_study_slices',
         'note_topics',
         'notes',
         'schema_migrations',

@@ -45,6 +45,7 @@ export const MAX_DISPLAY_NAME_CHARS = 255
 export const TOPIC_NAME_MAX = 80
 export const MAX_BULK_DELETE = 100
 export const SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+export const MAX_SHARE_DAYS = 7
 export const SCROLL_END_EPSILON = 0.02
 export const THUMB_NAME = 'thumb.png'
 export const PREVIEW_PDF_NAME = 'preview.pdf'

@@ -323,7 +323,12 @@ async function handleShareOwner(
       sendJson(res, 400, { error: 'invalid_body', message: 'Share request was not accepted.' })
       return
     }
-    const created = await service.createShare(studentId, documentId)
+    const days = shareDays(body.value)
+    if (days === null) {
+      sendJson(res, 400, { error: 'invalid_body', message: 'Share links last at most 7 days.' })
+      return
+    }
+    const created = await service.createShare(studentId, documentId, days)
     if (!created.ok) {
       sendJson(res, created.status, created.body)
       return
@@ -407,6 +412,13 @@ function readKind(req: IncomingMessage): 'original' | 'preview' | 'invalid' {
   if (values.length !== 1) return 'invalid'
   if (values[0] === 'original' || values[0] === 'preview') return values[0]
   return 'invalid'
+}
+
+function shareDays(body: Record<string, unknown>): number | null {
+  if (!Object.hasOwn(body, 'expiresInDays')) return 7
+  const value = body.expiresInDays
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 7) return null
+  return value
 }
 
 function sharePageUrl(req: IncomingMessage, token: string): string {

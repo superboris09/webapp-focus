@@ -1,23 +1,26 @@
-import { listOwnedFocusHistory, type FocusSessionHistoryItem } from './focus-session'
-import type { FocusSessionRepository } from './repository'
-
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 /** One visible slice. Longer totals are rejected rather than stored. */
 export const MAX_SLICE_SECONDS = 24 * 60 * 60
 
+/** One accepted heartbeat may add at most two minutes to a slice. */
+export const HEARTBEAT_STEP_SECONDS = 120
+/** Viewer time credited in one calendar day, measured in Europe/Berlin. */
+export const STUDY_DAY_CAP_SECONDS = 10 * 60 * 60
+export const STUDY_CAP_TIME_ZONE = 'Europe/Berlin'
+
 export type ViewerSlice = {
   studentId: string
   documentId: string
   sliceId: string
-  clientStartedAt: string
+  createdAt: string
+  updatedAt: string
   seconds: number
 }
 
 export type HeartbeatWrite = {
   documentId: string
   sliceId: string
-  clientStartedAt: string
   seconds: number
 }
 
@@ -25,7 +28,7 @@ export type StudyDay = {
   date: string
   weekday: string
   viewerHours: number
-  pomodoroWorkHours: number
+  lastWeekViewerHours: number
 }
 
 export type StudyWeek = {
@@ -50,8 +53,8 @@ export type StudyWeekResult =
   | { status: 400; body: { error: 'invalid_query'; message: string } }
 
 /**
- * Viewer slices for the notes chart. This is not a copy of focus sessions.
- * Focus-session rows stay in the planning store and are read when a week is built.
+ * Viewer slices for the notes chart. Focus-session rows stay in the planning
+ * store and are not part of this week.
  */
 export interface StudyTimeRepository {
   get(studentId: string, sliceId: string): Promise<ViewerSlice | null>
@@ -87,12 +90,11 @@ export function parseHeartbeat(body: unknown): HeartbeatResult | { ok: true; val
   if (!record) return invalidHeartbeat('Heartbeat was not accepted.')
   const documentId = uuidField(record.documentId)
   const sliceId = uuidField(record.sliceId)
-  const clientStartedAt = timestampField(record.clientStartedAt)
   const seconds = secondsField(record.seconds)
-  if (!documentId || !sliceId || !clientStartedAt || seconds === null) {
+  if (!documentId || !sliceId || seconds === null) {
     return invalidHeartbeat('Heartbeat was not accepted.')
   }
-  return { ok: true, value: { documentId, sliceId, clientStartedAt, seconds } }
+  return { ok: true, value: { documentId, sliceId, seconds } }
 }
 
 export function isHeartbeatWrite(result: HeartbeatResult | { ok: true; value: HeartbeatWrite }): result is { ok: true; value: HeartbeatWrite } {
@@ -102,23 +104,32 @@ export function isHeartbeatWrite(result: HeartbeatResult | { ok: true; value: He
 /**
  * Upsert one slice. `seconds` is the running total for that slice id.
  * A later total that is smaller does not replace a larger one.
- * The first `clientStartedAt` and document id stay put.
+ * One request can add at most 120 seconds, and a Berlin calendar day
+ * cannot go above 10 hours. `clientStartedAt` is not read.
  */
 export async function applyHeartbeat(
   studentId: string,
   write: HeartbeatWrite,
   repository: StudyTimeRepository = defaultRepository,
+  now = new Date(),
 ): Promise<HeartbeatResult> {
   const existing = await repository.get(studentId, write.sliceId)
   if (existing && existing.documentId !== write.documentId) {
     return invalidHeartbeat('That study slice belongs to another note.')
   }
+  const previous = existing?.seconds ?? 0
+  let seconds = Math.max(previous, write.seconds)
+  if (seconds - previous > HEARTBEAT_STEP_SECONDS) seconds = previous + HEARTBEAT_STEP_SECONDS
+  const createdAt = existing?.createdAt ?? now.toISOString()
+  const slices = await repository.list(studentId)
+  seconds = clampToDay(seconds, previous, createdAt, slices, write.sliceId)
   const slice: ViewerSlice = {
     studentId,
     documentId: existing?.documentId ?? write.documentId,
     sliceId: write.sliceId,
-    clientStartedAt: existing?.clientStartedAt ?? write.clientStartedAt,
-    seconds: existing ? Math.max(existing.seconds, write.seconds) : write.seconds,
+    createdAt,
+    updatedAt: now.toISOString(),
+    seconds,
   }
   await repository.save(slice)
   return { ok: true, status: 200, body: { id: slice.sliceId, seconds: slice.seconds } }
@@ -130,8 +141,6 @@ export async function readStudyWeek(
   deps: {
     now?: Date
     repository?: StudyTimeRepository
-    focusSessions?: FocusSessionRepository
-    listFocusSessions?: (studentId: string, now: Date) => FocusSessionHistoryItem[]
   } = {},
 ): Promise<StudyWeekResult> {
   if (query.week !== null && query.week !== 'current') {
@@ -143,10 +152,6 @@ export async function readStudyWeek(
   }
   const now = deps.now ?? new Date()
   const repository = deps.repository ?? defaultRepository
-  const focusSessions = deps.focusSessions
-  const listFocus =
-    deps.listFocusSessions ??
-    (focusSessions ? (id: string, at: Date) => listOwnedFocusHistory(focusSessions, id, at) : () => [])
   const slices = await repository.list(studentId)
   return {
     status: 200,
@@ -154,7 +159,6 @@ export async function readStudyWeek(
       now,
       timeZone,
       slices,
-      focusSessions: listFocus(studentId, now),
     }),
   }
 }
@@ -174,7 +178,6 @@ export function buildStudyWeek(input: {
   now: Date
   timeZone: string
   slices: readonly ViewerSlice[]
-  focusSessions: readonly FocusSessionHistoryItem[]
 }): StudyWeek {
   const today = zonedParts(input.now, input.timeZone)
   const index = WEEKDAYS.indexOf(today.weekday as (typeof WEEKDAYS)[number])
@@ -183,25 +186,19 @@ export function buildStudyWeek(input: {
     date: addCalendarDays(today.year, today.month, today.day, mondayOffset + offset),
     weekday,
     viewerSeconds: 0,
-    pomodoroSeconds: 0,
+    lastWeekSeconds: 0,
   }))
   const byDate = new Map(buckets.map((day) => [day.date, day]))
+  const lastWeek = new Map(buckets.map((day) => [previousWeekDate(day.date), day]))
 
   for (const slice of input.slices) {
-    const started = new Date(slice.clientStartedAt)
+    const started = new Date(slice.createdAt)
     if (Number.isNaN(started.getTime())) continue
-    const bucket = byDate.get(dateKey(started, input.timeZone))
-    if (!bucket) continue
-    bucket.viewerSeconds += slice.seconds
-  }
-
-  for (const session of input.focusSessions) {
-    if (session.mode !== 'work') continue
-    const started = new Date(session.startedAt)
-    if (Number.isNaN(started.getTime())) continue
-    const bucket = byDate.get(dateKey(started, input.timeZone))
-    if (!bucket) continue
-    bucket.pomodoroSeconds += session.elapsedSeconds
+    const date = dateKey(started, input.timeZone)
+    const current = byDate.get(date)
+    if (current) current.viewerSeconds += slice.seconds
+    const previous = lastWeek.get(date)
+    if (previous) previous.lastWeekSeconds += slice.seconds
   }
 
   return {
@@ -213,9 +210,38 @@ export function buildStudyWeek(input: {
       date: day.date,
       weekday: day.weekday,
       viewerHours: day.viewerSeconds / 3600,
-      pomodoroWorkHours: day.pomodoroSeconds / 3600,
+      lastWeekViewerHours: day.lastWeekSeconds / 3600,
     })),
   }
+}
+
+function clampToDay(
+  seconds: number,
+  previous: number,
+  createdAt: string,
+  slices: readonly ViewerSlice[],
+  sliceId: string,
+): number {
+  const started = new Date(createdAt)
+  if (Number.isNaN(started.getTime())) return previous
+  const day = dateKey(started, STUDY_CAP_TIME_ZONE)
+  let others = 0
+  for (const slice of slices) {
+    if (slice.sliceId === sliceId) continue
+    const when = new Date(slice.createdAt)
+    if (Number.isNaN(when.getTime())) continue
+    if (dateKey(when, STUDY_CAP_TIME_ZONE) !== day) continue
+    others += slice.seconds
+  }
+  const room = STUDY_DAY_CAP_SECONDS - others - previous
+  if (room <= 0) return previous
+  if (seconds - previous > room) return previous + room
+  return seconds
+}
+
+function previousWeekDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map((part) => Number(part))
+  return addCalendarDays(year ?? 0, month ?? 1, day ?? 1, -7)
 }
 
 function invalidHeartbeat(message: string): HeartbeatResult {
@@ -226,13 +252,6 @@ function uuidField(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const lower = value.toLowerCase()
   return UUID.test(lower) ? lower : null
-}
-
-function timestampField(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 40) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toISOString()
 }
 
 function secondsField(value: unknown): number | null {
@@ -254,7 +273,8 @@ function cloneSlice(slice: ViewerSlice): ViewerSlice {
     studentId: slice.studentId,
     documentId: slice.documentId,
     sliceId: slice.sliceId,
-    clientStartedAt: slice.clientStartedAt,
+    createdAt: slice.createdAt,
+    updatedAt: slice.updatedAt,
     seconds: slice.seconds,
   }
 }

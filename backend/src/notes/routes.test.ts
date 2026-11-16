@@ -10,6 +10,7 @@ import { startHttpServer } from '../http/server'
 import { migrate } from '../storage/migrate'
 import { migrationsDirectory } from '../storage/paths'
 import { openSqliteDatabase } from '../storage/sqlite'
+import { hashShareToken } from './library'
 import { NOTES_ROOT } from './index'
 import { multipart, pdfBytes } from './test-support'
 
@@ -239,10 +240,18 @@ describe('notes routes', { concurrency: false }, () => {
     const documentId = await uploadPdf(owner.cookie, 'shared.pdf', null, content)
     const second = await uploadPdf(owner.cookie, 'private.pdf')
 
+    const tooLong = await json(`/api/notes/documents/${documentId}/share`, {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ expiresInDays: 8 }),
+    })
+    assert.equal(tooLong.status, 400)
+    assert.equal(asRecord(tooLong.body).error, 'invalid_body')
+
     const created = await json(`/api/notes/documents/${documentId}/share`, {
       method: 'POST',
       cookie: owner.cookie,
-      body: JSON.stringify({}),
+      body: JSON.stringify({ expiresInDays: 7 }),
       headers: { origin: 'http://127.0.0.1:5173' },
     })
     assert.equal(created.status, 201)
@@ -293,6 +302,15 @@ describe('notes routes', { concurrency: false }, () => {
     assert.equal((await json(`/api/share/n/${token}`)).status, 200)
     assert.equal((await json(`/api/share/n/${secondToken}`)).status, 200)
 
+    db.run('UPDATE note_share_links SET expires_at = ? WHERE token_hash = ?', [
+      '2020-01-01T00:00:00.000Z',
+      hashShareToken(token),
+    ])
+    assert.equal((await json(`/api/share/n/${token}`)).status, 404)
+    assert.equal((await raw(`/api/share/n/${token}/file?kind=original`)).status, 404)
+    db.run('UPDATE note_share_links SET expires_at = ? WHERE token_hash = ?', [link.expiresAt, hashShareToken(token)])
+    assert.equal((await json(`/api/share/n/${token}`)).status, 200)
+
     const revoked = await json(`/api/notes/documents/${documentId}/share`, { method: 'DELETE', cookie: owner.cookie })
     assert.equal(revoked.status, 200)
     assert.deepEqual(revoked.body, { ok: true })
@@ -326,12 +344,18 @@ describe('notes routes', { concurrency: false }, () => {
       body: JSON.stringify({
         documentId,
         sliceId,
-        clientStartedAt: new Date().toISOString(),
-        seconds: 3600,
+        clientStartedAt: '2026-11-02T08:00:00.000Z',
+        seconds: 500,
       }),
     })
     assert.equal(beat.status, 200)
-    assert.deepEqual(beat.body, { id: sliceId, seconds: 3600 })
+    assert.deepEqual(beat.body, { id: sliceId, seconds: 120 })
+    const repeat = await json('/api/notes/study-sessions/heartbeat', {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ documentId, sliceId, seconds: 120 }),
+    })
+    assert.deepEqual(repeat.body, { id: sliceId, seconds: 120 })
 
     const stolen = await json('/api/notes/study-sessions/heartbeat', {
       method: 'POST',
@@ -339,8 +363,7 @@ describe('notes routes', { concurrency: false }, () => {
       body: JSON.stringify({
         documentId,
         sliceId: '00000000-0000-4000-8000-0000000000bb',
-        clientStartedAt: new Date().toISOString(),
-        seconds: 3600,
+        seconds: 15,
       }),
     })
     assert.equal(stolen.status, 404)
@@ -358,8 +381,8 @@ describe('notes routes', { concurrency: false }, () => {
       days.map((day) => asRecord(day).weekday),
       ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     )
-    assert.equal(days.reduce((sum, day) => sum + Number(asRecord(day).viewerHours), 0), 1)
-    assert.equal(days.reduce((sum, day) => sum + Number(asRecord(day).pomodoroWorkHours), 0), 0)
+    assert.equal(days.reduce((sum, day) => sum + Number(asRecord(day).viewerHours), 0), 120 / 3600)
+    assert.equal(days.reduce((sum, day) => sum + Number(asRecord(day).lastWeekViewerHours), 0), 0)
 
     const otherWeek = await json('/api/notes/study-week?week=current&tz=Europe%2FBerlin', { cookie: other.cookie })
     const otherDays = asRecord(otherWeek.body).days

@@ -80,7 +80,6 @@ export function createPlanning(
       sendJson: SendJson,
     ) {
       return handleStudyRequest(req, res, studentId, ownsDocument, sendJson, {
-        focusSessions: repo,
         studyTime,
       })
     },

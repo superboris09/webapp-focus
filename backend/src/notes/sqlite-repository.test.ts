@@ -9,6 +9,7 @@ import type { NoteDocument } from './domain'
 import { resetLibreOfficeGate } from './libreoffice'
 import { openNotesService } from './service'
 import { SqliteNoteRepository } from './sqlite-repository'
+import { SqliteStudyTimeRepository } from '../planning/sqlite-study-repository'
 import { migrate } from '../storage/migrate'
 import { migrationsDirectory } from '../storage/paths'
 import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
@@ -132,7 +133,7 @@ describe('sqlite note repository', () => {
     const dbPath = join(directory, 'app.db')
     const first = openSqliteDatabase(dbPath)
     const applied = migrate(first, migrationsDirectory)
-    assert.equal(applied.includes('0004_note_library'), true)
+    assert.equal(applied.includes('0005_note_library'), true)
     assert.deepEqual(migrate(first, migrationsDirectory), [])
     insertAccount(first, STUDENT, 'ada')
     insertAccount(first, OTHER, 'grace')
@@ -171,6 +172,15 @@ describe('sqlite note repository', () => {
     assert.equal(await repository.get(OTHER, owned.id), null)
     assert.equal(await repository.revokeShares(OTHER, owned.id, '2026-11-11T08:00:00.000Z'), 0)
     assert.equal((await repository.getShareByHash('hashed-token'))?.documentId, owned.id)
+    const study = new SqliteStudyTimeRepository(first)
+    await study.save({
+      studentId: STUDENT,
+      documentId: owned.id,
+      sliceId: '00000000-0000-4000-8000-0000000000f1',
+      createdAt: '2026-11-11T07:00:00.000Z',
+      updatedAt: '2026-11-11T07:00:00.000Z',
+      seconds: 90,
+    })
     first.close()
 
     const second = openSqliteDatabase(dbPath)
@@ -181,6 +191,11 @@ describe('sqlite note repository', () => {
       assert.equal((await reopened.get(STUDENT, DOCUMENT))?.topicId, topicId)
       assert.equal((await reopened.getProgress(STUDENT, DOCUMENT))?.maxPercent, 75)
       assert.equal((await reopened.getShareByHash('hashed-token'))?.studentId, STUDENT)
+      assert.equal(
+        (await new SqliteStudyTimeRepository(second).get(STUDENT, '00000000-0000-4000-8000-0000000000f1'))?.seconds,
+        90,
+      )
+      assert.equal(await new SqliteStudyTimeRepository(second).get(OTHER, '00000000-0000-4000-8000-0000000000f1'), null)
       assert.equal(await reopened.getTopic(OTHER, topicId), null)
       assert.deepEqual(await reopened.list(OTHER), [])
       const removed = await reopened.deleteTopic(STUDENT, topicId, '2026-11-11T09:00:00.000Z')

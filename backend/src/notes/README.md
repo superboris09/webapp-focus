@@ -2,7 +2,7 @@
 
 This module stores a student's documents and builds private previews for them. It is mounted from `src/app.ts` in the same process as identity and planning.
 
-Metadata goes through `NoteRepository`. The process default is `SqliteNoteRepository`. Document rows use the `notes` table from migration `0003_notes.sql`. Topics, reading progress, and share-link hashes use migration `0004_note_library.sql`. SQL stays in that adapter. `MemoryNoteRepository` remains for tests that do not need a database.
+Metadata goes through `NoteRepository`. The process default is `SqliteNoteRepository`. Document rows use the `notes` table from migration `0003_notes.sql`. Topics, reading progress, and share-link hashes use migration `0005_note_library.sql`. Viewer slices use migration `0006_note_study.sql` through `SqliteStudyTimeRepository`. SQL stays in those adapters. The in-memory repositories remain for tests that do not need a database.
 
 Before the process accepts requests, `prepare()` sweeps `backend/data/notes/`. A `{studentId}/{documentId}/` folder is kept only when `repository.get` returns a live row. With SQLite that means a restart keeps uploaded files whose rows are still in the database file, and the sweep deletes only real orphans (including a folder left behind when unlinking failed after a soft delete). Set `NOTES_ORPHAN_SWEEP=0` to turn the sweep off (`false`, `off`, and `no` also disable it). Any other value, including leaving it unset, leaves it on.
 
@@ -10,7 +10,7 @@ An upload `topicId` must be a topic that student owns. A non-UUID `topicId` is r
 
 Deleting a document marks the metadata row deleted first, so a read is `not_found` immediately, then unlinks the folder. A failed unlink is logged and left for the next startup sweep. The sweep does not follow symlinks, and it only removes a real directory whose resolved path is inside the notes root. Deleting a note also revokes its share links.
 
-Viewer heartbeats and `GET /api/notes/study-week` are planning routes. Notes does not store focus sessions. Share links last 7 days (`SHARE_TTL_MS`). The raw token is not stored; the repository keeps its SHA-256 hash. Set `NOTES_PUBLIC_ORIGIN` to the site origin used in the absolute share URL; otherwise the request `Origin` is used, and if that is missing the URL is the path `/share/n/{token}`.
+Viewer heartbeats and `GET /api/notes/study-week` are planning routes. A heartbeat sends `{ documentId, sliceId, seconds }`, where `seconds` is the running total for that slice. The server keeps the higher value, ignores a jump larger than 120 seconds, and stops a calendar day (Europe/Berlin) at 10 hours. The study week returns `viewerHours` and `lastWeekViewerHours` for the same weekday. Share links last at most 7 days (the default). The raw token is not stored; the repository keeps its SHA-256 hash. Expiry and revocation are checked on the metadata route and on every file stream. Set `NOTES_PUBLIC_ORIGIN` to the site origin used in the absolute share URL; otherwise the request `Origin` is used, and if that is missing the URL is the path `/share/n/{token}`.
 
 ## Data directory
 
