@@ -142,6 +142,13 @@ describe('legacy focus session import', () => {
         findById: (id) => repo.findById(id),
         listByStudentSince: (studentId, startedAtInclusive) => repo.listByStudentSince(studentId, startedAtInclusive),
         count: () => repo.count(),
+        purgeCancellations: (nowIso) => repo.purgeCancellations(nowIso),
+        findCancellation: (sessionId, capabilityHash, nowIso) => repo.findCancellation(sessionId, capabilityHash, nowIso),
+        touchCancellation: (sessionId, capabilityHash, expiresAt) => repo.touchCancellation(sessionId, capabilityHash, expiresAt),
+        insertCancellation: (row) => repo.insertCancellation(row),
+        countRecentCancellationInserts: (sinceIso) => repo.countRecentCancellationInserts(sinceIso),
+        countCancellationIds: (nowIso) => repo.countCancellationIds(nowIso),
+        hasLiveCancellation: (sessionId, nowIso) => repo.hasLiveCancellation(sessionId, nowIso),
       }
       assert.throws(() => importLegacyFocusSessions(boom, db, failing), /boom/)
       assert.equal(existsSync(failing), true)

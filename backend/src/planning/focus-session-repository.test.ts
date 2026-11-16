@@ -32,6 +32,7 @@ function row(overrides: Partial<FocusSessionRow> = {}): FocusSessionRow {
     stoppedAt: null,
     elapsedSeconds: null,
     studentId: null,
+    capabilityHash: null,
     ...overrides,
   }
 }

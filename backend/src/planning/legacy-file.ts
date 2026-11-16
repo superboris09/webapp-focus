@@ -64,6 +64,7 @@ function parseRow(row: unknown): FocusSessionRow {
     stoppedAt: stoppedAt ? stoppedAt.toISOString() : null,
     elapsedSeconds: elapsed,
     studentId,
+    capabilityHash: null,
   }
 }
 

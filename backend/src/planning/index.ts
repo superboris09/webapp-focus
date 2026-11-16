@@ -7,9 +7,11 @@
  * repository. The process default is SQLite. A session started for a signed-in
  * student stores that student's id. Anonymous sessions stay unattached.
  * Each session is work or pause. Stopping one that is already stopped returns it.
+ * A client may mint the id and a capability before create, so a stop that
+ * wins the race is remembered in the repository until it expires.
  */
 
-import { createFocusSessions } from './focus-session'
+import { createFocusSessions, type CancellationLimits } from './focus-session'
 import type { FocusSessionRepository } from './repository'
 
 export {
@@ -17,10 +19,13 @@ export {
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
   createFocusSessions,
+  defaultCancellationLimits,
   isFocusSessionMode,
+  mintFocusCredentials,
 } from './focus-session'
 
 export type {
+  CancellationLimits,
   FocusSessionContext,
   FocusSessionErrorCode,
   FocusSessionHistoryItem,
@@ -44,8 +49,8 @@ export const planningCommands = [
   'RebalanceWeek',
 ] as const
 
-export function createPlanning(repo: FocusSessionRepository) {
-  const store = createFocusSessions(repo)
+export function createPlanning(repo: FocusSessionRepository, options?: { limits?: Partial<CancellationLimits> }) {
+  const store = createFocusSessions(repo, options)
   return {
     name: 'planning' as const,
     /** Week engine only. Focus session start/stop is implemented separately. */

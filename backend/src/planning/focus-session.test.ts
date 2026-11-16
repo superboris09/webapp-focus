@@ -13,6 +13,8 @@ import {
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
   createFocusSessions,
+  defaultCancellationLimits,
+  mintFocusCredentials,
   type FocusSessionMode,
   type FocusSessionStore,
 } from './focus-session'
@@ -182,6 +184,230 @@ describe('focus session history', () => {
         week.map((item) => item.id),
       )
       assert.equal(reloaded.getFocusSession(anon.id).id, anon.id)
+    } finally {
+      for (const database of opened) database.close()
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+function codeOf(run: () => unknown) {
+  try {
+    run()
+  } catch (error) {
+    assert.ok(error instanceof FocusSessionError)
+    return error.code
+  }
+  assert.fail('expected FocusSessionError')
+}
+
+describe('elapsed time on stop', () => {
+  it('keeps the last partial second on a read and rounds a stop in that half-second', () => {
+    const store = newStore()
+    const session = store.startFocusSession(1, { now: start })
+    assert.equal(store.getFocusSession(session.id, { now: new Date(start.getTime() + 600) }).remainingSeconds, 1)
+    assert.equal(store.getFocusSession(session.id, { now: new Date(start.getTime() + 999) }).remainingSeconds, 1)
+    assert.equal(store.getFocusSession(session.id, { now: new Date(start.getTime() + 1000) }).remainingSeconds, 0)
+    assert.equal(store.endFocusSession(session.id, { now: new Date(start.getTime() + 1000) }).elapsedSeconds, 1)
+
+    const early = store.startFocusSession(1, { now: start })
+    assert.equal(store.endFocusSession(early.id, { now: new Date(start.getTime() + 499) }).elapsedSeconds, 0)
+    const half = store.startFocusSession(1, { now: start })
+    assert.equal(store.endFocusSession(half.id, { now: new Date(start.getTime() + 600) }).elapsedSeconds, 1)
+  })
+})
+
+describe('capability ownership', () => {
+  it('hides a capability session from every other capability and from another student', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const other = mintFocusCredentials()
+    const session = store.startFocusSession(30, { ...owner, studentId: 'student-a', now: start })
+    assert.equal(session.capability, owner.capability)
+    assert.equal(codeOf(() => store.getFocusSession(session.id, { studentId: 'student-a' })), 'not_found')
+    assert.equal(
+      codeOf(() => store.getFocusSession(session.id, { capability: other.capability, studentId: 'student-a' })),
+      'not_found',
+    )
+    assert.equal(
+      codeOf(() => store.endFocusSession(session.id, { capability: owner.capability, studentId: 'student-b' })),
+      'not_found',
+    )
+    assert.equal(
+      store.getFocusSession(session.id, { capability: owner.capability, studentId: 'student-a', now: start }).status,
+      'running',
+    )
+    assert.equal('capability' in store.getFocusSession(session.id, { capability: owner.capability, studentId: 'student-a' }), false)
+    assert.equal(
+      store.endFocusSession(session.id, { capability: owner.capability, studentId: 'student-a', now: new Date(start.getTime() + 1000) })
+        .status,
+      'stopped',
+    )
+  })
+
+  it('rejects a half-specified credential', () => {
+    const store = newStore()
+    const credentials = mintFocusCredentials()
+    assert.equal(codeOf(() => store.startFocusSession(5, { id: credentials.id, now: start })), 'invalid_credentials')
+    assert.equal(
+      codeOf(() => store.startFocusSession(5, { id: credentials.id, capability: 'short', now: start })),
+      'invalid_credentials',
+    )
+  })
+})
+
+describe('cancel before create', () => {
+  it('does not leave a running session when stop wins the race', () => {
+    const store = newStore()
+    const credentials = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(credentials.id, { capability: credentials.capability, now: start })), 'not_found')
+    assert.equal(
+      codeOf(() => store.startFocusSession(30, { ...credentials, now: new Date(start.getTime() + 10) })),
+      'cancelled',
+    )
+    assert.equal(
+      codeOf(() => store.getFocusSession(credentials.id, { capability: credentials.capability, now: new Date(start.getTime() + 10) })),
+      'not_found',
+    )
+  })
+
+  it('does not let a stranger cancel an id they cannot prove', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const stranger = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: stranger.capability, now: start })), 'not_found')
+    const session = store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 10) })
+    assert.equal(session.status, 'running')
+    assert.equal(store.getFocusSession(owner.id, { capability: owner.capability }).status, 'running')
+  })
+
+  it('keeps every capability and still cancels the owner when a foreign stop arrived first', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const other = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: other.capability, now: start })), 'not_found')
+    assert.equal(
+      codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 10) })),
+      'not_found',
+    )
+    assert.equal(codeOf(() => store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 20) })), 'cancelled')
+    assert.equal(
+      codeOf(() => store.startFocusSession(30, { id: owner.id, capability: other.capability, now: new Date(start.getTime() + 30) })),
+      'cancelled',
+    )
+  })
+
+  it('keeps the owner cancellation after foreign stops fill the default id list', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const cap = defaultCancellationLimits.maxTombstones
+    for (let i = 0; i < cap; i += 1) {
+      const foreign = mintFocusCredentials()
+      assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: foreign.capability, now: start })), 'not_found')
+    }
+    assert.equal(
+      codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 10) })),
+      'not_found',
+    )
+    assert.equal(codeOf(() => store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 20) })), 'cancelled')
+  })
+
+  it('keeps an earlier owner cancellation when foreign stops then fill the list', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: start })), 'not_found')
+    const cap = defaultCancellationLimits.maxTombstones
+    for (let i = 0; i < cap; i += 1) {
+      const foreign = mintFocusCredentials()
+      assert.equal(
+        codeOf(() => store.endFocusSession(owner.id, { capability: foreign.capability, now: new Date(start.getTime() + 10) })),
+        'not_found',
+      )
+    }
+    assert.equal(codeOf(() => store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 20) })), 'cancelled')
+    assert.equal(
+      codeOf(() => store.getFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 20) })),
+      'not_found',
+    )
+  })
+
+  it('refuses a further cancellation instead of erasing one already stored', () => {
+    const store = createFocusSessions(new MemoryFocusSessionRepository(), {
+      limits: { maxCancellationInsertsPerWindow: 1, cancellationWindowMs: 60_000 },
+    })
+    const owner = mintFocusCredentials()
+    const foreign = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: start })), 'not_found')
+    assert.equal(
+      codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 5) })),
+      'not_found',
+    )
+    assert.equal(
+      codeOf(() => store.endFocusSession(owner.id, { capability: foreign.capability, now: new Date(start.getTime() + 10) })),
+      'rate_limited',
+    )
+    assert.equal(codeOf(() => store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 20) })), 'cancelled')
+    const untouched = mintFocusCredentials()
+    assert.equal(store.startFocusSession(30, { ...untouched, now: new Date(start.getTime() + 30) }).status, 'running')
+  })
+
+  it('does not let a saturated foreign-only flood block the owner create', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const cap = defaultCancellationLimits.maxTombstones
+    for (let i = 0; i < cap; i += 1) {
+      const foreign = mintFocusCredentials()
+      assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: foreign.capability, now: start })), 'not_found')
+    }
+    assert.equal(store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 10) }).status, 'running')
+    assert.equal(store.getFocusSession(owner.id, { capability: owner.capability }).status, 'running')
+  })
+
+  it('refuses a new id once the cancellation id cap is full and keeps the stored one', () => {
+    const store = createFocusSessions(new MemoryFocusSessionRepository(), { limits: { maxTombstones: 1 } })
+    const owner = mintFocusCredentials()
+    const other = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: owner.capability, now: start })), 'not_found')
+    assert.equal(
+      codeOf(() => store.endFocusSession(other.id, { capability: other.capability, now: new Date(start.getTime() + 10) })),
+      'over_capacity',
+    )
+    assert.equal(codeOf(() => store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 20) })), 'cancelled')
+    assert.equal(store.startFocusSession(30, { ...other, now: new Date(start.getTime() + 30) }).status, 'running')
+  })
+
+  it('forgets a cancellation after it expires', () => {
+    const store = createFocusSessions(new MemoryFocusSessionRepository(), { limits: { tombstoneTtlMs: 1_000 } })
+    const credentials = mintFocusCredentials()
+    assert.equal(codeOf(() => store.endFocusSession(credentials.id, { capability: credentials.capability, now: start })), 'not_found')
+    assert.equal(
+      codeOf(() => store.startFocusSession(30, { ...credentials, now: new Date(start.getTime() + 999) })),
+      'cancelled',
+    )
+    assert.equal(store.startFocusSession(30, { ...credentials, now: new Date(start.getTime() + 1_000) }).status, 'running')
+  })
+
+  it('reloads a cancellation from SQLite and still blocks that create', () => {
+    const opened: SqliteDatabase[] = []
+    const directory = mkdtempSync(join(tmpdir(), 'focus-cancel-'))
+    const filename = join(directory, 'app.db')
+    const open = () => {
+      const database = openSqliteDatabase(filename)
+      opened.push(database)
+      return database
+    }
+    try {
+      const database = open()
+      migrate(database, migrationsDirectory)
+      const credentials = mintFocusCredentials()
+      const store = createFocusSessions(new SqliteFocusSessionRepository(database))
+      assert.equal(codeOf(() => store.endFocusSession(credentials.id, { capability: credentials.capability, now: start })), 'not_found')
+      const reloaded = createFocusSessions(new SqliteFocusSessionRepository(open()))
+      assert.equal(codeOf(() => reloaded.startFocusSession(30, { ...credentials, now: new Date(start.getTime() + 10) })), 'cancelled')
+      assert.equal(
+        codeOf(() => reloaded.getFocusSession(credentials.id, { capability: credentials.capability })),
+        'not_found',
+      )
     } finally {
       for (const database of opened) database.close()
       rmSync(directory, { recursive: true, force: true })

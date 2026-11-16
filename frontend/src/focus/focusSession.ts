@@ -1,4 +1,17 @@
+export const FOCUS_CAPABILITY_HEADER = 'Focus-Capability'
+const CAPABILITY_PATTERN = /^[A-Za-z0-9_-]{43}$/
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+/** Create may outlive the countdown. Read and stop stay short. */
+const CREATE_TIMEOUT_MS = 30_000
+const DEFAULT_TIMEOUT_MS = 4_000
+
 export type SessionMode = 'work' | 'pause'
+
+export type SessionCredentials = {
+  id: string
+  capability: string
+}
 
 export type HistoryRange = 'week' | 'month'
 
@@ -21,22 +34,33 @@ export type ListedFocusSession = {
   status: string
 }
 
-function requestSignal(parent?: AbortSignal) {
-  const timeout = AbortSignal.timeout(4000)
+export function createSessionCredentials(): SessionCredentials {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  const id = crypto.randomUUID()
+  const capability = encodeBase64Url(bytes)
+  if (!UUID_V4.test(id) || !CAPABILITY_PATTERN.test(capability)) {
+    throw new Error('Could not mint session credentials')
+  }
+  return { id, capability }
+}
+
+function requestSignal(parent: AbortSignal | undefined, timeoutMs: number) {
+  const timeout = AbortSignal.timeout(timeoutMs)
   if (!parent) return timeout
   if (typeof AbortSignal.any === 'function') return AbortSignal.any([parent, timeout])
   return parent
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<FocusSession> {
+async function request(path: string, init: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<FocusSession> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, {
     ...init,
     credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    signal: requestSignal(init.signal ?? undefined),
+    headers,
+    signal: requestSignal(init.signal ?? undefined, timeoutMs),
   })
   if (!response.ok) throw new Error(`Session request failed (${response.status})`)
   let body: unknown
@@ -55,24 +79,37 @@ export function startFocusSession(
   durationSeconds: number,
   signal?: AbortSignal,
   mode: SessionMode = 'work',
+  credentials?: SessionCredentials,
 ) {
-  return request('/api/focus-sessions', {
-    method: 'POST',
-    body: JSON.stringify({ durationSeconds, mode }),
-    signal,
-  })
+  return request(
+    '/api/focus-sessions',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        durationSeconds,
+        mode,
+        ...(credentials ? { id: credentials.id, capability: credentials.capability } : {}),
+      }),
+      signal,
+    },
+    CREATE_TIMEOUT_MS,
+  )
 }
 
-export function stopFocusSession(id: string, signal?: AbortSignal) {
+export function stopFocusSession(id: string, signal?: AbortSignal, capability?: string) {
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/stop`, {
     method: 'POST',
     keepalive: true,
+    headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
     signal,
   })
 }
 
-export function readFocusSession(id: string, signal?: AbortSignal) {
-  return request(`/api/focus-sessions/${encodeURIComponent(id)}`, { signal })
+export function readFocusSession(id: string, signal?: AbortSignal, capability?: string) {
+  return request(`/api/focus-sessions/${encodeURIComponent(id)}`, {
+    headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
+    signal,
+  })
 }
 
 /**
@@ -86,7 +123,7 @@ export async function listFocusSessions(range: HistoryRange, signal?: AbortSigna
     method: 'GET',
     credentials: 'include',
     headers: { Accept: 'application/json' },
-    signal: requestSignal(signal),
+    signal: requestSignal(signal, DEFAULT_TIMEOUT_MS),
   })
   if (!response.ok) throw new Error(`Session list failed (${response.status})`)
   let body: unknown
@@ -133,6 +170,12 @@ function parseListedSession(row: unknown): ListedFocusSession | null {
     stoppedAt: typeof record.stoppedAt === 'string' ? record.stoppedAt : null,
     status,
   }
+}
+
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
 function readMode(value: unknown): SessionMode | null {
