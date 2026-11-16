@@ -1,0 +1,354 @@
+import { useId } from 'react'
+import {
+  Bar,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Customized,
+  Line,
+  Pie,
+  PieChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import type { SeriesPalette, Tone } from './palette'
+import { toneColor } from './palette'
+
+export type ChartKind = 'donut' | 'bar' | 'line'
+export type CompareMode = 'none' | 'goal' | 'previous'
+
+export interface ChartPoint {
+  label: string
+  actual: number | null
+  goal: number | null
+  previous: number | null
+}
+
+export interface ChartSlice {
+  label: string
+  value: number
+}
+
+export interface ChartTopic {
+  name: string
+  tone: Tone
+  values: Array<number | null>
+  previous: Array<number | null>
+}
+
+export interface ExamPoint {
+  date: string
+  label: string
+  actual: number | null
+  projected: number | null
+  bandLow: number | null
+  bandHigh: number | null
+  required: number | null
+}
+
+const PATTERN = ['solid', 'dots', 'cross', 'lines'] as const
+
+export function formatTick(value: number, unit: string) {
+  if (!Number.isFinite(value)) return ''
+  if (unit === '%') return `${Math.round(value)}%`
+  if (unit === 'h') {
+    const rounded = Math.round(value * 10) / 10
+    return Number.isInteger(rounded) ? `${rounded} h` : `${rounded.toFixed(1)} h`
+  }
+  return `${Math.round(value)}`
+}
+
+function Patterns({ prefix, palette }: { prefix: string; palette: SeriesPalette }) {
+  return (
+    <defs>
+      <pattern id={`${prefix}-solid`} width="8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="8" height="8" fill={palette.actual} />
+      </pattern>
+      <pattern id={`${prefix}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="8" height="8" fill={palette.last} opacity="0.45" />
+        <line x1="0" y1="0" x2="0" y2="8" stroke={palette.actual} strokeWidth="2" />
+      </pattern>
+      <pattern id={`${prefix}-dots`} width="8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="8" height="8" fill={palette.ochre} opacity="0.2" />
+        <circle cx="2" cy="2" r="1.4" fill={palette.ochre} />
+        <circle cx="6" cy="6" r="1.4" fill={palette.ochre} />
+      </pattern>
+      <pattern id={`${prefix}-cross`} width="8" height="8" patternUnits="userSpaceOnUse">
+        <path d="M0 0 L8 8 M8 0 L0 8" stroke={palette.slate} strokeWidth="1.3" />
+      </pattern>
+      <pattern id={`${prefix}-lines`} width="8" height="8" patternUnits="userSpaceOnUse">
+        <path d="M2 0 V8 M6 0 V8" stroke={palette.ink} strokeWidth="1.5" />
+      </pattern>
+    </defs>
+  )
+}
+
+function inkOf(palette: SeriesPalette) {
+  return palette.goal === '#221c16' ? '#221c16' : '#f6f0e6'
+}
+
+export default function InsightChart({
+  kind,
+  compare,
+  points,
+  slices,
+  topics,
+  labels,
+  unit,
+  palette,
+  animate,
+  estimate = false,
+}: {
+  kind: ChartKind
+  compare: CompareMode
+  points: ChartPoint[]
+  slices: ChartSlice[]
+  topics?: ChartTopic[]
+  labels?: string[]
+  unit: string
+  palette: SeriesPalette
+  animate: boolean
+  estimate?: boolean
+}) {
+  const prefix = useId().replace(/:/g, '')
+  const ink = inkOf(palette)
+  const showGoal = compare === 'goal' && points.some((point) => point.goal != null)
+  const showPrevious = compare === 'previous' && points.some((point) => point.previous != null)
+  const lastActual = points.reduce((found, point, index) => (point.actual != null ? index : found), -1)
+  const last = points[lastActual]
+
+  if (kind === 'donut') {
+    const data = slices.filter((slice) => slice.value > 0)
+    if (data.length === 0) return <p className="chart-empty">No figures for this view yet.</p>
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="label"
+            innerRadius="56%"
+            outerRadius="76%"
+            paddingAngle={2}
+            isAnimationActive={animate}
+            animationDuration={300}
+            animationEasing="ease-out"
+            stroke={palette.paper}
+            label={(entry: { name?: string; value?: number }) =>
+              `${entry.name ?? ''} ${formatTick(Number(entry.value ?? 0), unit)}`
+            }
+          >
+            {data.map((slice, index) => (
+              <Cell key={slice.label} fill={`url(#${prefix}-${PATTERN[index % 4]})`} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+    )
+  }
+
+  if (topics && labels && topics.length > 0) {
+    const rows = labels.map((label, index) => {
+      const row: Record<string, string | number | null> = { label }
+      topics.forEach((topic, topicIndex) => {
+        row[`t${topicIndex}`] = topic.values[index] ?? null
+        row[`p${topicIndex}`] = topic.previous[index] ?? null
+      })
+      return row
+    })
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={rows} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
+          <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
+          <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
+          <XAxis dataKey="label" tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} />
+          <YAxis tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={36} />
+          {topics.map((topic, index) =>
+            kind === 'bar' ? (
+              <Bar
+                key={topic.name}
+                dataKey={`t${index}`}
+                fill={`url(#${prefix}-${PATTERN[index % 4]})`}
+                isAnimationActive={animate}
+                animationDuration={300}
+                maxBarSize={26}
+              />
+            ) : (
+              <Line
+                key={topic.name}
+                type="monotone"
+                dataKey={`t${index}`}
+                stroke={toneColor(palette, topic.tone)}
+                strokeWidth={2}
+                strokeDasharray={index === 0 ? undefined : ['2 3', '6 4', '1 4'][(index - 1) % 3]}
+                dot={{ r: 3, fill: toneColor(palette, topic.tone) }}
+                isAnimationActive={animate}
+                animationDuration={300}
+                connectNulls
+              />
+            ),
+          )}
+          {compare === 'previous'
+            ? topics.map((topic, index) => (
+                <Line
+                  key={`${topic.name}-prev`}
+                  type="monotone"
+                  dataKey={`p${index}`}
+                  stroke={toneColor(palette, topic.tone)}
+                  strokeWidth={2}
+                  strokeDasharray="2 3"
+                  strokeOpacity={0.75}
+                  dot={false}
+                  isAnimationActive={animate}
+                  connectNulls={false}
+                />
+              ))
+            : null}
+        </ComposedChart>
+      </ResponsiveContainer>
+    )
+  }
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={points} margin={{ top: 28, right: 36, left: 0, bottom: 0 }}>
+        <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
+        <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
+        <XAxis dataKey="label" tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
+        <YAxis tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={44} tickFormatter={(value: number) => formatTick(Number(value), unit)} />
+        {kind === 'bar' ? (
+          <Bar dataKey="actual" fill={`url(#${prefix}-solid)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} animationEasing="ease-out" />
+        ) : (
+          <Line
+            type="monotone"
+            dataKey="actual"
+            stroke={palette.actual}
+            strokeWidth={2}
+            dot={{ r: 3, fill: palette.actual }}
+            isAnimationActive={animate}
+            animationDuration={300}
+            animationEasing="ease-out"
+            connectNulls={false}
+          />
+        )}
+        {showPrevious && kind === 'bar' ? (
+          <Bar dataKey="previous" fill={`url(#${prefix}-hatch)`} maxBarSize={36} isAnimationActive={animate} animationDuration={300} />
+        ) : null}
+        {showPrevious && kind === 'line' ? (
+          <Line type="monotone" dataKey="previous" stroke={palette.last} strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={animate} connectNulls={false} />
+        ) : null}
+        {showGoal ? (
+          <Line type="monotone" dataKey="goal" stroke={palette.goal} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={animate} connectNulls />
+        ) : null}
+        {last && last.actual != null ? (
+          <ReferenceLine
+            x={last.label}
+            stroke="transparent"
+            label={{
+              value: `${formatTick(last.actual, unit)}${estimate ? ' est.' : ''}`,
+              position: 'top',
+              fill: ink,
+              fontSize: 12,
+            }}
+          />
+        ) : null}
+      </ComposedChart>
+    </ResponsiveContainer>
+  )
+}
+
+function BandShape(props: {
+  xAxisMap?: Record<string, { scale: (value: string) => number }>
+  yAxisMap?: Record<string, { scale: (value: number) => number }>
+  data?: ExamPoint[]
+  fill?: string
+}) {
+  const xAxis = props.xAxisMap ? Object.values(props.xAxisMap)[0] : undefined
+  const yAxis = props.yAxisMap ? Object.values(props.yAxisMap)[0] : undefined
+  const rows = (props.data ?? []).filter((row) => row.bandLow != null && row.bandHigh != null)
+  if (!xAxis || !yAxis || rows.length < 2) return null
+  const top = rows.map((row) => `${xAxis.scale(row.date)},${yAxis.scale(row.bandHigh ?? 0)}`)
+  const bottom = [...rows].reverse().map((row) => `${xAxis.scale(row.date)},${yAxis.scale(row.bandLow ?? 0)}`)
+  return <path d={`M${top.join(' L')} L${bottom.join(' L')} Z`} fill={props.fill} stroke="none" />
+}
+
+export function ExamChart({
+  points,
+  examDate,
+  showPlan,
+  palette,
+  animate,
+}: {
+  points: ExamPoint[]
+  examDate: string
+  showPlan: boolean
+  palette: SeriesPalette
+  animate: boolean
+}) {
+  const ink = inkOf(palette)
+  const lastProjected = [...points].reverse().find((point) => point.projected != null)
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={points} margin={{ top: 28, right: 28, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={ink} strokeOpacity={0.12} vertical={false} />
+        <XAxis dataKey="date" tickFormatter={(value: string) => points.find((point) => point.date === value)?.label ?? value} tick={{ fill: ink, fontSize: 12 }} axisLine={{ stroke: ink }} tickLine={false} interval="preserveStartEnd" />
+        <YAxis domain={[0, 100]} tick={{ fill: ink, fontSize: 12 }} axisLine={false} tickLine={false} width={40} tickFormatter={(value: number) => `${value}%`} />
+        <Customized component={(chartProps: { xAxisMap?: Record<string, { scale: (value: string) => number }>; yAxisMap?: Record<string, { scale: (value: number) => number }> }) => <BandShape {...chartProps} data={points} fill={palette.band} />} />
+        {showPlan ? (
+          <Line type="linear" dataKey="required" stroke={palette.goal} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls />
+        ) : null}
+        <Line type="monotone" dataKey="actual" stroke={palette.actual} strokeWidth={2} dot={false} isAnimationActive={animate} animationDuration={300} connectNulls={false} />
+        <Line type="monotone" dataKey="projected" stroke={palette.actual} strokeWidth={2} strokeDasharray="2 4" dot={false} isAnimationActive={animate} animationDuration={300} connectNulls={false} />
+        <ReferenceLine x={examDate} stroke={ink} strokeDasharray="4 4" label={{ value: 'Exam', position: 'insideTopRight', fill: ink, fontSize: 12 }} />
+        {lastProjected?.projected != null ? (
+          <ReferenceLine
+            x={lastProjected.date}
+            stroke="transparent"
+            label={{ value: `${Math.round(lastProjected.projected)}% est.`, position: 'top', fill: ink, fontSize: 12 }}
+          />
+        ) : null}
+      </ComposedChart>
+    </ResponsiveContainer>
+  )
+}
+
+export function legendFor(options: {
+  kind: ChartKind
+  compare: CompareMode
+  actualLabel: string
+  goalLabel: string
+  previousLabel: string
+  hasGoal: boolean
+  hasPrevious: boolean
+  slices: ChartSlice[]
+  topics?: ChartTopic[]
+}) {
+  if (options.kind === 'donut') {
+    return options.slices
+      .filter((slice) => slice.value > 0)
+      .map((slice, index) => ({ label: slice.label, swatch: PATTERN[index % 4] }))
+  }
+  if (options.topics && options.topics.length > 0) {
+    const items: Array<{ label: string; swatch: string }> = options.topics.map((topic, index) => ({
+      label: topic.name,
+      swatch: PATTERN[index % 4],
+    }))
+    if (options.compare === 'previous') items.push({ label: `${options.previousLabel}, dotted`, swatch: 'dotted' })
+    if (options.compare === 'goal') items.push({ label: 'No goal is set for this metric', swatch: 'dashed' })
+    return items
+  }
+  const items: Array<{ label: string; swatch: string }> = [{ label: options.actualLabel, swatch: 'solid' }]
+  if (options.compare === 'goal') {
+    items.push({ label: options.hasGoal ? options.goalLabel : 'No goal is set for this metric', swatch: 'dashed' })
+  }
+  if (options.compare === 'previous') {
+    items.push({
+      label: options.hasPrevious ? options.previousLabel : 'No earlier period in this sample',
+      swatch: 'hatch',
+    })
+  }
+  return items
+}
