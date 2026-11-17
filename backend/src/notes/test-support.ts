@@ -4,9 +4,9 @@ import { crc32, deflateRawSync } from 'node:zlib'
 
 import type { IncomingHttpHeaders } from 'node:http'
 
-import { encodePng } from './png'
-import type { NotesService, UploadResponse } from './service'
-import type { PreviewTools } from './tools'
+import { encodePng } from './png.js'
+import type { NotesService, UploadResponse } from './service.js'
+import type { PreviewTools } from './tools.js'
 
 export const STUDENT_A = '00000000-0000-4000-8000-000000000001'
 export const STUDENT_B = '00000000-0000-4000-8000-000000000002'

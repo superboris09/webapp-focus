@@ -1,4 +1,4 @@
-import type { FocusSessionMode, FocusSessionStatus } from './focus-session'
+import type { FocusSessionMode, FocusSessionStatus } from './focus-session.js'
 
 export type FocusSessionRow = {
   id: string

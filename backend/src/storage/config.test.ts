@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { readDatabaseConfig } from './config'
+import { readDatabaseConfig } from './config.js'
 
 const fallback = '/tmp/webapp-focus/app.db'
 

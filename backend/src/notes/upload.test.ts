@@ -12,10 +12,10 @@ import {
   MAX_FILES_PER_REQUEST,
   QUOTA_BYTES,
   extensionFromFilename,
-} from './domain'
-import { MemoryNoteRepository } from './repository'
-import { openNotesService, type NotesService } from './service'
-import { usageBytes } from './storage'
+} from './domain.js'
+import { MemoryNoteRepository } from './repository.js'
+import { openNotesService, type NotesService } from './service.js'
+import { usageBytes } from './storage.js'
 import {
   pdfBytes,
   pngBytes,
@@ -24,7 +24,7 @@ import {
   STUDENT_A,
   STUDENT_B,
   uploadParts,
-} from './test-support'
+} from './test-support.js'
 
 describe('note uploads', () => {
   let root = ''

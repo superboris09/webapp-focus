@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { createFocusSessions, listOwnedFocusHistory } from './focus-session'
-import { MemoryFocusSessionRepository } from './memory-repository'
+import { createFocusSessions, listOwnedFocusHistory } from './focus-session.js'
+import { MemoryFocusSessionRepository } from './memory-repository.js'
 import {
   applyHeartbeat,
   buildStudyWeek,
@@ -11,7 +11,7 @@ import {
   parseHeartbeat,
   readStudyWeek,
   type ViewerSlice,
-} from './study-time'
+} from './study-time.js'
 
 const STUDENT_A = '00000000-0000-4000-8000-0000000000a1'
 const STUDENT_B = '00000000-0000-4000-8000-0000000000b1'

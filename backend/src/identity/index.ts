@@ -10,7 +10,7 @@
  * SHA-256 hash.
  */
 
-export { IdentityError, createIdentity, malformedAccountRequest } from './accounts'
-export type { AuthResult, IdentityService, StudentView } from './accounts'
-export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository'
-export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository'
+export { IdentityError, createIdentity, malformedAccountRequest } from './accounts.js'
+export type { AuthResult, IdentityService, StudentView } from './accounts.js'
+export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository.js'
+export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'

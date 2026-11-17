@@ -21,10 +21,10 @@ import {
   type ServeKind,
   type SharedNoteView,
   type TopicView,
-} from './domain'
-import type { NoteRepository } from './repository'
-import { documentDirectory, readInside } from './storage'
-import { deleteNoteDocument } from './sweep'
+} from './domain.js'
+import type { NoteRepository } from './repository.js'
+import { documentDirectory, readInside } from './storage.js'
+import { deleteNoteDocument } from './sweep.js'
 
 const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/
 

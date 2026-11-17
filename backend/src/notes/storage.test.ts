@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { PathSafetyError } from './domain'
+import { PathSafetyError } from './domain.js'
 import {
   commitOriginal,
   createDocumentDir,
@@ -14,7 +14,7 @@ import {
   readInside,
   removeDocumentDir,
   usageBytes,
-} from './storage'
+} from './storage.js'
 
 const STUDENT = '00000000-0000-4000-8000-0000000000aa'
 const DOCUMENT = '00000000-0000-4000-8000-0000000000bb'

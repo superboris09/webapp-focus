@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 
-import { parseLegacyFocusSessionDocument } from '../planning/legacy-file'
-import type { FocusSessionRepository } from '../planning/repository'
-import type { ForeignKeyControl } from './sql'
+import { parseLegacyFocusSessionDocument } from '../planning/legacy-file.js'
+import type { FocusSessionRepository } from '../planning/repository.js'
+import type { ForeignKeyControl } from './sql.js'
 
 export type FocusSessionImportResult = {
   imported: number

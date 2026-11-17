@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { allowsZipMagic, EXTENSIONS, serveHeaders, type Extension } from './domain'
-import { magicMatches } from './sniff'
+import { allowsZipMagic, EXTENSIONS, serveHeaders, type Extension } from './domain.js'
+import { magicMatches } from './sniff.js'
 
 const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00])
 const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])

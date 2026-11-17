@@ -7,7 +7,7 @@ import {
   readStudyWeek,
   type StudyTimeRepository,
   type StudyWeekQuery,
-} from './study-time'
+} from './study-time.js'
 
 const MAX_BODY_BYTES = 16 * 1024
 

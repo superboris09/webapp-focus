@@ -1,6 +1,6 @@
-import { requiredInteger, requiredText } from '../storage/rows'
-import type { SqlDatabase, SqlRow } from '../storage/sql'
-import type { StudyTimeRepository, ViewerSlice } from './study-time'
+import { requiredInteger, requiredText } from '../storage/rows.js'
+import type { SqlDatabase, SqlRow } from '../storage/sql.js'
+import type { StudyTimeRepository, ViewerSlice } from './study-time.js'
 
 /**
  * Viewer slices in `note_study_slices`. SQL stays in this adapter.

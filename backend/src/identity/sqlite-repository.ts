@@ -1,6 +1,6 @@
-import { requiredText } from '../storage/rows'
-import type { SqlDatabase, SqlRow } from '../storage/sql'
-import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository'
+import { requiredText } from '../storage/rows.js'
+import type { SqlDatabase, SqlRow } from '../storage/sql.js'
+import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
 
 export class SqliteAccountRepository implements AccountRepository {
   constructor(private readonly db: SqlDatabase) {}

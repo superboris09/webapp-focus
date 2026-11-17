@@ -10,11 +10,11 @@ import {
   THUMB_NAME,
   type NoteDocument,
   type PreviewSource,
-} from './domain'
-import { isLibreOfficeBlockReason } from './libreoffice'
-import { renderTypographicPng } from './png'
-import type { NoteRepository } from './repository'
-import { isJpeg, isPdf } from './sniff'
+} from './domain.js'
+import { isLibreOfficeBlockReason } from './libreoffice.js'
+import { renderTypographicPng } from './png.js'
+import type { NoteRepository } from './repository.js'
+import { isJpeg, isPdf } from './sniff.js'
 import {
   commitGenerated,
   createIncomingDir,
@@ -24,9 +24,9 @@ import {
   removeIncomingDir,
   usageBytes,
   writePrivateFile,
-} from './storage'
-import { PreviewToolError, type PreviewTools } from './tools'
-import { readZipEntries } from './zip'
+} from './storage.js'
+import { PreviewToolError, type PreviewTools } from './tools.js'
+import { readZipEntries } from './zip.js'
 
 const IWORK_PREVIEWS = [
   'QuickLook/Thumbnail.jpg',

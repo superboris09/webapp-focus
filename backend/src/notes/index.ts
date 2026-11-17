@@ -15,9 +15,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { handleNotesRequest, handlePublicShare, type SendBytes, type SendJson } from './http'
-import type { NoteRepository } from './repository'
-import { openNotesService } from './service'
+import { handleNotesRequest, handlePublicShare, type SendBytes, type SendJson } from './http.js'
+import type { NoteRepository } from './repository.js'
+import { openNotesService } from './service.js'
 
 export const NOTES_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../data/notes')
 
@@ -46,7 +46,7 @@ export function createNotes(repository: NoteRepository, rootDir = NOTES_ROOT) {
   }
 }
 
-export { openNotesService } from './service'
-export { MemoryNoteRepository } from './repository'
-export type { NoteRepository } from './repository'
-export type { NoteDocument, DocumentView, UploadFileError } from './domain'
+export { openNotesService } from './service.js'
+export { MemoryNoteRepository } from './repository.js'
+export type { NoteRepository } from './repository.js'
+export type { NoteDocument, DocumentView, UploadFileError } from './domain.js'

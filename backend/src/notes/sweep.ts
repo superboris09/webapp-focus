@@ -1,9 +1,9 @@
 import { lstat, readdir, realpath, rmdir } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
-import { assertUuid, isUuid, PathSafetyError } from './domain'
-import type { NoteRepository } from './repository'
-import { assertInside, ensureRoot, removeDocumentDir } from './storage'
+import { assertUuid, isUuid, PathSafetyError } from './domain.js'
+import type { NoteRepository } from './repository.js'
+import { assertInside, ensureRoot, removeDocumentDir } from './storage.js'
 
 /**
  * Startup sweep for `data/notes/{studentId}/{documentId}/`.

@@ -1,4 +1,4 @@
-import { allowsOleMagic, allowsZipMagic, type Extension } from './domain'
+import { allowsOleMagic, allowsZipMagic, type Extension } from './domain.js'
 
 const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])

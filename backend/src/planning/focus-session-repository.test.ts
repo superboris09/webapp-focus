@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { SqliteAccountRepository } from '../identity/sqlite-repository'
-import type { AccountRecord } from '../identity/repository'
-import { migrate } from '../storage/migrate'
-import { migrationsDirectory } from '../storage/paths'
-import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
-import type { FocusSessionRow } from './repository'
-import { SqliteFocusSessionRepository } from './sqlite-repository'
+import { SqliteAccountRepository } from '../identity/sqlite-repository.js'
+import type { AccountRecord } from '../identity/repository.js'
+import { migrate } from '../storage/migrate.js'
+import { migrationsDirectory } from '../storage/paths.js'
+import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite.js'
+import type { FocusSessionRow } from './repository.js'
+import { SqliteFocusSessionRepository } from './sqlite-repository.js'
 
 const account: AccountRecord = {
   id: 'student-1',

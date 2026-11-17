@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { createIdentity } from './accounts'
-import { MemoryAccountRepository, MemorySessionRepository } from './memory-repository'
+import { createIdentity } from './accounts.js'
+import { MemoryAccountRepository, MemorySessionRepository } from './memory-repository.js'
 
 describe('in-memory identity', () => {
   it('signs up, rotates the session on login, and logs out', async () => {

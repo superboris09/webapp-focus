@@ -4,7 +4,7 @@ import type {
   NoteTopic,
   ShareRecord,
   StoredProgress,
-} from './domain'
+} from './domain.js'
 
 /**
  * Metadata for one student's notes. Every method that reads or writes a row

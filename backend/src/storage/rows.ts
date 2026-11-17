@@ -1,4 +1,4 @@
-import type { SqlRow, SqlValue } from './sql'
+import type { SqlRow, SqlValue } from './sql.js'
 
 export function requiredText(row: SqlRow, column: string): string {
   const value = row[column]

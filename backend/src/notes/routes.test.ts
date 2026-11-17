@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
-import { createApp } from '../app'
-import { startHttpServer } from '../http/server'
-import { migrate } from '../storage/migrate'
-import { migrationsDirectory } from '../storage/paths'
-import { openSqliteDatabase } from '../storage/sqlite'
-import { hashShareToken } from './library'
-import { NOTES_ROOT } from './index'
-import { multipart, pdfBytes } from './test-support'
+import { createApp } from '../app.js'
+import { startHttpServer } from '../http/server.js'
+import { migrate } from '../storage/migrate.js'
+import { migrationsDirectory } from '../storage/paths.js'
+import { openSqliteDatabase } from '../storage/sqlite.js'
+import { hashShareToken } from './library.js'
+import { NOTES_ROOT } from './index.js'
+import { multipart, pdfBytes } from './test-support.js'
 
 const directory = mkdtempSync(join(tmpdir(), 'webapp-notes-routes-'))
 const db = openSqliteDatabase(join(directory, 'app.db'))

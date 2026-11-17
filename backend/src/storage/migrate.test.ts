@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { migrate } from './migrate'
-import { migrationsDirectory } from './paths'
-import { openSqliteDatabase, type SqliteDatabase } from './sqlite'
+import { migrate } from './migrate.js'
+import { migrationsDirectory } from './paths.js'
+import { openSqliteDatabase, type SqliteDatabase } from './sqlite.js'
 
 const FORBIDDEN = [
   /\bautoincrement\b/i,

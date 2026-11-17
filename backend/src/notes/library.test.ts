@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 
-import { SHARE_TTL_MS } from './domain'
-import { hashShareToken } from './library'
-import { MemoryNoteRepository } from './repository'
-import { openNotesService } from './service'
-import { pdfBytes, recordingTools, STUDENT_A, uploadParts } from './test-support'
+import { SHARE_TTL_MS } from './domain.js'
+import { hashShareToken } from './library.js'
+import { MemoryNoteRepository } from './repository.js'
+import { openNotesService } from './service.js'
+import { pdfBytes, recordingTools, STUDENT_A, uploadParts } from './test-support.js'
 
 describe('notes library', () => {
   const roots: string[] = []

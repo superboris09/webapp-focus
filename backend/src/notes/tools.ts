@@ -10,9 +10,9 @@ import {
   isLibreOfficeBlockReason,
   LIBREOFFICE_VERSION_TIMEOUT_MS,
   type VersionProbe,
-} from './libreoffice'
-import { renderTypographicPng, scalePngBytes } from './png'
-import { isPdf } from './sniff'
+} from './libreoffice.js'
+import { renderTypographicPng, scalePngBytes } from './png.js'
+import { isPdf } from './sniff.js'
 
 export const SOFFICE_TIMEOUT_MS = 60_000
 export const PDF_TOOL_TIMEOUT_MS = 30_000

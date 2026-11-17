@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, it } from 'node:test'
 
-import { decodePng, scalePngBytes } from './png'
-import { MemoryNoteRepository } from './repository'
-import { readInside, usageBytes } from './storage'
-import { openNotesService } from './service'
-import { isSafeZipName, readZipEntries } from './zip'
+import { decodePng, scalePngBytes } from './png.js'
+import { MemoryNoteRepository } from './repository.js'
+import { readInside, usageBytes } from './storage.js'
+import { openNotesService } from './service.js'
+import { isSafeZipName, readZipEntries } from './zip.js'
 import {
   applyNetworkIsolation,
   createDefaultTools,
@@ -20,7 +20,7 @@ import {
   sofficeArguments,
   spawnCommand,
   type PreviewTools,
-} from './tools'
+} from './tools.js'
 import {
   pdfBytes,
   pngBytes,
@@ -28,8 +28,8 @@ import {
   uploadParts,
   zipDeflated,
   zipStored,
-} from './test-support'
-import { THUMB_NAME } from './domain'
+} from './test-support.js'
+import { THUMB_NAME } from './domain.js'
 
 describe('preview pipeline', () => {
   const roots: string[] = []

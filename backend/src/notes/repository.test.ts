@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import type { NoteDocument } from './domain'
-import { MemoryNoteRepository } from './repository'
+import type { NoteDocument } from './domain.js'
+import { MemoryNoteRepository } from './repository.js'
 
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'

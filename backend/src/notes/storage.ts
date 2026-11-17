@@ -10,7 +10,7 @@ import {
   PREVIEW_PDF_NAME,
   THUMB_NAME,
   type Extension,
-} from './domain'
+} from './domain.js'
 
 /**
  * Files live at `{root}/{studentId}/{documentId}/`.

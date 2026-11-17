@@ -1,5 +1,5 @@
-import { UniqueConstraintError } from '../storage/errors'
-import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository'
+import { UniqueConstraintError } from '../storage/errors.js'
+import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
 
 export class MemoryAccountRepository implements AccountRepository {
   private readonly byId = new Map<string, AccountRecord>()
