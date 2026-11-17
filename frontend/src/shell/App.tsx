@@ -1,26 +1,29 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import DemoLayout from '../components/demo/DemoLayout'
-import ModulesPage from '../pages/demo/ModulesPage'
-import ModuleDetailPage from '../pages/demo/ModuleDetailPage'
-import ModuleEditorPage from '../pages/demo/ModuleEditorPage'
 import DashboardPage from '../dashboard/DashboardPage'
+import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
-import ContactPage from '../public/ContactPage'
-import TermsPage from '../public/TermsPage'
-import { documentTitle } from './documentTitle'
-import NotFoundPage from './NotFoundPage'
-import { useScrollRestoration } from './useScrollRestoration'
 import { ModuleProvider } from '../modules/ModuleProvider'
 import { timetableModuleNavigation } from '../modules/moduleNavigation'
+import NotesPage from '../notes/NotesPage'
+import SharePage from '../notes/SharePage'
+import ModuleDetailPage from '../pages/demo/ModuleDetailPage'
+import ModuleEditorPage from '../pages/demo/ModuleEditorPage'
+import ModulesPage from '../pages/demo/ModulesPage'
+import ContactPage from '../public/ContactPage'
+import TermsPage from '../public/TermsPage'
+import ProgressPage from '../timetable/ProgressPage'
 import TimetableLayout from '../timetable/TimetableLayout'
 import TimetablePage from '../timetable/TimetablePage'
 import TodayPage from '../timetable/TodayPage'
-import ProgressPage from '../timetable/ProgressPage'
-import TimetableWorkspace from '../timetable/planning/TimetableWorkspace'
 import PlanningSettingsPage from '../timetable/planning/PlanningSettingsPage'
+import TimetableWorkspace from '../timetable/planning/TimetableWorkspace'
+import { documentTitle } from './documentTitle'
+import NotFoundPage from './NotFoundPage'
+import { useScrollRestoration } from './useScrollRestoration'
 
 // Load the presentation page and its animation dependencies only on the home route.
 const IntroPage = lazy(() => import('../public/IntroPage'))
@@ -29,7 +32,7 @@ export default function App() {
   const { pathname } = useLocation()
   useScrollRestoration()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = documentTitle(pathname)
   }, [pathname])
 
@@ -48,8 +51,13 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/performance" element={<PerformancePage />} />
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
+        <Route path="/notes" element={<NotesPage />}>
+          <Route path="d/:documentId" element={null} />
+        </Route>
+        <Route path="/share/n/:token" element={<SharePage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/terms" element={<TermsPage />} />

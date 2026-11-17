@@ -20,6 +20,7 @@ import {
   type HistoryRange,
 } from './focusHistory'
 import { readFocusSession, startFocusSession, stopFocusSession, type SessionMode } from './focusSession'
+import { TimerRun, type TimerRunSnapshot } from './timerRun'
 import SessionTimelapse from './SessionTimelapse'
 import './timer.css'
 
@@ -76,12 +77,11 @@ export default function TimerPage() {
 
   const phaseRef = useRef<Phase>('idle')
   const modeRef = useRef<SessionMode>('work')
-  const deadlineRef = useRef(0)
-  const sessionIdRef = useRef<string | null>(null)
   const runMetaRef = useRef<RunMeta | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const runRef = useRef(0)
-  const endRunRef = useRef<(kind: 'stopped' | 'finished') => void>(() => {})
+  const serverIdRef = useRef<string | null>(null)
+  const committedRef = useRef(false)
+  const engineRef = useRef<TimerRun | null>(null)
+  const hearRef = useRef<(snapshot: TimerRunSnapshot) => void>(() => {})
 
   phaseRef.current = phase
   modeRef.current = mode
@@ -125,79 +125,76 @@ export default function TimerPage() {
     }
   }, [range, historyVersion])
 
+  function engine() {
+    if (!engineRef.current) {
+      engineRef.current = new TimerRun({
+        async start(input, signal) {
+          const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
+          serverIdRef.current = session.id
+          const meta = runMetaRef.current
+          if (meta) attachVisitServerId(meta.localKey, session.id)
+          return {
+            id: session.id,
+            capability: input.capability,
+            startedAt: session.startedAt ?? new Date().toISOString(),
+            durationSeconds: session.durationSeconds ?? input.durationSeconds,
+          }
+        },
+        async stop(handle) {
+          await stopFocusSession(handle.id, undefined, handle.capability)
+        },
+        async read(handle, signal) {
+          await readFocusSession(handle.id, signal, handle.capability)
+        },
+      })
+    }
+    return engineRef.current
+  }
+
+  function commitRun(remainingSeconds: number) {
+    const meta = runMetaRef.current
+    if (!meta || committedRef.current) return
+    committedRef.current = true
+    commitVisitSession({
+      localKey: meta.localKey,
+      serverId: serverIdRef.current,
+      mode: meta.mode,
+      durationSeconds: meta.durationSeconds,
+      elapsedSeconds: Math.max(0, meta.durationSeconds - remainingSeconds),
+      startedAt: meta.startedAt,
+      stoppedAt: new Date().toISOString(),
+    })
+  }
+
+  hearRef.current = (snapshot) => {
+    phaseRef.current = snapshot.phase
+    setPhase(snapshot.phase)
+    setSave(snapshot.save)
+    setRemaining(snapshot.remaining)
+    if (snapshot.phase === 'paused' || snapshot.phase === 'finished') commitRun(snapshot.remaining)
+  }
+
   useEffect(() => {
+    const run = engine()
+    run.arm()
     return () => {
-      abortRef.current?.abort()
-      const meta = runMetaRef.current
-      const id = sessionIdRef.current
-      sessionIdRef.current = null
-      runMetaRef.current = null
-      if (meta && phaseRef.current === 'running') {
-        const snapshot = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
-        commitVisitSession({
-          localKey: meta.localKey,
-          serverId: id,
-          mode: meta.mode,
-          durationSeconds: meta.durationSeconds,
-          elapsedSeconds: Math.max(0, meta.durationSeconds - snapshot),
-          startedAt: meta.startedAt,
-          stoppedAt: new Date().toISOString(),
-        })
-      }
-      if (id) void stopFocusSession(id).catch(() => {})
+      if (run.isRunning()) commitRun(run.sampleRemaining())
+      run.release()
     }
   }, [])
-
-  endRunRef.current = (kind) => {
-    if (phaseRef.current !== 'running') return
-    const generation = runRef.current + 1
-    runRef.current = generation
-    abortRef.current?.abort()
-    const snapshot =
-      kind === 'finished' ? 0 : Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
-    phaseRef.current = kind === 'finished' ? 'finished' : 'paused'
-    setRemaining(snapshot)
-    setPhase(kind === 'finished' ? 'finished' : 'paused')
-    const id = sessionIdRef.current
-    sessionIdRef.current = null
-    const meta = runMetaRef.current
-    runMetaRef.current = null
-    if (meta) {
-      commitVisitSession({
-        localKey: meta.localKey,
-        serverId: id,
-        mode: meta.mode,
-        durationSeconds: meta.durationSeconds,
-        elapsedSeconds: Math.max(0, meta.durationSeconds - snapshot),
-        startedAt: meta.startedAt,
-        stoppedAt: new Date().toISOString(),
-      })
-    }
-    if (!id) {
-      setSave(kind === 'finished' ? 'finished-local' : 'stopped-local')
-      return
-    }
-    void stopFocusSession(id)
-      .then(() => {
-        if (runRef.current !== generation) return
-        setSave(kind === 'finished' ? 'finished-saved' : 'stopped-saved')
-      })
-      .catch(() => {
-        if (runRef.current !== generation) return
-        setSave(kind === 'finished' ? 'finished-local' : 'stopped-local')
-      })
-  }
 
   useEffect(() => {
     if (phase !== 'running') return
     let cancelled = false
     const tick = () => {
       if (cancelled) return
-      const next = Math.max(0, Math.round((deadlineRef.current - Date.now()) / 1000))
+      const run = engineRef.current
+      if (!run) return
+      const next = run.sampleRemaining()
       setRemaining((prev) => (prev === next ? prev : next))
-      if (next <= 0) {
+      if (run.shouldFinish()) {
         cancelled = true
-        endRunRef.current('finished')
+        run.end('finished', (snapshot) => hearRef.current(snapshot))
       }
     }
     tick()
@@ -226,12 +223,8 @@ export default function TimerPage() {
   const onStart = () => {
     if (phaseRef.current === 'running' || draft.total == null) return
     const from = remaining > 0 ? remaining : draft.total
-    const generation = runRef.current + 1
-    runRef.current = generation
-    abortRef.current?.abort()
-    const controller = new AbortController()
-    abortRef.current = controller
-    sessionIdRef.current = null
+    committedRef.current = false
+    serverIdRef.current = null
     const localKey = crypto.randomUUID()
     const runMode = modeRef.current
     runMetaRef.current = {
@@ -240,30 +233,9 @@ export default function TimerPage() {
       startedAt: new Date().toISOString(),
       durationSeconds: from,
     }
-    deadlineRef.current = Date.now() + from * 1000
-    phaseRef.current = 'running'
-    setRemaining(from)
     setDuration(draft.total)
-    setPhase('running')
     setRunId((value) => value + 1)
-    setSave('saving')
-
-    void startFocusSession(from, controller.signal, runMode)
-      .then(async (session) => {
-        attachVisitServerId(localKey, session.id)
-        if (runRef.current !== generation) {
-          await stopFocusSession(session.id).catch(() => {})
-          return
-        }
-        sessionIdRef.current = session.id
-        setSave('running-saved')
-        await readFocusSession(session.id, controller.signal).catch(() => {})
-      })
-      .catch(() => {
-        if (runRef.current !== generation) return
-        sessionIdRef.current = null
-        setSave('running-local')
-      })
+    engine().begin(from, (snapshot) => hearRef.current(snapshot), runMode)
   }
 
   const ratio = duration > 0 ? Math.min(1, Math.max(0, remaining / duration)) : 0
@@ -425,7 +397,7 @@ export default function TimerPage() {
                 type="button"
                 className={running ? 'button button-solid' : 'button'}
                 disabled={!running}
-                onClick={() => endRunRef.current('stopped')}
+                onClick={() => engine().end('stopped', (snapshot) => hearRef.current(snapshot))}
               >
                 Stop
               </button>

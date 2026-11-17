@@ -18,6 +18,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
   const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
+  const onNotes = pathname === '/notes' || pathname.startsWith('/notes/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
@@ -110,6 +111,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         </Link>
         <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
           Timetable
+        </Link>
+        <Link className="text-link" to="/notes" aria-current={onNotes ? 'page' : undefined}>
+          Notes
         </Link>
         {student ? (
           <>

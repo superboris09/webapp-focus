@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
-import { INVALID_MESSAGE, parseLogin, parseSignup } from './fields.js'
-import { hashPassword, verifyPassword } from './passwords.js'
+import { UniqueConstraintError } from '../storage/errors'
+import { INVALID_MESSAGE, parseLogin, parseSignup, type SignupInput } from './fields'
+import { hashPassword, verifyPassword } from './passwords'
+import type { AccountRecord, AccountRepository, SessionRepository } from './repository'
 
 const SESSION_COOKIE = 'session'
 const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60
@@ -20,29 +22,6 @@ export type AuthResult = {
 }
 
 export type AccountErrorCode = 'invalid' | 'unauthenticated'
-
-type StudentRecord = {
-  id: string
-  username: string
-  email: string
-  passwordHash: string
-}
-
-type SessionRecord = {
-  studentId: string
-  expiresAt: number
-}
-
-/**
- * Process-local accounts. A restart drops every student and every session.
- * There is no database in this slice.
- */
-const studentsById = new Map<string, StudentRecord>()
-const idByEmail = new Map<string, string>()
-const idByUsername = new Map<string, string>()
-const sessions = new Map<string, SessionRecord>()
-
-const dummyPasswordHash = hashPassword('not-a-student-password')
 
 export class IdentityError extends Error {
   readonly errors: Record<string, string>
@@ -63,94 +42,175 @@ export function malformedAccountRequest(): IdentityError {
   return new IdentityError(400, 'invalid', {}, INVALID_MESSAGE)
 }
 
-export async function signup(body: unknown, cookieHeader?: string): Promise<AuthResult> {
+const dummyPasswordHash = hashPassword('not-a-student-password')
+
+export type IdentityService = {
+  signup(body: unknown, cookieHeader?: string): Promise<AuthResult>
+  login(body: unknown, cookieHeader?: string): Promise<AuthResult>
+  logout(cookieHeader: string | undefined): void
+  currentStudent(cookieHeader: string | undefined): StudentView | null
+  requireStudent(cookieHeader: string | undefined): StudentView
+  clearSessionCookie(): string
+  malformedAccountRequest(): IdentityError
+}
+
+/**
+ * Signup, login, and the session cookie. Passwords stay scrypt hashes.
+ * This module does not talk to the database; the repositories do.
+ */
+export function createIdentity(accounts: AccountRepository, sessions: SessionRepository): IdentityService {
+  return {
+    signup(body, cookieHeader) {
+      return signup(accounts, sessions, body, cookieHeader)
+    },
+    login(body, cookieHeader) {
+      return login(accounts, sessions, body, cookieHeader)
+    },
+    logout(cookieHeader) {
+      logout(sessions, cookieHeader)
+    },
+    currentStudent(cookieHeader) {
+      return currentStudent(accounts, sessions, cookieHeader)
+    },
+    requireStudent(cookieHeader) {
+      return requireStudent(accounts, sessions, cookieHeader)
+    },
+    clearSessionCookie,
+    malformedAccountRequest,
+  }
+}
+
+async function signup(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  body: unknown,
+  cookieHeader?: string,
+): Promise<AuthResult> {
   const parsed = parseSignup(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
 
   const passwordHash = await hashPassword(parsed.value.password)
-  const errors: Record<string, string> = {}
-  if (idByUsername.has(parsed.value.usernameKey)) {
-    errors.username = 'That username is already taken.'
-  }
-  if (idByEmail.has(parsed.value.emailKey)) {
-    errors.email = 'An account with that email already exists.'
-  }
-  if (Object.keys(errors).length > 0) {
-    throw new IdentityError(409, 'invalid', errors, INVALID_MESSAGE)
-  }
+  return accounts.transaction(() => {
+    const errors: Record<string, string> = {}
+    if (accounts.findByUsernameKey(parsed.value.usernameKey)) {
+      errors.username = 'That username is already taken.'
+    }
+    if (accounts.findByEmailKey(parsed.value.emailKey)) {
+      errors.email = 'An account with that email already exists.'
+    }
+    if (Object.keys(errors).length > 0) {
+      throw new IdentityError(409, 'invalid', errors, INVALID_MESSAGE)
+    }
 
-  const student: StudentRecord = {
-    id: randomUUID(),
-    username: parsed.value.username,
-    email: parsed.value.email,
-    passwordHash,
-  }
-  studentsById.set(student.id, student)
-  idByUsername.set(parsed.value.usernameKey, student.id)
-  idByEmail.set(parsed.value.emailKey, student.id)
-
-  return { student: toView(student), setCookie: openSession(student.id, cookieHeader) }
+    const student: AccountRecord = {
+      id: randomUUID(),
+      username: parsed.value.username,
+      usernameKey: parsed.value.usernameKey,
+      email: parsed.value.email,
+      emailKey: parsed.value.emailKey,
+      passwordHash,
+      createdAt: new Date().toISOString(),
+    }
+    try {
+      accounts.insert(student)
+    } catch (error) {
+      if (error instanceof UniqueConstraintError) throw conflictFromUnique(accounts, parsed.value)
+      throw error
+    }
+    return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader) }
+  })
 }
 
-export async function login(body: unknown, cookieHeader?: string): Promise<AuthResult> {
+async function login(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  body: unknown,
+  cookieHeader?: string,
+): Promise<AuthResult> {
   const parsed = parseLogin(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
 
-  const studentId = idByEmail.get(parsed.value.emailKey)
-  const student = studentId ? studentsById.get(studentId) : undefined
+  const student = accounts.findByEmailKey(parsed.value.emailKey)
   const hash = student?.passwordHash ?? (await dummyPasswordHash)
   const matches = await verifyPassword(parsed.value.password, hash)
   if (!student || !matches) {
     throw new IdentityError(401, 'invalid', {}, LOGIN_FAILED)
   }
 
-  return { student: toView(student), setCookie: openSession(student.id, cookieHeader) }
+  return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader) }
 }
 
-export function logout(cookieHeader: string | undefined): void {
+function logout(sessions: SessionRepository, cookieHeader: string | undefined): void {
   const token = readSessionToken(cookieHeader)
   if (!token) return
-  sessions.delete(tokenKey(token))
+  sessions.deleteByTokenHash(tokenKey(token))
 }
 
-export function currentStudent(cookieHeader: string | undefined): StudentView | null {
+function currentStudent(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  cookieHeader: string | undefined,
+): StudentView | null {
   const token = readSessionToken(cookieHeader)
   if (!token) return null
   const key = tokenKey(token)
-  const session = sessions.get(key)
+  const session = sessions.findByTokenHash(key)
   if (!session) return null
-  if (session.expiresAt <= Date.now()) {
-    sessions.delete(key)
+  if (Date.parse(session.expiresAt) <= Date.now()) {
+    sessions.deleteByTokenHash(key)
     return null
   }
-  const student = studentsById.get(session.studentId)
+  const student = accounts.findById(session.accountId)
   if (!student) {
-    sessions.delete(key)
+    sessions.deleteByTokenHash(key)
     return null
   }
   return toView(student)
 }
 
-export function requireStudent(cookieHeader: string | undefined): StudentView {
-  const student = currentStudent(cookieHeader)
+function requireStudent(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  cookieHeader: string | undefined,
+): StudentView {
+  const student = currentStudent(accounts, sessions, cookieHeader)
   if (!student) throw new IdentityError(401, 'unauthenticated', {}, SIGN_IN)
   return student
 }
 
-export function clearSessionCookie(): string {
+function clearSessionCookie(): string {
   return `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
 }
 
-function openSession(studentId: string, cookieHeader: string | undefined): string {
+function openSession(sessions: SessionRepository, studentId: string, cookieHeader: string | undefined): string {
   const previous = readSessionToken(cookieHeader)
-  if (previous) sessions.delete(tokenKey(previous))
-
   const token = randomBytes(32).toString('base64url')
-  sessions.set(tokenKey(token), {
-    studentId,
-    expiresAt: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
+  const now = new Date()
+  const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_SECONDS * 1000).toISOString()
+  sessions.transaction(() => {
+    if (previous) sessions.deleteByTokenHash(tokenKey(previous))
+    sessions.insert({
+      tokenHash: tokenKey(token),
+      accountId: studentId,
+      expiresAt,
+      createdAt: now.toISOString(),
+    })
   })
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}`
+}
+
+function conflictFromUnique(accounts: AccountRepository, input: SignupInput): IdentityError {
+  const errors: Record<string, string> = {}
+  if (accounts.findByUsernameKey(input.usernameKey)) {
+    errors.username = 'That username is already taken.'
+  }
+  if (accounts.findByEmailKey(input.emailKey)) {
+    errors.email = 'An account with that email already exists.'
+  }
+  if (Object.keys(errors).length === 0) {
+    throw new Error('unique constraint failed without a matching account')
+  }
+  return new IdentityError(409, 'invalid', errors, INVALID_MESSAGE)
 }
 
 function readSessionToken(cookieHeader: string | undefined): string | null {
@@ -177,7 +237,7 @@ function tokenKey(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
-function toView(student: StudentRecord): StudentView {
+function toView(student: AccountRecord): StudentView {
   return {
     id: student.id,
     username: student.username,

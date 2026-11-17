@@ -16,10 +16,14 @@
     "@fontsource/source-sans-3": "^5.2.5",
     "@react-three/fiber": "^9.8.2",
     "@shadergradient/react": "^2.4.20",
+    "dompurify": "^3.2.6",
     "framer-motion": "^14.7.1",
+    "marked": "^15.0.12",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.2",
+    "recharts": "^2.15.4",
     "three": "^0.186.1"
   },
   "devDependencies": {

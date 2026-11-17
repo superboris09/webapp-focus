@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+
+import { UniqueConstraintError } from '../storage/errors'
+import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository'
 
 export type FocusSessionStatus = 'running' | 'stopped'
 export type FocusSessionMode = 'work' | 'pause'
@@ -13,6 +13,8 @@ export type RunningFocusSession = {
   durationSeconds: number
   startedAt: string
   status: 'running'
+  /** Echoed only when this create carried a client capability. */
+  capability?: string
 }
 
 export type StoppedFocusSession = {
@@ -41,48 +43,34 @@ export type FocusSessionHistoryItem = {
   status: FocusSessionStatus
 }
 
-type StoredFocusSession = {
-  id: string
-  mode: FocusSessionMode
-  durationSeconds: number
-  startedAt: Date
-  status: FocusSessionStatus
-  stoppedAt: Date | null
-  /** Whole seconds captured on the first stop. Repeated stops return this value. */
-  elapsedSeconds: number | null
-  /** Null when the timer was started without a signed-in student. */
-  studentId: string | null
-}
-
 /** Matches the timer inputs: at least one second, at most 99:59:59. */
 export const MIN_DURATION_SECONDS = 1
 export const MAX_DURATION_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+/** 32 bytes, base64url, no padding. Same shape `crypto.randomBytes` produces. */
+const CAPABILITY = /^[A-Za-z0-9_-]{43}$/
 
 export type FocusSessionContext = {
   now?: Date
   studentId?: string | null
   mode?: FocusSessionMode
+  /** Client-minted id. Must be sent together with `capability`. */
+  id?: string
+  capability?: string
 }
 
-/**
- * JSON file for this process. There is no separate database service.
- * A restart reloads these rows. Login accounts stay in memory, so a saved
- * student id matches again only when that same id is signed in.
- *
- * A row started while a student is signed in stores that student's id.
- * Other students get the same not-found result as a missing id.
- * An anonymous row stays unattached and can be read or stopped by id.
- * History lists never include anonymous rows.
- */
-export const FOCUS_SESSION_FILE = process.env.FOCUS_SESSION_FILE ?? join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../data/focus-sessions.json',
-)
-
-export type FocusSessionErrorCode = 'invalid_duration' | 'invalid_mode' | 'not_found'
+export type FocusSessionErrorCode =
+  | 'invalid_duration'
+  | 'invalid_mode'
+  | 'invalid_credentials'
+  | 'not_found'
+  | 'cancelled'
+  | 'already_stopped'
+  | 'over_capacity'
+  | 'rate_limited'
 
 export class FocusSessionError extends Error {
   constructor(readonly code: FocusSessionErrorCode) {
@@ -95,6 +83,27 @@ export function isFocusSessionMode(value: unknown): value is FocusSessionMode {
   return value === 'work' || value === 'pause'
 }
 
+/**
+ * Bounds for pre-create cancellations. Session rows themselves stay in SQLite
+ * for history; these limits only stop a flood of cancellations from erasing
+ * one that was already stored.
+ */
+export type CancellationLimits = {
+  tombstoneTtlMs: number
+  /** Distinct session ids that may hold a live cancellation. */
+  maxTombstones: number
+  cancellationWindowMs: number
+  /** New capability rows per window. Refreshing one already stored is free. */
+  maxCancellationInsertsPerWindow: number
+}
+
+export const defaultCancellationLimits: CancellationLimits = {
+  tombstoneTtlMs: 10 * 60 * 1000,
+  maxTombstones: 2_000,
+  cancellationWindowMs: 60_000,
+  maxCancellationInsertsPerWindow: 100_000,
+}
+
 export type FocusSessionStore = {
   startFocusSession(durationSeconds: number, context?: FocusSessionContext): RunningFocusSession
   endFocusSession(id: string, context?: FocusSessionContext): StoppedFocusSession
@@ -102,128 +111,240 @@ export type FocusSessionStore = {
   listFocusSessions(range: FocusSessionRange, studentId: string, now?: Date): FocusSessionHistoryItem[]
 }
 
-export function openFocusSessionStore(filePath: string): FocusSessionStore {
-  const sessions = load(filePath)
+export function mintFocusCredentials(): { id: string; capability: string } {
+  return {
+    id: randomUUID(),
+    capability: randomBytes(32).toString('base64url'),
+  }
+}
+
+type MissingStop = {
+  kind: 'missing'
+  recorded: 'stored' | 'rate_limited' | 'over_capacity' | 'absent'
+}
+
+type StopOutcome = MissingStop | { kind: 'stopped'; body: StoppedFocusSession } | { kind: 'failed' }
+
+/**
+ * Focus timers for one repository. A row started while a student is signed in
+ * stores that student's id. Other students get the same not-found result as a
+ * missing id. An anonymous row with no capability stays unattached and readable.
+ * A row started with a client capability also requires that capability, so one
+ * client cannot read or stop another client's session by id alone.
+ * A stop that arrives before create is stored until it expires. Nothing deletes
+ * one capability's cancellation to make room for another. Remaining time is
+ * derived from startedAt when a running session is read. Nothing ticks in the
+ * background.
+ */
+export function createFocusSessions(
+  repo: FocusSessionRepository,
+  options?: { limits?: Partial<CancellationLimits> },
+): FocusSessionStore {
+  const limits: CancellationLimits = { ...defaultCancellationLimits, ...options?.limits }
 
   return {
     startFocusSession(durationSeconds, context = {}) {
       if (!isValidDuration(durationSeconds)) throw new FocusSessionError('invalid_duration')
       const mode = resolveMode(context.mode)
-      const session: StoredFocusSession = {
-        id: randomUUID(),
-        mode,
-        durationSeconds,
-        startedAt: context.now ?? new Date(),
-        status: 'running',
-        stoppedAt: null,
-        elapsedSeconds: null,
-        studentId: context.studentId ?? null,
-      }
-      sessions.set(session.id, session)
-      try {
-        save(filePath, sessions)
-      } catch (error) {
-        sessions.delete(session.id)
-        throw error
-      }
-      return toRunning(session)
+      const credentials = resolveCredentials(context)
+      const now = context.now ?? new Date()
+      const studentId = context.studentId ?? null
+      const started = repo.transaction(() => {
+        repo.purgeCancellations(now.toISOString())
+        if (credentials.capability) {
+          const hash = hashCapability(credentials.capability)
+          if (repo.findCancellation(credentials.id, hash, now.toISOString())) {
+            return { cancelled: true as const }
+          }
+        }
+        const existing = repo.findById(credentials.id)
+        if (existing) return resumeOrRefuse(existing, studentId, credentials.capability)
+        const session: FocusSessionRow = {
+          id: credentials.id,
+          mode,
+          durationSeconds,
+          startedAt: now.toISOString(),
+          status: 'running',
+          stoppedAt: null,
+          elapsedSeconds: null,
+          studentId,
+          capabilityHash: credentials.capability ? hashCapability(credentials.capability) : null,
+        }
+        try {
+          repo.insert(session)
+        } catch (error) {
+          if (!(error instanceof UniqueConstraintError)) throw error
+          const again = repo.findById(credentials.id)
+          if (!again) return { missing: true as const }
+          return resumeOrRefuse(again, studentId, credentials.capability)
+        }
+        return { session }
+      })
+      if ('cancelled' in started) throw new FocusSessionError('cancelled')
+      if ('missing' in started) throw new FocusSessionError('not_found')
+      if ('stopped' in started) throw new FocusSessionError('already_stopped')
+      return toRunning(started.session, credentials.capability)
     },
 
     endFocusSession(id, context = {}) {
-      const session = requireSession(sessions, id, context.studentId ?? null)
-      if (session.status === 'stopped') return toStopped(session)
-
-      const previous = {
-        status: session.status,
-        stoppedAt: session.stoppedAt,
-        elapsedSeconds: session.elapsedSeconds,
-      }
       const now = context.now ?? new Date()
-      session.status = 'stopped'
-      session.stoppedAt = now
-      session.elapsedSeconds = elapsedWholeSeconds(session.startedAt, now)
-      try {
-        save(filePath, sessions)
-      } catch (error) {
-        session.status = previous.status
-        session.stoppedAt = previous.stoppedAt
-        session.elapsedSeconds = previous.elapsedSeconds
-        throw error
+      const studentId = context.studentId ?? null
+      const outcome: StopOutcome = repo.transaction(() => {
+        repo.purgeCancellations(now.toISOString())
+        const found = findSession(repo, id)
+        if (!found.session || !canSee(found.session, studentId, context.capability)) {
+          if (found.session) return { kind: 'missing', recorded: 'absent' }
+          if (!isUuid(found.key) || !context.capability || !isCapability(context.capability)) {
+            return { kind: 'missing', recorded: 'absent' }
+          }
+          return {
+            kind: 'missing',
+            recorded: rememberCancellation(repo, limits, found.key, context.capability, now),
+          }
+        }
+        if (found.session.status === 'stopped') {
+          return { kind: 'stopped', body: toStopped(found.session) }
+        }
+        const elapsedSeconds = stoppedElapsedSeconds(found.session.startedAt, now)
+        const stoppedAt = now.toISOString()
+        const changes = repo.markStopped(found.session.id, stoppedAt, elapsedSeconds)
+        if (changes === 0) {
+          const again = repo.findById(found.session.id)
+          if (again && again.status === 'stopped' && canSee(again, studentId, context.capability)) {
+            return { kind: 'stopped', body: toStopped(again) }
+          }
+          return { kind: 'failed' }
+        }
+        return {
+          kind: 'stopped',
+          body: { id: found.session.id, mode: found.session.mode, status: 'stopped' as const, elapsedSeconds },
+        }
+      })
+      if (outcome.kind === 'failed') throw new Error('focus session stop did not persist')
+      if (outcome.kind === 'missing') {
+        if (outcome.recorded === 'rate_limited' || outcome.recorded === 'over_capacity') {
+          throw new FocusSessionError(outcome.recorded)
+        }
+        throw new FocusSessionError('not_found')
       }
-      return toStopped(session)
+      return outcome.body
     },
 
     getFocusSession(id, context = {}) {
-      const session = requireSession(sessions, id, context.studentId ?? null)
+      const session = findSession(repo, id).session
+      if (!session || !canSee(session, context.studentId ?? null, context.capability)) {
+        throw new FocusSessionError('not_found')
+      }
       const now = context.now ?? new Date()
       return {
         id: session.id,
         mode: session.mode,
         durationSeconds: session.durationSeconds,
-        startedAt: session.startedAt.toISOString(),
+        startedAt: session.startedAt,
         status: session.status,
         remainingSeconds: remainingSeconds(session, now),
       }
     },
 
     listFocusSessions(range, studentId, now = new Date()) {
-      const cutoff = now.getTime() - (range === 'week' ? WEEK_MS : MONTH_MS)
-      return [...sessions.values()]
-        .filter((session) => session.studentId === studentId && session.startedAt.getTime() >= cutoff)
-        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || a.id.localeCompare(b.id))
+      const cutoff = new Date(now.getTime() - (range === 'week' ? WEEK_MS : MONTH_MS)).toISOString()
+      return repo
+        .listByStudentSince(studentId, cutoff)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id))
         .map((session) => toHistory(session, now))
     },
   }
 }
 
-const defaultStore = openFocusSessionStore(FOCUS_SESSION_FILE)
-
-export function startFocusSession(
-  durationSeconds: number,
-  context: FocusSessionContext = {},
-): RunningFocusSession {
-  return defaultStore.startFocusSession(durationSeconds, context)
-}
-
-/**
- * Stop is idempotent. A session that is already stopped returns the elapsed
- * time captured on the first stop, with status 200 at the HTTP edge.
- */
-export function endFocusSession(id: string, context: FocusSessionContext = {}): StoppedFocusSession {
-  return defaultStore.endFocusSession(id, context)
-}
-
-/**
- * Remaining time is derived from startedAt and the clock at read time.
- * Nothing ticks in the background. A running session whose time is up stays
- * "running" with remainingSeconds 0 until EndFocusSession.
- */
-export function getFocusSession(id: string, context: FocusSessionContext = {}): FocusSessionSnapshot {
-  return defaultStore.getFocusSession(id, context)
-}
-
-/**
- * `week` is a rolling 7 days and `month` is a rolling 30 days, measured from
- * startedAt. Only rows for this student are returned.
- */
-export function listFocusSessions(
-  range: FocusSessionRange,
+/** Every focus session this student owns, with elapsed time filled in for a running row. */
+export function listOwnedFocusHistory(
+  repo: FocusSessionRepository,
   studentId: string,
   now = new Date(),
 ): FocusSessionHistoryItem[] {
-  return defaultStore.listFocusSessions(range, studentId, now)
+  return repo
+    .listByStudent(studentId)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
+    .map((session) => toHistory(session, now))
 }
 
-function requireSession(
-  sessions: Map<string, StoredFocusSession>,
-  id: string,
+function resumeOrRefuse(
+  existing: FocusSessionRow,
   studentId: string | null,
-): StoredFocusSession {
-  const session = sessions.get(id)
-  if (!session || (session.studentId !== null && session.studentId !== studentId)) {
-    throw new FocusSessionError('not_found')
+  capability: string | null,
+): { session: FocusSessionRow } | { missing: true } | { stopped: true } {
+  if (!canSee(existing, studentId, capability ?? undefined)) return { missing: true }
+  if (existing.status === 'stopped') return { stopped: true }
+  return { session: existing }
+}
+
+/**
+ * Store this capability's pre-create stop until it expires.
+ * A different capability is never removed to make room for another. Past the
+ * insert budget, or when too many ids already have a cancellation, the stop is
+ * refused instead of being answered as a normal unknown id.
+ */
+function rememberCancellation(
+  repo: FocusSessionRepository,
+  limits: CancellationLimits,
+  id: string,
+  capability: string,
+  now: Date,
+): 'stored' | 'rate_limited' | 'over_capacity' {
+  const nowIso = now.toISOString()
+  const hash = hashCapability(capability)
+  const expiresAt = new Date(now.getTime() + limits.tombstoneTtlMs).toISOString()
+  if (repo.touchCancellation(id, hash, expiresAt)) return 'stored'
+  if (!repo.hasLiveCancellation(id, nowIso) && repo.countCancellationIds(nowIso) >= limits.maxTombstones) {
+    return 'over_capacity'
   }
-  return session
+  const since = new Date(now.getTime() - limits.cancellationWindowMs).toISOString()
+  if (repo.countRecentCancellationInserts(since) >= limits.maxCancellationInsertsPerWindow) {
+    return 'rate_limited'
+  }
+  const row: FocusCancellationRow = {
+    sessionId: id,
+    capabilityHash: hash,
+    expiresAt,
+    createdAt: nowIso,
+  }
+  try {
+    repo.insertCancellation(row)
+  } catch (error) {
+    if (!(error instanceof UniqueConstraintError)) throw error
+  }
+  return 'stored'
+}
+
+function findSession(repo: FocusSessionRepository, id: string): { session: FocusSessionRow | null; key: string } {
+  const direct = repo.findById(id)
+  if (direct) return { session: direct, key: direct.id }
+  const normalized = clientId(id)
+  if (normalized && normalized !== id) {
+    const folded = repo.findById(normalized)
+    if (folded) return { session: folded, key: folded.id }
+    return { session: null, key: normalized }
+  }
+  return { session: null, key: normalized ?? id }
+}
+
+function canSee(session: FocusSessionRow, studentId: string | null, capability: string | undefined): boolean {
+  if (session.studentId !== null && session.studentId !== studentId) return false
+  if (session.capabilityHash === null) return true
+  if (!capability || !isCapability(capability)) return false
+  return hashesMatch(session.capabilityHash, hashCapability(capability))
+}
+
+function resolveCredentials(context: FocusSessionContext): { id: string; capability: string | null } {
+  const hasId = context.id !== undefined
+  const hasCapability = context.capability !== undefined
+  if (hasId !== hasCapability) throw new FocusSessionError('invalid_credentials')
+  if (!hasId || context.id === undefined || context.capability === undefined) {
+    return { id: randomUUID(), capability: null }
+  }
+  const id = clientId(context.id)
+  if (id === null || !isCapability(context.capability)) throw new FocusSessionError('invalid_credentials')
+  return { id, capability: context.capability }
 }
 
 function resolveMode(mode: FocusSessionMode | undefined): FocusSessionMode {
@@ -232,17 +353,19 @@ function resolveMode(mode: FocusSessionMode | undefined): FocusSessionMode {
   return mode
 }
 
-function toRunning(session: StoredFocusSession): RunningFocusSession {
-  return {
+function toRunning(session: FocusSessionRow, capability: string | null): RunningFocusSession {
+  const running: RunningFocusSession = {
     id: session.id,
     mode: session.mode,
     durationSeconds: session.durationSeconds,
-    startedAt: session.startedAt.toISOString(),
+    startedAt: session.startedAt,
     status: 'running',
   }
+  if (capability) running.capability = capability
+  return running
 }
 
-function toStopped(session: StoredFocusSession): StoppedFocusSession {
+function toStopped(session: FocusSessionRow): StoppedFocusSession {
   return {
     id: session.id,
     mode: session.mode,
@@ -251,156 +374,71 @@ function toStopped(session: StoredFocusSession): StoppedFocusSession {
   }
 }
 
-function toHistory(session: StoredFocusSession, now: Date): FocusSessionHistoryItem {
+function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem {
   return {
     id: session.id,
     mode: session.mode,
     durationSeconds: session.durationSeconds,
     elapsedSeconds:
-      session.status === 'stopped' ? (session.elapsedSeconds ?? 0) : elapsedWholeSeconds(session.startedAt, now),
-    startedAt: session.startedAt.toISOString(),
-    stoppedAt: session.stoppedAt ? session.stoppedAt.toISOString() : null,
+      session.status === 'stopped'
+        ? (session.elapsedSeconds ?? 0)
+        : elapsedWholeSeconds(session.startedAt, now),
+    startedAt: session.startedAt,
+    stoppedAt: session.stoppedAt,
     status: session.status,
   }
+}
+
+function clientId(id: string): string | null {
+  const normalized = id.trim().toLowerCase()
+  if (!UUID_V4.test(normalized)) return null
+  return normalized
+}
+
+function isUuid(id: string): boolean {
+  return clientId(id) === id
+}
+
+function isCapability(value: string): boolean {
+  return CAPABILITY.test(value)
+}
+
+function hashCapability(capability: string): string {
+  return createHash('sha256').update(capability).digest('hex')
+}
+
+function hashesMatch(stored: string, provided: string): boolean {
+  const left = Buffer.from(stored)
+  const right = Buffer.from(provided)
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
 }
 
 function isValidDuration(value: number): boolean {
   return Number.isInteger(value) && value >= MIN_DURATION_SECONDS && value <= MAX_DURATION_SECONDS
 }
 
-function elapsedWholeSeconds(startedAt: Date, now: Date): number {
-  const elapsed = Math.floor((now.getTime() - startedAt.getTime()) / 1000)
-  return elapsed > 0 ? elapsed : 0
+/** Whole seconds fully elapsed. The last partial second is still remaining. */
+function elapsedWholeSeconds(startedAt: string, now: Date): number {
+  const elapsedMs = now.getTime() - Date.parse(startedAt)
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0
+  return Math.floor(elapsedMs / 1000)
 }
 
-function remainingSeconds(session: StoredFocusSession, now: Date): number {
+/**
+ * Whole seconds to persist when a session stops.
+ * Floor would store 0 for a one-second session stopped a few hundred
+ * milliseconds before its planned end. Round counts a second once half of it
+ * has elapsed, so a stop within the last half-second still records it.
+ */
+function stoppedElapsedSeconds(startedAt: string, now: Date): number {
+  const elapsedMs = now.getTime() - Date.parse(startedAt)
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0
+  return Math.round(elapsedMs / 1000)
+}
+
+function remainingSeconds(session: FocusSessionRow, now: Date): number {
   if (session.status === 'stopped') return 0
   const left = session.durationSeconds - elapsedWholeSeconds(session.startedAt, now)
   return left > 0 ? left : 0
-}
-
-function load(filePath: string): Map<string, StoredFocusSession> {
-  if (!existsSync(filePath)) return new Map()
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(readFileSync(filePath, 'utf8')) as unknown
-  } catch {
-    throw new Error('focus session file is invalid')
-  }
-  return parseStore(parsed)
-}
-
-function save(filePath: string, sessions: Map<string, StoredFocusSession>): void {
-  const payload = JSON.stringify(
-    {
-      version: 1,
-      sessions: [...sessions.values()].map(toRow),
-    },
-    null,
-    2,
-  )
-  mkdirSync(dirname(filePath), { recursive: true })
-  const temporary = `${filePath}.${process.pid}.tmp`
-  writeFileSync(temporary, payload)
-  renameSync(temporary, filePath)
-}
-
-function toRow(session: StoredFocusSession) {
-  return {
-    id: session.id,
-    mode: session.mode,
-    durationSeconds: session.durationSeconds,
-    startedAt: session.startedAt.toISOString(),
-    status: session.status,
-    stoppedAt: session.stoppedAt ? session.stoppedAt.toISOString() : null,
-    elapsedSeconds: session.elapsedSeconds,
-    studentId: session.studentId,
-  }
-}
-
-function parseStore(parsed: unknown): Map<string, StoredFocusSession> {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('focus session file is invalid')
-  }
-  const version = readOwn(parsed, 'version')
-  const rows = readOwn(parsed, 'sessions')
-  if (version !== 1 || !Array.isArray(rows)) throw new Error('focus session file is invalid')
-
-  const sessions = new Map<string, StoredFocusSession>()
-  for (const row of rows) {
-    const session = parseRow(row)
-    if (sessions.has(session.id)) throw new Error('focus session file is invalid')
-    sessions.set(session.id, session)
-  }
-  return sessions
-}
-
-function parseRow(row: unknown): StoredFocusSession {
-  if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('focus session file is invalid')
-  const id = readString(row, 'id')
-  const mode = readOwn(row, 'mode')
-  const durationSeconds = readOwn(row, 'durationSeconds')
-  const startedAt = parseDate(readOwn(row, 'startedAt'))
-  const status = readOwn(row, 'status')
-  const stoppedAtValue = readOwn(row, 'stoppedAt')
-  const elapsedSeconds = readOwn(row, 'elapsedSeconds')
-  const studentValue = readOwn(row, 'studentId')
-
-  if (!id || !isFocusSessionMode(mode) || !startedAt) throw new Error('focus session file is invalid')
-  if (typeof durationSeconds !== 'number' || !isValidDuration(durationSeconds)) {
-    throw new Error('focus session file is invalid')
-  }
-  if (status !== 'running' && status !== 'stopped') throw new Error('focus session file is invalid')
-
-  const stoppedAt = stoppedAtValue === null ? null : parseDate(stoppedAtValue)
-  if (stoppedAtValue !== null && !stoppedAt) throw new Error('focus session file is invalid')
-
-  const elapsed = parseElapsed(elapsedSeconds)
-  if (status === 'running' && (stoppedAt !== null || elapsed !== null)) {
-    throw new Error('focus session file is invalid')
-  }
-  if (status === 'stopped' && (stoppedAt === null || elapsed === null)) {
-    throw new Error('focus session file is invalid')
-  }
-
-  let studentId: string | null
-  if (studentValue === null) studentId = null
-  else if (typeof studentValue === 'string' && studentValue.length > 0) studentId = studentValue
-  else throw new Error('focus session file is invalid')
-
-  return {
-    id,
-    mode,
-    durationSeconds,
-    startedAt,
-    status,
-    stoppedAt,
-    elapsedSeconds: elapsed,
-    studentId,
-  }
-}
-
-function parseElapsed(value: unknown): number | null {
-  if (value === null) return null
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    throw new Error('focus session file is invalid')
-  }
-  return value
-}
-
-function parseDate(value: unknown): Date | null {
-  if (typeof value !== 'string') return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return date
-}
-
-function readString(row: object, key: string): string | null {
-  const value = readOwn(row, key)
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function readOwn(row: object, key: string): unknown {
-  if (!Object.hasOwn(row, key)) return undefined
-  return (row as Record<string, unknown>)[key]
 }

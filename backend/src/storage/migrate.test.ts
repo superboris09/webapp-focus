@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, it } from 'node:test'
+
+import { migrate } from './migrate'
+import { migrationsDirectory } from './paths'
+import { openSqliteDatabase, type SqliteDatabase } from './sqlite'
+
+const FORBIDDEN = [
+  /\bautoincrement\b/i,
+  /\binsert\s+or\s+replace\b/i,
+  /\binsert\s+or\s+ignore\b/i,
+  /\browid\b/i,
+  /\bpragma\b/i,
+  /\bwithout\s+rowid\b/i,
+  /\bstrict\b/i,
+]
+
+function withDatabase(run: (db: SqliteDatabase, directory: string) => void): void {
+  const directory = mkdtempSync(join(tmpdir(), 'migrate-'))
+  const db = openSqliteDatabase(join(directory, 'app.db'))
+  try {
+    run(db, directory)
+  } finally {
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+describe('migrations', () => {
+  it('uses standard SQL in the numbered files', () => {
+    const files = readdirSync(migrationsDirectory).filter((name) => name.endsWith('.sql')).sort()
+    assert.deepEqual(files, [
+      '0001_identity.sql',
+      '0002_focus_sessions.sql',
+      '0003_notes.sql',
+      '0004_focus_capabilities.sql',
+      '0005_note_library.sql',
+      '0006_note_study.sql',
+    ])
+    const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
+    for (const pattern of FORBIDDEN) {
+      assert.equal(pattern.test(sql), false, pattern.source)
+    }
+  })
+
+  it('applies every migration on a fresh database and does nothing on a re-run', () => {
+    withDatabase((db) => {
+      const first = migrate(db, migrationsDirectory)
+      assert.deepEqual(first, [
+        '0001_identity',
+        '0002_focus_sessions',
+        '0003_notes',
+        '0004_focus_capabilities',
+        '0005_note_library',
+        '0006_note_study',
+      ])
+      const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
+      assert.deepEqual(
+        applied.map((row) => row.version),
+        [
+          '0001_identity',
+          '0002_focus_sessions',
+          '0003_notes',
+          '0004_focus_capabilities',
+          '0005_note_library',
+          '0006_note_study',
+        ],
+      )
+
+      const second = migrate(db, migrationsDirectory)
+      assert.deepEqual(second, [])
+      assert.deepEqual(db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version'), applied)
+
+      const tables = db
+        .all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .map((row) => row.name)
+      assert.deepEqual(tables, [
+        'accounts',
+        'focus_cancellations',
+        'focus_sessions',
+        'login_sessions',
+        'note_progress',
+        'note_share_links',
+        'note_study_slices',
+        'note_topics',
+        'notes',
+        'schema_migrations',
+      ])
+
+      assert.equal(db.get('PRAGMA foreign_keys')?.foreign_keys, 1)
+      assert.equal(db.get('PRAGMA busy_timeout')?.timeout, 5000)
+      assert.equal(db.get('PRAGMA journal_mode')?.journal_mode, 'wal')
+    })
+  })
+
+  it('accepts a notes row for an account and rejects a missing account', () => {
+    withDatabase((db) => {
+      migrate(db, migrationsDirectory)
+      db.run(
+        `INSERT INTO accounts (
+           id, username, username_key, email, email_key, password_hash, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['student-1', 'Ada', 'ada', 'ada@example.com', 'ada@example.com', 'scrypt$s$k', '2026-06-15T12:00:00.000Z'],
+      )
+      db.run(
+        `INSERT INTO notes (
+           id, student_id, topic_id, original_name, stored_name, ext, mime, size_bytes,
+           checksum_sha256, status, page_count, thumb_available, preview_pdf_available,
+           preview_source, created_at, updated_at, deleted_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          'doc-1',
+          'student-1',
+          null,
+          'notes.pdf',
+          'original.pdf',
+          'pdf',
+          'application/pdf',
+          12,
+          'ab',
+          'processing',
+          null,
+          0,
+          0,
+          null,
+          '2026-06-15T12:00:00.000Z',
+          '2026-06-15T12:00:00.000Z',
+          null,
+        ],
+      )
+      const saved = db.get('SELECT student_id, thumb_available, deleted_at FROM notes WHERE id = ?', ['doc-1'])
+      assert.equal(saved?.student_id, 'student-1')
+      assert.equal(saved?.thumb_available, 0)
+      assert.equal(saved?.deleted_at, null)
+      assert.throws(
+        () =>
+          db.run(
+            `INSERT INTO notes (
+               id, student_id, topic_id, original_name, stored_name, ext, mime, size_bytes,
+               checksum_sha256, status, page_count, thumb_available, preview_pdf_available,
+               preview_source, created_at, updated_at, deleted_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              'doc-2',
+              'missing-student',
+              null,
+              'notes.pdf',
+              'original.pdf',
+              'pdf',
+              'application/pdf',
+              12,
+              'ab',
+              'ready',
+              1,
+              1,
+              1,
+              'pdf',
+              '2026-06-15T12:00:00.000Z',
+              '2026-06-15T12:00:00.000Z',
+              null,
+            ],
+          ),
+        /FOREIGN KEY constraint failed/,
+      )
+    })
+  })
+})

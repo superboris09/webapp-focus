@@ -1,5 +1,7 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import GridClockBoundary from './GridClockBoundary'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { returnQuery, safeNextPath } from './returnPath'
 import { signupErrors, type AccountInput } from './accountFields'
 import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
@@ -32,6 +34,9 @@ function FacebookMark() {
 
 export default function SignupPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const destination = safeNextPath(params.get('next'))
+  const nextLink = returnQuery(params.get('next'))
   const reduced = usePrefersReducedMotion()
   const [input, setInput] = useState<AccountInput>(empty)
   const [result, setResult] = useState<AccountResult>(idleAccount)
@@ -53,7 +58,7 @@ export default function SignupPage() {
     try {
       const next = await requestSignup(input)
       setResult(next)
-      if (next.state === 'authenticated') navigate('/timer')
+      if (next.state === 'authenticated') navigate(destination)
     } finally {
       busy.current = false
     }
@@ -140,7 +145,7 @@ export default function SignupPage() {
               Create account
             </button>
             <p className="switch-page">
-              Already have an account? <Link to="/login">Log in</Link>
+              Already have an account? <Link to={`/login${nextLink}`}>Log in</Link>
             </p>
           </form>
           <div className="provider-block">
@@ -160,9 +165,11 @@ export default function SignupPage() {
           </div>
         </section>
         <div className="signup-stage">
-          <Suspense fallback={null}>
-            <GridClock reduced={reduced} />
-          </Suspense>
+          <GridClockBoundary>
+            <Suspense fallback={null}>
+              <GridClock reduced={reduced} />
+            </Suspense>
+          </GridClockBoundary>
         </div>
       </main>
       <SiteFooter />

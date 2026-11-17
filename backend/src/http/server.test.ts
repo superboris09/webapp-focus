@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
-import { FOCUS_SESSION_FILE, openFocusSessionStore } from '../planning/index.js'
-import { startHttpServer } from './server.js'
+import { createApp } from '../app'
+import { MemoryStudyTimeRepository, createFocusSessions, createPlanning, mintFocusCredentials } from '../planning'
+import { SqliteFocusSessionRepository } from '../planning/sqlite-repository'
+import { migrate } from '../storage/migrate'
+import { migrationsDirectory } from '../storage/paths'
+import { openSqliteDatabase } from '../storage/sqlite'
+import { startHttpServer } from './server'
 
 type ApiResult = {
   status: number
@@ -11,7 +19,11 @@ type ApiResult = {
   headers: Headers
 }
 
-const server = startHttpServer()
+const directory = mkdtempSync(join(tmpdir(), 'webapp-http-'))
+const dbPath = join(directory, 'app.db')
+const db = openSqliteDatabase(dbPath)
+migrate(db, migrationsDirectory)
+const server = startHttpServer(createApp(db))
 let base = ''
 
 async function api(path: string, init: RequestInit & { cookie?: string } = {}): Promise<ApiResult> {
@@ -70,6 +82,8 @@ describe('http api', { concurrency: false }, () => {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()))
     })
+    db.close()
+    rmSync(directory, { recursive: true, force: true })
   })
 
   it('keeps health and does not allow credentialed CORS', async () => {
@@ -436,9 +450,236 @@ describe('http api', { concurrency: false }, () => {
     assert.equal(stoppedRow?.status, 'stopped')
     assert.equal(typeof stoppedRow?.stoppedAt, 'string')
 
-    const reloaded = openFocusSessionStore(FOCUS_SESSION_FILE)
-    const fromDisk = reloaded.listFocusSessions('week', ownerId)
+    const reopened = openSqliteDatabase(dbPath)
+    const fromDisk = createFocusSessions(new SqliteFocusSessionRepository(reopened)).listFocusSessions(
+      'week',
+      ownerId,
+    )
+    reopened.close()
     assert.equal(fromDisk.some((item) => item.id === pauseId && item.mode === 'pause' && item.status === 'stopped'), true)
     assert.equal(fromDisk.some((item) => item.id === anonId), false)
+  })
+})
+
+describe('focus session capabilities over HTTP', { concurrency: false }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'webapp-capability-'))
+  const database = openSqliteDatabase(join(directory, 'app.db'))
+  migrate(database, migrationsDirectory)
+  const server = startHttpServer(createApp(database))
+  let root = ''
+
+  before(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => resolve())
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('expected a tcp port')
+    root = `http://127.0.0.1:${address.port}`
+  })
+
+  after(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+    database.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  async function call(path: string, init: RequestInit & { cookie?: string } = {}) {
+    const headers = new Headers(init.headers)
+    if (init.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    if (init.cookie) headers.set('cookie', init.cookie)
+    const { cookie: _cookie, ...rest } = init
+    const response = await fetch(`${root}${path}`, { ...rest, headers })
+    const text = await response.text()
+    return {
+      status: response.status,
+      body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
+      cookies: response.headers.getSetCookie(),
+      headers: response.headers,
+    }
+  }
+
+  function stop(id: string, capability?: string, cookie?: string) {
+    const init: RequestInit & { cookie?: string } = { method: 'POST' }
+    if (cookie !== undefined) init.cookie = cookie
+    if (capability !== undefined) init.headers = { 'Focus-Capability': capability }
+    return call(`/api/focus-sessions/${id}/stop`, init)
+  }
+
+  function read(id: string, capability?: string, cookie?: string) {
+    const init: RequestInit & { cookie?: string } = {}
+    if (cookie !== undefined) init.cookie = cookie
+    if (capability !== undefined) init.headers = { 'Focus-Capability': capability }
+    return call(`/api/focus-sessions/${id}`, init)
+  }
+
+  function create(body: Record<string, unknown>, cookie?: string) {
+    const init: RequestInit & { cookie?: string } = { method: 'POST', body: JSON.stringify(body) }
+    if (cookie !== undefined) init.cookie = cookie
+    return call('/api/focus-sessions', init)
+  }
+
+  async function flood(id: string, count: number) {
+    for (let i = 0; i < count; i += 1) {
+      const foreign = mintFocusCredentials()
+      const flooded = await stop(id, foreign.capability)
+      assert.equal(flooded.status, 404)
+    }
+  }
+
+  it('requires the create capability and still hides an owned row from another student', async () => {
+    const owner = mintFocusCredentials()
+    const other = mintFocusCredentials()
+    const created = await create({ durationSeconds: 30, mode: 'pause', ...owner })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.capability, owner.capability)
+    assert.equal(created.body.mode, 'pause')
+    assert.equal((await read(owner.id)).status, 404)
+    assert.equal((await read(owner.id, other.capability)).status, 404)
+    assert.equal((await stop(owner.id, other.capability)).status, 404)
+    const seen = await read(owner.id, owner.capability)
+    assert.equal(seen.status, 200)
+    assert.equal(seen.body.status, 'running')
+    assert.equal('capability' in seen.body, false)
+
+    const signup = await call('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'cap_owner', email: 'cap-owner@example.com', password: 'long-enough' }),
+    })
+    const stranger = await call('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'cap_other', email: 'cap-other@example.com', password: 'long-enough' }),
+    })
+    const ownerCookie = cookiePair(signup.cookies)
+    const strangerCookie = cookiePair(stranger.cookies)
+    const ownedCredentials = mintFocusCredentials()
+    const owned = await create({ durationSeconds: 12, ...ownedCredentials }, ownerCookie)
+    assert.equal(owned.status, 201)
+    assert.equal((await read(ownedCredentials.id, ownedCredentials.capability)).status, 404)
+    assert.equal((await read(ownedCredentials.id, ownedCredentials.capability, strangerCookie)).status, 404)
+    assert.equal((await read(ownedCredentials.id, undefined, ownerCookie)).status, 404)
+    assert.equal((await read(ownedCredentials.id, ownedCredentials.capability, ownerCookie)).status, 200)
+    const listed = await call('/api/focus-sessions?range=week', { cookie: ownerCookie })
+    const sessions = listed.body.sessions as Array<{ id: string }>
+    const row = sessions.find((item) => item.id === ownedCredentials.id)
+    assert.ok(row)
+    assert.equal('capability' in row, false)
+  })
+
+  it('cancels the owner create after a foreign flood, in either order', async () => {
+    const cap = 2_000
+    const first = mintFocusCredentials()
+    await flood(first.id, cap)
+    assert.equal((await stop(first.id, first.capability)).status, 404)
+    assert.equal((await create({ durationSeconds: 30, ...first })).status, 409)
+    assert.equal((await create({ durationSeconds: 30, ...first })).body.error, 'cancelled')
+    assert.equal((await read(first.id, first.capability)).status, 404)
+
+    const second = mintFocusCredentials()
+    await flood(second.id, cap)
+    const open = await create({ durationSeconds: 30, ...second })
+    assert.equal(open.status, 201)
+    assert.equal((await read(second.id, second.capability)).status, 200)
+    assert.equal((await read(second.id, second.capability)).body.status, 'running')
+
+    const third = mintFocusCredentials()
+    assert.equal((await stop(third.id, third.capability)).status, 404)
+    await flood(third.id, cap)
+    assert.equal((await create({ durationSeconds: 30, ...third })).body.error, 'cancelled')
+    assert.equal((await read(third.id, third.capability)).status, 404)
+  })
+
+  it('cancels A and B independently and leaves an unstopped id running', async () => {
+    const a = mintFocusCredentials()
+    const b = mintFocusCredentials()
+    assert.equal((await stop(a.id, a.capability)).status, 404)
+    assert.equal((await stop(b.id, b.capability)).status, 404)
+    assert.equal((await create({ durationSeconds: 30, ...a })).body.error, 'cancelled')
+    assert.equal((await read(a.id, a.capability)).status, 404)
+    assert.equal((await create({ durationSeconds: 30, ...b })).body.error, 'cancelled')
+
+    const earlyB = mintFocusCredentials()
+    const earlyA = mintFocusCredentials()
+    assert.equal((await stop(earlyB.id, earlyB.capability)).status, 404)
+    assert.equal((await stop(earlyA.id, earlyA.capability)).status, 404)
+    assert.equal((await create({ durationSeconds: 30, ...earlyA })).body.error, 'cancelled')
+    assert.equal((await read(earlyA.id, earlyA.capability)).status, 404)
+
+    const onlyB = mintFocusCredentials()
+    const onlyA = mintFocusCredentials()
+    assert.equal((await stop(onlyB.id, onlyB.capability)).status, 404)
+    const created = await create({ durationSeconds: 30, ...onlyA })
+    assert.equal(created.status, 201)
+    assert.equal((await read(onlyA.id, onlyA.capability)).status, 200)
+    assert.equal((await read(onlyA.id, onlyA.capability)).body.status, 'running')
+  })
+
+  it('advertises Focus-Capability on the preflight', async () => {
+    const response = await call('/api/focus-sessions', { method: 'OPTIONS' })
+    assert.equal(response.status, 204)
+    assert.match(response.headers.get('access-control-allow-headers') ?? '', /Focus-Capability/)
+  })
+})
+
+describe('rate-limited cancellation stops', { concurrency: false }, () => {
+  const directory = mkdtempSync(join(tmpdir(), 'webapp-cancel-rate-'))
+  const database = openSqliteDatabase(join(directory, 'app.db'))
+  migrate(database, migrationsDirectory)
+  const server = startHttpServer({
+    ...createApp(database),
+    planning: createPlanning(new SqliteFocusSessionRepository(database), new MemoryStudyTimeRepository(), {
+      limits: { maxCancellationInsertsPerWindow: 1 },
+    }),
+  })
+  let root = ''
+
+  before(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', () => resolve())
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('expected a tcp port')
+    root = `http://127.0.0.1:${address.port}`
+  })
+
+  after(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+    database.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  async function post(path: string, capability?: string, body?: unknown) {
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (capability) headers.set('Focus-Capability', capability)
+    const response = await fetch(`${root}${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body ?? {}),
+    })
+    return { status: response.status, body: (await response.json()) as { error?: string; status?: string } }
+  }
+
+  it('returns 429 for a new capability and still cancels the one already stored', async () => {
+    const owner = mintFocusCredentials()
+    const foreign = mintFocusCredentials()
+    const first = await post(`/api/focus-sessions/${owner.id}/stop`, owner.capability)
+    assert.equal(first.status, 404)
+    const again = await post(`/api/focus-sessions/${owner.id}/stop`, owner.capability)
+    assert.equal(again.status, 404)
+    const limited = await post(`/api/focus-sessions/${owner.id}/stop`, foreign.capability)
+    assert.equal(limited.status, 429)
+    assert.equal(limited.body.error, 'rate_limited')
+    const late = await post('/api/focus-sessions', undefined, { durationSeconds: 30, ...owner })
+    assert.equal(late.status, 409)
+    assert.equal(late.body.error, 'cancelled')
+    const untouched = mintFocusCredentials()
+    const created = await post('/api/focus-sessions', undefined, { durationSeconds: 30, ...untouched })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.status, 'running')
   })
 })

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { browserSupportsWebGL, runClock } from './gridClockGuard'
 
 const CLAY = new THREE.Color('#8c3b22')
 const MOSS = new THREE.Color('#2c4638')
@@ -7,7 +8,13 @@ const INK = new THREE.Color('#221c16')
 const SAND = new THREE.Color('#c9846a')
 
 function startClock(host: HTMLDivElement, reduced: boolean) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  let renderer: THREE.WebGLRenderer
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  } catch (error) {
+    console.error(error)
+    return () => {}
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -213,7 +220,10 @@ export default function GridClock({ reduced }: { reduced: boolean }) {
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    return startClock(host, reduced)
+    return runClock(reduced, {
+      supported: browserSupportsWebGL,
+      start: (isReduced) => startClock(host, isReduced),
+    })
   }, [reduced])
 
   return <div className="grid-clock" ref={hostRef} aria-hidden="true" />
