@@ -16,9 +16,9 @@ import {
   mimeOf,
   type Extension,
   type UploadFileError,
-} from './domain'
-import { magicMatches } from './sniff'
-import { createIncomingDir, readHeader, removeIncomingDir } from './storage'
+} from './domain.js'
+import { magicMatches } from './sniff.js'
+import { createIncomingDir, readHeader, removeIncomingDir } from './storage.js'
 
 export type UploadCandidate = {
   index: number

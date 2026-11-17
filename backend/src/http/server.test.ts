@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
-import { createApp } from '../app'
-import { MemoryStudyTimeRepository, createFocusSessions, createPlanning, mintFocusCredentials } from '../planning'
-import { SqliteFocusSessionRepository } from '../planning/sqlite-repository'
-import { migrate } from '../storage/migrate'
-import { migrationsDirectory } from '../storage/paths'
-import { openSqliteDatabase } from '../storage/sqlite'
-import { startHttpServer } from './server'
+import { createApp } from '../app.js'
+import { MemoryStudyTimeRepository, createFocusSessions, createPlanning, mintFocusCredentials } from '../planning/index.js'
+import { SqliteFocusSessionRepository } from '../planning/sqlite-repository.js'
+import { migrate } from '../storage/migrate.js'
+import { migrationsDirectory } from '../storage/paths.js'
+import { openSqliteDatabase } from '../storage/sqlite.js'
+import { startHttpServer } from './server.js'
 
 type ApiResult = {
   status: number
@@ -90,6 +90,10 @@ describe('http api', { concurrency: false }, () => {
     const health = await api('/health')
     assert.equal(health.status, 200)
     assert.deepEqual(health.body, { ok: true })
+
+    const apiHealth = await api('/api/health')
+    assert.equal(apiHealth.status, 200)
+    assert.deepEqual(apiHealth.body, { status: 'ok' })
 
     const options = await api('/api/signup', { method: 'OPTIONS' })
     assert.equal(options.status, 204)

@@ -1,6 +1,6 @@
 import { inflateRawSync } from 'node:zlib'
 
-import { MAX_FILE_BYTES } from './domain'
+import { MAX_FILE_BYTES } from './domain.js'
 
 const EOCD = 0x06054b50
 const CENTRAL = 0x02014b50

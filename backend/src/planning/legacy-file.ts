@@ -1,5 +1,5 @@
-import { isFocusSessionMode, MAX_DURATION_SECONDS, MIN_DURATION_SECONDS } from './focus-session'
-import type { FocusSessionRow } from './repository'
+import { isFocusSessionMode, MAX_DURATION_SECONDS, MIN_DURATION_SECONDS } from './focus-session.js'
+import type { FocusSessionRow } from './repository.js'
 
 const INVALID = 'focus session file is invalid'
 

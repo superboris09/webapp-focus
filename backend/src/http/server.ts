@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
-import type { App } from '../app'
-import { IdentityError } from '../identity'
+import type { App } from '../app.js'
+import { IdentityError } from '../identity/index.js'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -9,7 +9,7 @@ import {
   isFocusSessionMode,
   type FocusSessionContext,
   type FocusSessionMode,
-} from '../planning'
+} from '../planning/index.js'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
 /** JSON bodies only. Multipart note uploads use their own reader. */
@@ -62,13 +62,13 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
-  if (pathname === '/health') {
+  if (pathname === '/health' || pathname === '/api/health') {
     req.resume()
     if (req.method !== 'GET') {
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    sendJson(res, 200, { ok: true })
+    sendJson(res, 200, pathname === '/api/health' ? { status: 'ok' } : { ok: true })
     return
   }
 

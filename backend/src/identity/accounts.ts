@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
-import { UniqueConstraintError } from '../storage/errors'
-import { INVALID_MESSAGE, parseLogin, parseSignup, type SignupInput } from './fields'
-import { hashPassword, verifyPassword } from './passwords'
-import type { AccountRecord, AccountRepository, SessionRepository } from './repository'
+import { UniqueConstraintError } from '../storage/errors.js'
+import { INVALID_MESSAGE, parseLogin, parseSignup, type SignupInput } from './fields.js'
+import { hashPassword, verifyPassword } from './passwords.js'
+import type { AccountRecord, AccountRepository, SessionRepository } from './repository.js'
 
 const SESSION_COOKIE = 'session'
 const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60

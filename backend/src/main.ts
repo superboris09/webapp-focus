@@ -1,14 +1,14 @@
-import { createApp } from './app'
-import { startHttpServer } from './http/server'
-import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
-import { readDatabaseConfig } from './storage/config'
-import { importLegacyFocusSessions } from './storage/import-focus-sessions'
-import { migrate } from './storage/migrate'
-import { legacyFocusSessionsPath, migrationsDirectory } from './storage/paths'
-import { openSqliteDatabase } from './storage/sqlite'
+import { createApp } from './app.js'
+import { startHttpServer } from './http/server.js'
+import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
+import { readDatabaseConfig } from './storage/config.js'
+import { importLegacyFocusSessions } from './storage/import-focus-sessions.js'
+import { migrate } from './storage/migrate.js'
+import { legacyFocusSessionsPath, migrationsDirectory } from './storage/paths.js'
+import { openSqliteDatabase } from './storage/sqlite.js'
 
-const host = '127.0.0.1'
-const port = 3001
+const host = process.env.HOST ?? '127.0.0.1'
+const port = Number(process.env.PORT ?? 3001)
 
 async function main(): Promise<void> {
   const config = readDatabaseConfig(process.env)

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { SqlDatabase } from './sql'
+import type { SqlDatabase } from './sql.js'
 
 const MIGRATION_FILE = /^(\d{4}_[a-z0-9_]+)\.sql$/
 

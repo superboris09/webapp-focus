@@ -13,15 +13,15 @@ import {
   type DocumentView,
   type NoteDocument,
   type UploadFileError,
-} from './domain'
-import { createLibrary, presentDocument, type Library } from './library'
-import { evaluateLibreOfficeProbe, logLibreOfficeGate, setLibreOfficeGate } from './libreoffice'
-import { PreviewQueue, runPreview, type PreviewDeps } from './preview'
-import { MemoryNoteRepository, type NoteRepository } from './repository'
-import { commitOriginal, removeDocumentDir, usageBytes } from './storage'
-import { deleteNoteDocument, orphanSweepEnabled, sweepOrphanFolders } from './sweep'
-import { createDefaultTools, spawnCommand, versionProbeFromExec, type CommandExecutor, type PreviewTools } from './tools'
-import { parseUpload, type UploadCandidate } from './upload'
+} from './domain.js'
+import { createLibrary, presentDocument, type Library } from './library.js'
+import { evaluateLibreOfficeProbe, logLibreOfficeGate, setLibreOfficeGate } from './libreoffice.js'
+import { PreviewQueue, runPreview, type PreviewDeps } from './preview.js'
+import { MemoryNoteRepository, type NoteRepository } from './repository.js'
+import { commitOriginal, removeDocumentDir, usageBytes } from './storage.js'
+import { deleteNoteDocument, orphanSweepEnabled, sweepOrphanFolders } from './sweep.js'
+import { createDefaultTools, spawnCommand, versionProbeFromExec, type CommandExecutor, type PreviewTools } from './tools.js'
+import { parseUpload, type UploadCandidate } from './upload.js'
 
 export type UploadResponse =
   | { status: 400; body: { error: 'invalid_body'; message: string } }

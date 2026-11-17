@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { UniqueConstraintError } from '../storage/errors'
-import { migrate } from '../storage/migrate'
-import { migrationsDirectory } from '../storage/paths'
-import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
-import type { AccountRecord } from './repository'
-import { SqliteAccountRepository } from './sqlite-repository'
+import { UniqueConstraintError } from '../storage/errors.js'
+import { migrate } from '../storage/migrate.js'
+import { migrationsDirectory } from '../storage/paths.js'
+import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite.js'
+import type { AccountRecord } from './repository.js'
+import { SqliteAccountRepository } from './sqlite-repository.js'
 
 function withDatabase(run: (db: SqliteDatabase) => void): void {
   const directory = mkdtempSync(join(tmpdir(), 'accounts-'))

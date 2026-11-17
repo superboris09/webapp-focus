@@ -16,14 +16,16 @@ npm install
 npm run dev
 ```
 
-`npm start` runs the same server without the file watcher. `npm test` runs the backend tests. `npm run check` is `tsc --noEmit`.
+`npm run dev` runs the TypeScript entry with tsx and a file watcher. `npm run build` compiles to `backend/dist` with `tsc`. `npm start` and `npm run start:prod` run `node dist/main.js`. `npm test` runs the backend tests. `npm run check` is `tsc --noEmit`. Test files are excluded from the production compile.
 
-The API listens on `http://127.0.0.1:3001`. The Vite dev server proxies `/api` to it.
+The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET /api/health` returns `{ "status": "ok" }`. The Vite dev server proxies `/api` to it.
 
 ## Environment
 
 | Variable | Meaning |
 | --- | --- |
+| `HOST` | Bind address. Defaults to `127.0.0.1`. |
+| `PORT` | Bind port. Defaults to `3001`. |
 | `DB_DRIVER` | `sqlite` is the default and the only implemented value. Any other value stops startup with an error that names the driver. |
 | `SQLITE_PATH` | Filesystem path of the SQLite database. Overrides `DATABASE_URL`. Relative paths are resolved from the process working directory. |
 | `DATABASE_URL` | Used when `SQLITE_PATH` is unset. A plain path, a `file:` URL, or a `sqlite:` URL such as `sqlite:///var/lib/app.db`. A `postgres:` URL is rejected while the driver is sqlite. |

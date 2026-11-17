@@ -13,15 +13,15 @@
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
-import { createIdentity } from './identity'
-import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository'
-import { createNotes } from './notes'
-import { SqliteNoteRepository } from './notes/sqlite-repository'
-import { createPlanning } from './planning'
-import { SqliteFocusSessionRepository } from './planning/sqlite-repository'
-import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository'
-import { publicSite } from './public'
-import type { SqlDatabase } from './storage/sql'
+import { createIdentity } from './identity/index.js'
+import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
+import { createNotes } from './notes/index.js'
+import { SqliteNoteRepository } from './notes/sqlite-repository.js'
+import { createPlanning } from './planning/index.js'
+import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
+import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository.js'
+import { publicSite } from './public/index.js'
+import type { SqlDatabase } from './storage/sql.js'
 
 /** Modules composed into the single application. */
 export function createApp(db: SqlDatabase) {

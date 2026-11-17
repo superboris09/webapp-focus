@@ -7,10 +7,10 @@ import {
   type PreviewSource,
   type ShareRecord,
   type StoredProgress,
-} from './domain'
-import type { NoteRepository } from './repository'
-import { optionalInteger, optionalText, requiredInteger, requiredText } from '../storage/rows'
-import type { SqlDatabase, SqlRow } from '../storage/sql'
+} from './domain.js'
+import type { NoteRepository } from './repository.js'
+import { optionalInteger, optionalText, requiredInteger, requiredText } from '../storage/rows.js'
+import type { SqlDatabase, SqlRow } from '../storage/sql.js'
 
 const COLUMNS = `
   id, student_id, topic_id, original_name, stored_name, ext, mime, size_bytes,

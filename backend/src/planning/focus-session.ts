@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 
-import { UniqueConstraintError } from '../storage/errors'
-import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository'
+import { UniqueConstraintError } from '../storage/errors.js'
+import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository.js'
 
 export type FocusSessionStatus = 'running' | 'stopped'
 export type FocusSessionMode = 'work' | 'pause'

@@ -15,10 +15,10 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { createFocusSessions, type CancellationLimits } from './focus-session'
-import type { FocusSessionRepository } from './repository'
-import { handleStudyRequest, type SendJson } from './study-http'
-import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time'
+import { createFocusSessions, type CancellationLimits } from './focus-session.js'
+import type { FocusSessionRepository } from './repository.js'
+import { handleStudyRequest, type SendJson } from './study-http.js'
+import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time.js'
 
 export {
   FocusSessionError,
@@ -29,7 +29,7 @@ export {
   isFocusSessionMode,
   listOwnedFocusHistory,
   mintFocusCredentials,
-} from './focus-session'
+} from './focus-session.js'
 
 export type {
   CancellationLimits,
@@ -43,11 +43,11 @@ export type {
   FocusSessionStore,
   RunningFocusSession,
   StoppedFocusSession,
-} from './focus-session'
+} from './focus-session.js'
 
-export { MemoryFocusSessionRepository } from './memory-repository'
-export type { FocusSessionRepository, FocusSessionRow } from './repository'
-export { MemoryStudyTimeRepository } from './study-time'
+export { MemoryFocusSessionRepository } from './memory-repository.js'
+export type { FocusSessionRepository, FocusSessionRow } from './repository.js'
+export { MemoryStudyTimeRepository } from './study-time.js'
 
 export const planningCommands = [
   'ProposeWeek',

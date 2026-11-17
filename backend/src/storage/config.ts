@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 
-import { defaultSqlitePath } from './paths'
+import { defaultSqlitePath } from './paths.js'
 
 export type DatabaseConfig = {
   driver: 'sqlite'

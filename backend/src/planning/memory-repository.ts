@@ -1,5 +1,5 @@
-import { UniqueConstraintError } from '../storage/errors'
-import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository'
+import { UniqueConstraintError } from '../storage/errors.js'
+import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository.js'
 
 function cancellationKey(sessionId: string, capabilityHash: string): string {
   return `${sessionId}\0${capabilityHash}`

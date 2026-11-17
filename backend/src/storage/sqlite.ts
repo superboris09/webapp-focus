@@ -2,8 +2,8 @@ import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { UniqueConstraintError } from './errors'
-import type { ForeignKeyControl, SqlDatabase, SqlRow, SqlValue } from './sql'
+import { UniqueConstraintError } from './errors.js'
+import type { ForeignKeyControl, SqlDatabase, SqlRow, SqlValue } from './sql.js'
 
 const BUSY_TIMEOUT_MS = 5000
 

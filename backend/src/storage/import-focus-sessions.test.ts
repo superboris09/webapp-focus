@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { SqliteAccountRepository } from '../identity/sqlite-repository'
-import type { FocusSessionRepository } from '../planning/repository'
-import { SqliteFocusSessionRepository } from '../planning/sqlite-repository'
-import { importLegacyFocusSessions } from './import-focus-sessions'
-import { migrate } from './migrate'
-import { migrationsDirectory } from './paths'
-import { openSqliteDatabase, type SqliteDatabase } from './sqlite'
+import { SqliteAccountRepository } from '../identity/sqlite-repository.js'
+import type { FocusSessionRepository } from '../planning/repository.js'
+import { SqliteFocusSessionRepository } from '../planning/sqlite-repository.js'
+import { importLegacyFocusSessions } from './import-focus-sessions.js'
+import { migrate } from './migrate.js'
+import { migrationsDirectory } from './paths.js'
+import { openSqliteDatabase, type SqliteDatabase } from './sqlite.js'
 
 function withDatabase(run: (db: SqliteDatabase, directory: string) => void): void {
   const directory = mkdtempSync(join(tmpdir(), 'import-focus-'))

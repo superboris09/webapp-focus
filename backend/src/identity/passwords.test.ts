@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { hashPassword, verifyPassword } from './passwords'
+import { hashPassword, verifyPassword } from './passwords.js'
 
 describe('passwords', () => {
   it('stores a scrypt hash that is not the password', async () => {

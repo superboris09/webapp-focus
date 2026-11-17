@@ -1,6 +1,6 @@
-import { optionalInteger, optionalText, requiredInteger, requiredText } from '../storage/rows'
-import type { SqlDatabase, SqlRow } from '../storage/sql'
-import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository'
+import { optionalInteger, optionalText, requiredInteger, requiredText } from '../storage/rows.js'
+import type { SqlDatabase, SqlRow } from '../storage/sql.js'
+import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository.js'
 
 const COLUMNS = `
   id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash

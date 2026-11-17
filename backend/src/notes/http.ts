@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { isUuid, type DocumentFilter } from './domain'
-import type { FilePayload, LibraryResult } from './library'
-import type { NotesService } from './service'
+import { isUuid, type DocumentFilter } from './domain.js'
+import type { FilePayload, LibraryResult } from './library.js'
+import type { NotesService } from './service.js'
 
 const MAX_BODY_BYTES = 16 * 1024
 const DOCUMENT_ACTION = /^\/api\/notes\/documents\/([^/]+)(?:\/(file|thumb|progress|share))?$/

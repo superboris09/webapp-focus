@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { SqliteAccountRepository } from '../identity/sqlite-repository'
-import { migrate } from '../storage/migrate'
-import { migrationsDirectory } from '../storage/paths'
-import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite'
+import { SqliteAccountRepository } from '../identity/sqlite-repository.js'
+import { migrate } from '../storage/migrate.js'
+import { migrationsDirectory } from '../storage/paths.js'
+import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite.js'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -17,9 +17,9 @@ import {
   mintFocusCredentials,
   type FocusSessionMode,
   type FocusSessionStore,
-} from './focus-session'
-import { MemoryFocusSessionRepository } from './memory-repository'
-import { SqliteFocusSessionRepository } from './sqlite-repository'
+} from './focus-session.js'
+import { MemoryFocusSessionRepository } from './memory-repository.js'
+import { SqliteFocusSessionRepository } from './sqlite-repository.js'
 
 const start = new Date('2026-01-01T00:00:00.000Z')
 

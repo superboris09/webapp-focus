@@ -11,11 +11,11 @@ import {
   resetLibreOfficeGate,
   setLibreOfficeGate,
   versionAtLeast,
-} from './libreoffice'
-import { MemoryNoteRepository } from './repository'
-import { openNotesService } from './service'
-import { createDefaultTools, versionProbeFromExec, type CommandExecutor } from './tools'
-import { pdfBytes, pngBytes, STUDENT_A, uploadParts, zipStored } from './test-support'
+} from './libreoffice.js'
+import { MemoryNoteRepository } from './repository.js'
+import { openNotesService } from './service.js'
+import { createDefaultTools, versionProbeFromExec, type CommandExecutor } from './tools.js'
+import { pdfBytes, pngBytes, STUDENT_A, uploadParts, zipStored } from './test-support.js'
 
 describe('LibreOffice version gate', () => {
   const roots: string[] = []

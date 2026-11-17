@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { parseLogin, parseSignup } from './fields'
+import { parseLogin, parseSignup } from './fields.js'
 
 const signup = {
   username: 'ada_lovelace',
