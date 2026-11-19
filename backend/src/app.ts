@@ -7,7 +7,7 @@
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Accounts, login sessions, focus sessions, note metadata, and brain dump items are repositories.
+ * Accounts, login sessions, focus sessions, note metadata, brain dump items, and check-ins are repositories.
  * SQL stays in the storage adapters. A focus session started with a session cookie belongs
  * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
@@ -15,6 +15,8 @@
 
 import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
 import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
+import { createCheckIn } from './check-in/index.js'
+import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
 import { createIdentity } from './identity/index.js'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
 import { createNotes } from './notes/index.js'
@@ -37,6 +39,7 @@ export function createApp(db: SqlDatabase) {
     planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
     notes,
+    checkIn: createCheckIn(new SqliteCheckInRepository(db)),
     brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
       save(studentId, text) {
         return saveThoughtAsNote(

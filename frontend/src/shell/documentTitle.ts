@@ -5,6 +5,7 @@ const TITLES: Record<string, string> = {
   '/focus': 'Timer · Focus',
   '/notes': 'Notes · Focus',
   '/brain-dump': 'Brain dump · Focus',
+  '/check-in': 'Check-in · Focus',
   '/signup': 'Sign up · Focus',
   '/login': 'Log in · Focus',
   '/terms': 'Terms · Focus',
@@ -13,6 +14,7 @@ const TITLES: Record<string, string> = {
 }
 
 export function documentTitle(pathname: string) {
+  if (pathname === '/check-in/insights') return 'Check-in insights · Focus'
   if (pathname === '/notes' || pathname.startsWith('/notes/')) return 'Notes · Focus'
   if (pathname.startsWith('/share/n/')) return 'Shared note · Focus'
   return TITLES[pathname] ?? 'Page not found · Focus'

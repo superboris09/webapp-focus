@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import TimerPrompt from '../check-in/TimerPrompt'
+import { suggestedClock } from '../check-in/model'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import AnalogClock from './AnalogClock'
@@ -23,6 +25,7 @@ import { readFocusSession, startFocusSession, stopFocusSession, type SessionMode
 import { TimerRun, type TimerRunSnapshot } from './timerRun'
 import SessionTimelapse from './SessionTimelapse'
 import './timer.css'
+import '../check-in/checkIn.css'
 
 type Phase = 'idle' | 'running' | 'paused' | 'finished'
 
@@ -58,16 +61,23 @@ function unsaved(save: SaveState) {
   return save === 'running-local' || save === 'stopped-local' || save === 'finished-local'
 }
 
+function initialClock() {
+  const suggested = suggestedClock(new URLSearchParams(window.location.search).get('minutes'))
+  if (!suggested) return { hours: '0', minutes: '30', seconds: '0', total: 30 * 60, suggestedMinutes: null as number | null }
+  return { ...suggested, suggestedMinutes: suggested.total / 60 }
+}
+
 export default function TimerPage() {
+  const [clock] = useState(initialClock)
   const [analog, setAnalog] = useState(
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
   const [mode, setMode] = useState<SessionMode>('work')
-  const [hours, setHours] = useState('0')
-  const [minutes, setMinutes] = useState('30')
-  const [seconds, setSeconds] = useState('0')
-  const [duration, setDuration] = useState(30 * 60)
-  const [remaining, setRemaining] = useState(30 * 60)
+  const [hours, setHours] = useState(clock.hours)
+  const [minutes, setMinutes] = useState(clock.minutes)
+  const [seconds, setSeconds] = useState(clock.seconds)
+  const [duration, setDuration] = useState(clock.total)
+  const [remaining, setRemaining] = useState(clock.total)
   const [phase, setPhase] = useState<Phase>('idle')
   const [save, setSave] = useState<SaveState>('idle')
   const [runId, setRunId] = useState(0)
@@ -384,6 +394,7 @@ export default function TimerPage() {
                 </p>
               ) : null}
             </fieldset>
+            <TimerPrompt timerBusy={phase !== 'idle'} suggestedMinutes={clock.suggestedMinutes} />
             <div className="timer-actions">
               <button
                 type="button"
