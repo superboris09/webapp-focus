@@ -14,6 +14,8 @@ import SharePage from '../notes/SharePage'
 import ContactPage from '../public/ContactPage'
 import IntroPage from '../public/IntroPage'
 import TermsPage from '../public/TermsPage'
+import { FocusTimerProvider } from '../focus/FocusTimerProvider'
+import { TransitionProvider } from '../transition/TransitionLayer'
 import { documentTitle } from './documentTitle'
 import NotFoundPage from './NotFoundPage'
 import { useScrollRestoration } from './useScrollRestoration'
@@ -37,8 +39,9 @@ export default function App() {
   }, [])
 
   return (
-    <>
-      <div id="app-content">
+    <FocusTimerProvider>
+      <TransitionProvider>
+        <div id="app-content">
         <Routes>
           <Route path="/" element={<IntroPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -59,8 +62,9 @@ export default function App() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </div>
-      <QuickCapture />
-    </>
+        </div>
+        <QuickCapture />
+      </TransitionProvider>
+    </FocusTimerProvider>
   )
 }

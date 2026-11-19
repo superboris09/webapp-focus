@@ -8,7 +8,7 @@
  *
  * Per-student data isolation is a rule of this process, not a second service.
  * Accounts, login sessions, focus sessions, note metadata, brain dump items, check-ins,
- * and weekly reflections are repositories.
+ * weekly reflections, and transition-warning preferences are repositories.
  * SQL stays in the storage adapters. A focus session started with a session cookie belongs
  * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
@@ -19,6 +19,8 @@ import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
 import { createCheckIn } from './check-in/index.js'
 import { createReflection } from './reflection/index.js'
 import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
+import { createTransitionWarnings } from './transition/index.js'
+import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
 import { createIdentity } from './identity/index.js'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
@@ -44,6 +46,7 @@ export function createApp(db: SqlDatabase) {
     notes,
     checkIn: createCheckIn(new SqliteCheckInRepository(db)),
     reflection: createReflection(new SqliteReflectionRepository(db)),
+    transitionWarnings: createTransitionWarnings(new SqliteTransitionRepository(db)),
     brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
       save(studentId, text) {
         return saveThoughtAsNote(

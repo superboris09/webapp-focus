@@ -38,6 +38,9 @@ export type TimerRunSnapshot = {
   deadlineMs: number
 }
 
+/** Matches the timer form: 99:59:59. */
+const MAX_RUN_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
+
 type Listener = (snapshot: TimerRunSnapshot) => void
 
 type OwedStop = {
@@ -137,6 +140,23 @@ export class TimerRun {
   sampleRemaining(now = this.now()) {
     this.remaining = remainingWholeSeconds(this.deadlineMs, now)
     return this.remaining
+  }
+
+  /**
+   * Move the client deadline later, after the server has accepted the session.
+   * Doing it earlier would be overwritten when the response arrives, so this
+   * refuses until then. It does not start a second session.
+   */
+  extend(extraSeconds: number, listener: Listener): boolean {
+    if (!this.mounted || this.phase !== 'running' || !this.accepted) return false
+    if (!Number.isInteger(extraSeconds) || extraSeconds < 1) return false
+    const now = this.now()
+    const left = remainingWholeSeconds(this.deadlineMs, now)
+    if (left < 1 || left + extraSeconds > MAX_RUN_SECONDS) return false
+    this.deadlineMs += extraSeconds * 1000
+    this.remaining = remainingWholeSeconds(this.deadlineMs, now)
+    this.emit(listener)
+    return true
   }
 
   /**

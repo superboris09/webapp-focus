@@ -123,6 +123,13 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
+  if (pathname === '/api/transition-warnings') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.transitionWarnings.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
   if (pathname === '/api/weekly-reflection') {
     const studentId = await authenticatedStudent(application, req, res)
     if (studentId === null) return
