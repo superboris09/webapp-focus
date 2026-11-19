@@ -123,6 +123,13 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
     return
   }
 
+  if (pathname === '/api/check-ins') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.checkIn.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
   if (pathname === '/api/brain-dump' || pathname.startsWith('/api/brain-dump/')) {
     const studentId = await authenticatedStudent(application, req, res)
     if (studentId === null) return

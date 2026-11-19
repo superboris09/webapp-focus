@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import BrainDumpPage from '../brain-dump/BrainDumpPage'
+import CheckInPage from '../check-in/CheckInPage'
 import QuickCapture from '../brain-dump/QuickCapture'
 import DashboardPage from '../dashboard/DashboardPage'
 import PerformancePage from '../insights/ui/PerformancePage'
@@ -41,6 +42,8 @@ export default function App() {
           <Route path="/" element={<IntroPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/brain-dump" element={<BrainDumpPage />} />
+          <Route path="/check-in" element={<CheckInPage />} />
+          <Route path="/check-in/insights" element={<CheckInPage view="insights" />} />
           <Route path="/performance" element={<PerformancePage />} />
           <Route path="/timer" element={<TimerPage />} />
           <Route path="/focus" element={<TimerPage />} />

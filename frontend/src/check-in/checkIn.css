@@ -1,0 +1,384 @@
+.check-in {
+  width: min(100% - 2rem, 44rem);
+  margin-inline: auto;
+  padding: 2rem 0 4rem;
+}
+
+.check-in h1 {
+  max-width: none;
+  margin: 0.2rem 0 0.45rem;
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+}
+
+.check-in h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3vw, 2rem);
+}
+
+.check-in-lead,
+.check-in-hint,
+.check-in-fit,
+.check-in-caption {
+  max-width: 38rem;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.check-in-lead {
+  font-size: 1.12rem;
+}
+
+.check-in-note,
+.check-in-banner,
+.check-in-alert,
+.check-in-held,
+.check-in-prompt {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 6px;
+}
+
+.check-in-note,
+.check-in-banner,
+.check-in-prompt {
+  background: var(--moss-wash);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.check-in-banner,
+.check-in-held,
+.check-in-prompt {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.check-in-alert,
+.check-in-held {
+  background: var(--clay-wash);
+  border: 1px solid var(--clay);
+  color: var(--ink);
+}
+
+.check-in-note p,
+.check-in-alert p,
+.check-in-held p,
+.check-in-banner p,
+.check-in-prompt p {
+  margin: 0;
+}
+
+.check-in-form,
+.check-in-suggestion,
+.check-in-block {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 1.35rem;
+}
+
+.check-in-form legend {
+  margin: 0 0 0.15rem;
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.check-in-form > label {
+  font-weight: 600;
+}
+
+.check-in-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check-in-choices legend {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+.check-in-choices.is-mood {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+
+.check-in-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 1.05rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.check-in-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check-in-choice:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.check-in-choice:has(input:checked) {
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+
+.check-in-choice:hover {
+  background: var(--moss-wash);
+}
+
+.check-in-choice:has(input:checked):hover {
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+
+.check-in-note-field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: 400 1.05rem/1.45 var(--font-body);
+}
+
+.check-in-note-field:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.check-in-actions,
+.check-in-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.check-in-suggestion {
+  padding: 0.95rem 1rem 1rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.check-in-kicker {
+  margin: 0;
+  color: var(--clay);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.check-in-tasks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-in-tasks li {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.check-in-tasks p {
+  margin: 0;
+}
+
+.check-in-section {
+  margin-top: 2rem;
+}
+
+.check-in-empty {
+  padding: 1.4rem 0.2rem 0.4rem;
+}
+
+.check-in-empty h2 {
+  margin: 0 0 0.4rem;
+}
+
+.check-in-empty p {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--ink-soft);
+}
+
+.check-in-table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+}
+
+.check-in-table caption {
+  margin: 0 0 0.55rem;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.check-in-table th,
+.check-in-table td {
+  padding: 0.6rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
+
+.check-in-table thead th {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.check-in-count {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+.check-in-meter {
+  display: block;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.check-in-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 180ms ease;
+}
+
+.check-in-meter > span.is-low { background: var(--clay); }
+.check-in-meter > span.is-okay { background: var(--wash-clay); }
+.check-in-meter > span.is-great { background: var(--moss); }
+
+.check-in-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+}
+
+.check-in-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.check-in-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+}
+
+.check-in-swatch.is-low { background: var(--clay); }
+.check-in-swatch.is-okay { background: var(--wash-clay); }
+.check-in-swatch.is-great { background: var(--moss); }
+
+.check-in-recent {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-in-recent li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.check-in-recent p {
+  margin: 0;
+}
+
+.check-in-recent time,
+.check-in-recent .check-in-note-line {
+  color: var(--ink-soft);
+}
+
+.check-in-sessions {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-in-sessions li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.check-in-setting {
+  margin-top: 1.5rem;
+}
+
+.timer-dock .check-in-prompt {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-in-meter > span {
+    transition: none;
+  }
+}
+
+html.reduce-motion .check-in-meter > span {
+  transition: none;
+}
+
+@media (max-width: 640px) {
+  .check-in {
+    padding-top: 1.25rem;
+  }
+
+  .check-in-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .check-in-actions .button,
+  .check-in-prompt-actions .button,
+  .check-in-banner .button,
+  .check-in-held .button {
+    flex: 1 1 100%;
+  }
+}
