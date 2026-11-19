@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import BrainDumpPage from '../brain-dump/BrainDumpPage'
+import QuickCapture from '../brain-dump/QuickCapture'
 import DashboardPage from '../dashboard/DashboardPage'
 import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
@@ -33,21 +35,27 @@ export default function App() {
   }, [])
 
   return (
-    <Routes>
-      <Route path="/" element={<IntroPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
-      <Route path="/performance" element={<PerformancePage />} />
-      <Route path="/timer" element={<TimerPage />} />
-      <Route path="/focus" element={<TimerPage />} />
-      <Route path="/notes" element={<NotesPage />}>
-        <Route path="d/:documentId" element={null} />
-      </Route>
-      <Route path="/share/n/:token" element={<SharePage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/terms" element={<TermsPage />} />
-      <Route path="/contact" element={<ContactPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <>
+      <div id="app-content">
+        <Routes>
+          <Route path="/" element={<IntroPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/brain-dump" element={<BrainDumpPage />} />
+          <Route path="/performance" element={<PerformancePage />} />
+          <Route path="/timer" element={<TimerPage />} />
+          <Route path="/focus" element={<TimerPage />} />
+          <Route path="/notes" element={<NotesPage />}>
+            <Route path="d/:documentId" element={null} />
+          </Route>
+          <Route path="/share/n/:token" element={<SharePage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </div>
+      <QuickCapture />
+    </>
   )
 }

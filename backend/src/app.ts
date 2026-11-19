@@ -7,12 +7,14 @@
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Accounts, login sessions, focus sessions, and note metadata are repositories.
+ * Accounts, login sessions, focus sessions, note metadata, and brain dump items are repositories.
  * SQL stays in the storage adapters. A focus session started with a session cookie belongs
  * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
+import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
+import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
 import { createIdentity } from './identity/index.js'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
 import { createNotes } from './notes/index.js'
@@ -25,6 +27,7 @@ import type { SqlDatabase } from './storage/sql.js'
 
 /** Modules composed into the single application. */
 export function createApp(db: SqlDatabase) {
+  const notes = createNotes(new SqliteNoteRepository(db))
   return {
     identity: {
       name: 'identity' as const,
@@ -33,7 +36,19 @@ export function createApp(db: SqlDatabase) {
     },
     planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
-    notes: createNotes(new SqliteNoteRepository(db)),
+    notes,
+    brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
+      save(studentId, text) {
+        return saveThoughtAsNote(
+          (ownerId, headers, stream) => notes.uploadDocuments(ownerId, headers, stream),
+          studentId,
+          text,
+        )
+      },
+      async remove(studentId, documentId) {
+        await notes.deleteDocument(studentId, documentId)
+      },
+    }),
   }
 }
 

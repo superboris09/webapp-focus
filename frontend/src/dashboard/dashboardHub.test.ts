@@ -19,6 +19,7 @@ describe('dashboard access', () => {
     expect(documentTitle('/dashboard')).toBe('Dashboard · Focus')
     expect(documentTitle('/timer')).toBe('Timer · Focus')
     expect(documentTitle('/notes')).toBe('Notes · Focus')
+    expect(documentTitle('/brain-dump')).toBe('Brain dump · Focus')
     expect(documentTitle('/notes/d/lecture')).toBe('Notes · Focus')
     expect(documentTitle('/share/n/token')).toBe('Shared note · Focus')
     expect(documentTitle('/performance')).toBe('Performance (sample) · Focus')
@@ -43,6 +44,7 @@ describe('feature menu', () => {
       'performance',
       'timetable',
       'notes',
+      'brain-dump',
       'quiz',
       'chat',
     ])
@@ -51,6 +53,7 @@ describe('feature menu', () => {
       'Performance',
       'Timetable',
       'Notes',
+      'Brain dump',
       'Quiz',
       'Chat',
     ])
@@ -71,6 +74,17 @@ describe('feature menu', () => {
       label: 'Notes',
       available: true,
       href: '/notes',
+    })
+    expect(FEATURE_MENU.find((item) => item.id === 'brain-dump')).toEqual({
+      id: 'brain-dump',
+      label: 'Brain dump',
+      available: true,
+      href: '/brain-dump',
+    })
+    expect(applyFeatureInput('brain-dump', { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'brain-dump',
+      navigateTo: '/brain-dump',
+      soon: false,
     })
     const locked = ['timetable', 'quiz', 'chat']
     expect(
