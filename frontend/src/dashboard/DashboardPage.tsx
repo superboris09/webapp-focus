@@ -1,8 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import { readMode } from '../brain-dump/client'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
+import { fetchWeek } from '../reflection/client'
+import { loadReflectionNudge, type NudgeDecision } from '../reflection/nudge'
+import { writeDismissedWeek } from '../reflection/guestStore'
 import SiteHeader from '../shell/SiteHeader'
+import '../reflection/reflection.css'
 import PuppyCompanion from './PuppyCompanion'
 import {
   FEATURE_MENU,
@@ -20,10 +25,33 @@ export default function DashboardPage() {
   const [focusId, setFocusId] = useState(INITIAL_FEATURE_ID)
   const [soonId, setSoonId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [nudge, setNudge] = useState<NudgeDecision | null>(null)
+  const [nudgeNote, setNudgeNote] = useState('')
   const [look, setLook] = useState(0)
   const optionRefs = useRef(new Map<string, HTMLButtonElement>())
   const eyeRef = useRef<SVGCircleElement>(null)
   const noticeTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    void loadReflectionNudge({
+      nowMs: Date.now(),
+      timeZone,
+      storage: localStorage,
+      readMode,
+      savedOnAccount: async (weekStart, zone) => {
+        const loaded = await fetchWeek(weekStart, zone)
+        if (!loaded.ok) return null
+        return loaded.summary.reflection !== null
+      },
+    }).then((next) => {
+      if (active) setNudge(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     const node = optionRefs.current.get(focusId)
@@ -102,6 +130,22 @@ export default function DashboardPage() {
             <p className="select-kicker">A paper hour</p>
             <h1 className="select-title">Focus</h1>
             <p className="select-subtitle">Stay with one quiet hour.</p>
+            {nudge?.show ? (
+              <div className="reflection-nudge">
+                <p>This week’s reflection is still open. It takes about two minutes.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const wrote = writeDismissedWeek(localStorage, nudge.weekStart)
+                    setNudge({ ...nudge, show: false })
+                    if (!wrote.ok) setNudgeNote('This browser could not remember that. It may show again after a reload.')
+                  }}
+                >
+                  Not now
+                </button>
+              </div>
+            ) : null}
+            {nudgeNote ? <p className="reflection-nudge">{nudgeNote}</p> : null}
             <div
               className="select-menu"
               role="listbox"
@@ -158,6 +202,7 @@ export default function DashboardPage() {
                         </span>
                       ) : null}
                       {locked ? <span className="sr-only">, coming later</span> : null}
+                      {item.id === 'reflection' && nudge?.show ? <span className="select-badge">This week</span> : null}
                       {soonId === item.id ? (
                         <span className="select-soon" aria-hidden="true">
                           soon

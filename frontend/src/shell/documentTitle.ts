@@ -6,6 +6,7 @@ const TITLES: Record<string, string> = {
   '/notes': 'Notes · Focus',
   '/brain-dump': 'Brain dump · Focus',
   '/check-in': 'Check-in · Focus',
+  '/reflection': 'Weekly reflection · Focus',
   '/signup': 'Sign up · Focus',
   '/login': 'Log in · Focus',
   '/terms': 'Terms · Focus',

@@ -41,6 +41,7 @@ describe('migrations', () => {
       '0006_note_study.sql',
       '0007_brain_dump.sql',
       '0008_check_ins.sql',
+      '0009_weekly_reflections.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -60,6 +61,7 @@ describe('migrations', () => {
         '0006_note_study',
         '0007_brain_dump',
         '0008_check_ins',
+        '0009_weekly_reflections',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -73,6 +75,7 @@ describe('migrations', () => {
           '0006_note_study',
           '0007_brain_dump',
           '0008_check_ins',
+          '0009_weekly_reflections',
         ],
       )
 
@@ -96,6 +99,7 @@ describe('migrations', () => {
         'note_topics',
         'notes',
         'schema_migrations',
+        'weekly_reflections',
       ])
 
       assert.equal(db.get('PRAGMA foreign_keys')?.foreign_keys, 1)

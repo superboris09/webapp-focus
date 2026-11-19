@@ -19,6 +19,7 @@ export const FEATURE_MENU: FeatureOption[] = [
   { id: 'notes', label: 'Notes', available: true, href: '/notes' },
   { id: 'brain-dump', label: 'Brain dump', available: true, href: '/brain-dump' },
   { id: 'check-in', label: 'Check-in', available: true, href: '/check-in' },
+  { id: 'reflection', label: 'Weekly reflection', available: true, href: '/reflection' },
   { id: 'quiz', label: 'Quiz', available: false, href: '' },
   { id: 'chat', label: 'Chat', available: false, href: '' },
 ]
