@@ -21,6 +21,7 @@ describe('dashboard access', () => {
     expect(documentTitle('/notes')).toBe('Notes · Focus')
     expect(documentTitle('/brain-dump')).toBe('Brain dump · Focus')
     expect(documentTitle('/check-in')).toBe('Check-in · Focus')
+    expect(documentTitle('/reflection')).toBe('Weekly reflection · Focus')
     expect(documentTitle('/check-in/insights')).toBe('Check-in insights · Focus')
     expect(documentTitle('/notes/d/lecture')).toBe('Notes · Focus')
     expect(documentTitle('/share/n/token')).toBe('Shared note · Focus')
@@ -48,6 +49,7 @@ describe('feature menu', () => {
       'notes',
       'brain-dump',
       'check-in',
+      'reflection',
       'quiz',
       'chat',
     ])
@@ -58,6 +60,7 @@ describe('feature menu', () => {
       'Notes',
       'Brain dump',
       'Check-in',
+      'Weekly reflection',
       'Quiz',
       'Chat',
     ])
@@ -99,6 +102,17 @@ describe('feature menu', () => {
     expect(applyFeatureInput('check-in', { type: 'key', key: 'Enter' })).toEqual({
       focusId: 'check-in',
       navigateTo: '/check-in',
+      soon: false,
+    })
+    expect(FEATURE_MENU.find((item) => item.id === 'reflection')).toEqual({
+      id: 'reflection',
+      label: 'Weekly reflection',
+      available: true,
+      href: '/reflection',
+    })
+    expect(applyFeatureInput('reflection', { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'reflection',
+      navigateTo: '/reflection',
       soon: false,
     })
     const locked = ['timetable', 'quiz', 'chat']

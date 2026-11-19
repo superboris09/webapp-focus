@@ -441,7 +441,12 @@ export function sessionsCaption(source: 'server' | 'visit' | 'unavailable'): str
   return 'Focus sessions could not be loaded, so those counts are left out.'
 }
 
-function energyForSession(session: FocusPoint, checkIns: readonly CheckIn[]): Energy | null {
+/**
+ * The latest check-in that can claim a work session.
+ * The session must start at or after that check-in, and within 4 hours.
+ * A later check-in wins when both are in range. Exactly 4 hours still counts.
+ */
+export function energyForSession(session: FocusPoint, checkIns: readonly CheckIn[]): Energy | null {
   if (session.mode !== 'work' || session.elapsedSeconds <= 0) return null
   const started = Date.parse(session.startedAt)
   if (Number.isNaN(started)) return null
