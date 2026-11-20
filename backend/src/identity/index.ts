@@ -7,7 +7,8 @@
  * Accounts and login sessions are stored through repositories. The process
  * default is SQLite. Passwords are scrypt hashes. The session is an httpOnly,
  * SameSite=Lax cookie. The raw token is not stored; the repository keeps its
- * SHA-256 hash.
+ * SHA-256 hash. Failed sign-ins and sign-up attempts are counted in SQLite
+ * so a restart does not clear a lockout.
  */
 
 export { IdentityError, createIdentity, malformedAccountRequest } from './accounts.js'

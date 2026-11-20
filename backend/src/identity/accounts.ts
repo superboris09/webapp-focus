@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 import { UniqueConstraintError } from '../storage/errors.js'
+import { rateLimitMessage } from './auth-limits.js'
+import { unlimitedAuthRateLimiter, type AuthRateLimiter } from './auth-rate-limit.js'
 import { INVALID_MESSAGE, parseLogin, parseSignup, type SignupInput } from './fields.js'
 import { hashPassword, verifyPassword } from './passwords.js'
 import type { AccountRecord, AccountRepository, SessionRepository } from './repository.js'
@@ -21,16 +23,21 @@ export type AuthResult = {
   setCookie: string
 }
 
-export type AccountErrorCode = 'invalid' | 'unauthenticated'
+export type AccountErrorCode = 'invalid' | 'unauthenticated' | 'rate_limited'
+
+export type AuthClient = {
+  ip: string
+}
 
 export class IdentityError extends Error {
   readonly errors: Record<string, string>
 
   constructor(
-    readonly status: 400 | 401 | 409,
+    readonly status: 400 | 401 | 409 | 429,
     readonly code: AccountErrorCode,
     errors: Record<string, string>,
     message: string,
+    readonly retryAfterSeconds: number | null = null,
   ) {
     super(message)
     this.name = 'IdentityError'
@@ -45,8 +52,8 @@ export function malformedAccountRequest(): IdentityError {
 const dummyPasswordHash = hashPassword('not-a-student-password')
 
 export type IdentityService = {
-  signup(body: unknown, cookieHeader?: string): Promise<AuthResult>
-  login(body: unknown, cookieHeader?: string): Promise<AuthResult>
+  signup(body: unknown, cookieHeader?: string, client?: AuthClient): Promise<AuthResult>
+  login(body: unknown, cookieHeader?: string, client?: AuthClient): Promise<AuthResult>
   logout(cookieHeader: string | undefined): void
   currentStudent(cookieHeader: string | undefined): StudentView | null
   requireStudent(cookieHeader: string | undefined): StudentView
@@ -58,13 +65,17 @@ export type IdentityService = {
  * Signup, login, and the session cookie. Passwords stay scrypt hashes.
  * This module does not talk to the database; the repositories do.
  */
-export function createIdentity(accounts: AccountRepository, sessions: SessionRepository): IdentityService {
+export function createIdentity(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  limits: AuthRateLimiter = unlimitedAuthRateLimiter,
+): IdentityService {
   return {
-    signup(body, cookieHeader) {
-      return signup(accounts, sessions, body, cookieHeader)
+    signup(body, cookieHeader, client) {
+      return signup(accounts, sessions, limits, body, cookieHeader, client)
     },
-    login(body, cookieHeader) {
-      return login(accounts, sessions, body, cookieHeader)
+    login(body, cookieHeader, client) {
+      return login(accounts, sessions, limits, body, cookieHeader, client)
     },
     logout(cookieHeader) {
       logout(sessions, cookieHeader)
@@ -83,9 +94,15 @@ export function createIdentity(accounts: AccountRepository, sessions: SessionRep
 async function signup(
   accounts: AccountRepository,
   sessions: SessionRepository,
+  limits: AuthRateLimiter,
   body: unknown,
   cookieHeader?: string,
+  client?: AuthClient,
 ): Promise<AuthResult> {
+  // Every signup attempt counts, including a body that fails the field checks.
+  const decision = limits.beginSignup(clientIp(client))
+  if (decision.limited) throw tooManyAttempts(decision.retryAfterSeconds)
+
   const parsed = parseSignup(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
 
@@ -124,11 +141,18 @@ async function signup(
 async function login(
   accounts: AccountRepository,
   sessions: SessionRepository,
+  limits: AuthRateLimiter,
   body: unknown,
   cookieHeader?: string,
+  client?: AuthClient,
 ): Promise<AuthResult> {
   const parsed = parseLogin(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
+
+  // A body that fails the field checks is not a password guess, so it was not counted.
+  const ip = clientIp(client)
+  const decision = limits.beginLogin(parsed.value.emailKey, ip)
+  if (decision.limited) throw tooManyAttempts(decision.retryAfterSeconds)
 
   const student = accounts.findByEmailKey(parsed.value.emailKey)
   const hash = student?.passwordHash ?? (await dummyPasswordHash)
@@ -137,7 +161,17 @@ async function login(
     throw new IdentityError(401, 'invalid', {}, LOGIN_FAILED)
   }
 
+  limits.recordLoginSuccess(parsed.value.emailKey, ip)
   return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader) }
+}
+
+function tooManyAttempts(retryAfterSeconds: number): IdentityError {
+  return new IdentityError(429, 'rate_limited', {}, rateLimitMessage(retryAfterSeconds), retryAfterSeconds)
+}
+
+function clientIp(client: AuthClient | undefined): string {
+  const ip = client?.ip.trim() ?? ''
+  return ip.length > 0 ? ip : 'unknown'
 }
 
 function logout(sessions: SessionRepository, cookieHeader: string | undefined): void {

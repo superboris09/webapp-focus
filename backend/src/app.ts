@@ -22,6 +22,7 @@ import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
 import { createTransitionWarnings } from './transition/index.js'
 import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
+import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
 import { createIdentity } from './identity/index.js'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
 import { createNotes } from './notes/index.js'
@@ -33,13 +34,16 @@ import { publicSite } from './public/index.js'
 import type { SqlDatabase } from './storage/sql.js'
 
 /** Modules composed into the single application. */
-export function createApp(db: SqlDatabase) {
+export function createApp(db: SqlDatabase, options?: { now?: () => number }) {
   const notes = createNotes(new SqliteNoteRepository(db))
+  const rateLimits = options?.now
+    ? createAuthRateLimiter(db, { now: options.now })
+    : createAuthRateLimiter(db)
   return {
     identity: {
       name: 'identity' as const,
       implemented: true as const,
-      ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db)),
+      ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db), rateLimits),
     },
     planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,

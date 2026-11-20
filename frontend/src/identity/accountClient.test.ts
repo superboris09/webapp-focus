@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import AccountSummary from './AccountSummary'
 import {
   INVALID_MESSAGE,
   LOGIN_UNAVAILABLE,
@@ -11,6 +14,7 @@ import {
   requestLogout,
   requestSignup,
   reviseAccount,
+  showsAccountAlert,
 } from './accountClient'
 import type { AccountInput } from './accountFields'
 
@@ -24,10 +28,10 @@ const validSignup = (): AccountInput => ({
 
 const ada = { id: 'student-1', username: 'ada', email: 'a@b.c' }
 
-function jsonResponse(status: number, body: unknown): Response {
+function jsonResponse(status: number, body: unknown, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }
 
@@ -229,5 +233,62 @@ describe('account client', () => {
 
     const signedIn = { state: 'authenticated' as const, errors: {}, message: '' }
     expect(reviseAccount(signedIn, {})).toEqual(signedIn)
+  })
+
+  it('shows a wait message when login is rate limited', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: { email: 'should not be shown' },
+      message: 'Too many attempts. Please try again later.',
+    }, { 'Retry-After': '900' }))
+
+    const result = await requestLogin('a@b.c', 'long-enough')
+
+    expect(result.state).toBe('limited')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe('Too many attempts. Please try again in 15 minutes.')
+    expect(result.message).not.toBe(LOGIN_UNAVAILABLE)
+    expect(showsAccountAlert(result)).toBe(true)
+    expect(showsAccountAlert(idleAccount)).toBe(false)
+  })
+
+  it('shows a wait message when signup is rate limited', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again later.',
+    }, { 'Retry-After': '60' }))
+
+    const result = await requestSignup(validSignup())
+
+    expect(result.state).toBe('limited')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe('Too many attempts. Please try again in 1 minute.')
+    expect(result.message).not.toBe(SIGNUP_UNAVAILABLE)
+  })
+
+  it('keeps the wait message while the fields change and uses the server message without Retry-After', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again in 2 minutes.',
+    }, { 'Retry-After': '120' }))
+    const fromHeader = await requestLogin('a@b.c', 'long-enough')
+    expect(fromHeader.message).toBe('Too many attempts. Please try again in 2 minutes.')
+    expect(reviseAccount(fromHeader, { email: 'Enter an email address.' })).toEqual(fromHeader)
+
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again in 2 minutes.',
+    }))
+    const fromBody = await requestSignup(validSignup())
+    expect(fromBody.message).toBe('Too many attempts. Please try again in 2 minutes.')
+
+    const html = renderToStaticMarkup(createElement(AccountSummary, { result: fromHeader }))
+    expect(html).toContain('form-alert')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Too many attempts. Please try again in 2 minutes.')
+    expect(renderToStaticMarkup(createElement(AccountSummary, { result: idleAccount }))).toBe('')
   })
 })

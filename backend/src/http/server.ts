@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { App } from '../app.js'
 import { IdentityError } from '../identity/index.js'
+import { clientAddress } from './client-address.js'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -33,9 +34,10 @@ class BodyError extends Error {
  * The browser calls these routes through the Vite dev proxy, so the
  * session cookie is same-origin. CORS does not allow credentials.
  */
-export function startHttpServer(application: App): Server {
+export function startHttpServer(application: App, options?: { trustProxyHops?: number }): Server {
+  const trustProxyHops = options?.trustProxyHops ?? 0
   return createServer((req, res) => {
-    void dispatch(application, req, res).catch((error: unknown) => {
+    void dispatch(application, req, res, trustProxyHops).catch((error: unknown) => {
       console.error('request failed', error)
       if (res.headersSent) {
         res.end()
@@ -46,7 +48,12 @@ export function startHttpServer(application: App): Server {
   })
 }
 
-async function dispatch(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function dispatch(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+  trustProxyHops: number,
+): Promise<void> {
   if (req.method === 'OPTIONS') {
     req.resume()
     writeCors(res)
@@ -73,7 +80,7 @@ async function dispatch(application: App, req: IncomingMessage, res: ServerRespo
   }
 
   if (pathname === '/api/signup' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/me') {
-    await dispatchAccount(application, pathname, req, res)
+    await dispatchAccount(application, pathname, req, res, trustProxyHops)
     return
   }
 
@@ -199,6 +206,7 @@ async function dispatchAccount(
   pathname: string,
   req: IncomingMessage,
   res: ServerResponse,
+  trustProxyHops: number,
 ): Promise<void> {
   if (pathname === '/api/me') {
     req.resume()
@@ -235,10 +243,11 @@ async function dispatchAccount(
   if (body === undefined) return
 
   try {
+    const client = { ip: clientAddress(req, trustProxyHops) }
     const result =
       pathname === '/api/signup'
-        ? await application.identity.signup(body, cookieHeader(req))
-        : await application.identity.login(body, cookieHeader(req))
+        ? await application.identity.signup(body, cookieHeader(req), client)
+        : await application.identity.login(body, cookieHeader(req), client)
     sendJson(res, pathname === '/api/signup' ? 201 : 200, result.student, result.setCookie)
   } catch (error) {
     writeIdentityError(res, error)
@@ -263,6 +272,9 @@ async function readAccountBody(
 
 function writeIdentityError(res: ServerResponse, error: unknown): void {
   if (!(error instanceof IdentityError)) throw error
+  if (error.retryAfterSeconds !== null) {
+    res.setHeader('Retry-After', String(error.retryAfterSeconds))
+  }
   sendJson(res, error.status, {
     error: error.code,
     errors: error.errors,

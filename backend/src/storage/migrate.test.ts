@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -43,6 +43,7 @@ describe('migrations', () => {
       '0008_check_ins.sql',
       '0009_weekly_reflections.sql',
       '0010_transition_warnings.sql',
+      '0011_auth_rate_limits.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -64,6 +65,7 @@ describe('migrations', () => {
         '0008_check_ins',
         '0009_weekly_reflections',
         '0010_transition_warnings',
+        '0011_auth_rate_limits',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -79,6 +81,7 @@ describe('migrations', () => {
           '0008_check_ins',
           '0009_weekly_reflections',
           '0010_transition_warnings',
+          '0011_auth_rate_limits',
         ],
       )
 
@@ -91,6 +94,7 @@ describe('migrations', () => {
         .map((row) => row.name)
       assert.deepEqual(tables, [
         'accounts',
+        'auth_rate_limits',
         'brain_dump_items',
         'check_ins',
         'focus_cancellations',
@@ -181,6 +185,32 @@ describe('migrations', () => {
           ),
         /FOREIGN KEY constraint failed/,
       )
+    })
+  })
+
+  it('adds auth rate limits to a database that already has the earlier migrations', () => {
+    withDatabase((db, directory) => {
+      const older = join(directory, 'older')
+      mkdirSync(older)
+      for (const name of readdirSync(migrationsDirectory)) {
+        if (name === '0011_auth_rate_limits.sql') continue
+        copyFileSync(join(migrationsDirectory, name), join(older, name))
+      }
+      const first = migrate(db, older)
+      assert.equal(first.includes('0011_auth_rate_limits'), false)
+      assert.equal(
+        db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'"),
+        undefined,
+      )
+
+      const second = migrate(db, migrationsDirectory)
+      assert.deepEqual(second, ['0011_auth_rate_limits'])
+      const table = db.get(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'",
+      )
+      assert.equal(table?.name, 'auth_rate_limits')
+      const again = migrate(db, migrationsDirectory)
+      assert.deepEqual(again, [])
     })
   })
 })
