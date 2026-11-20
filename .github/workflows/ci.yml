@@ -287,8 +287,8 @@ jobs:
         run: npm ci
 
       # --audit-level=high fails only for high or critical advisories.
-      # The known moderate DOMPurify advisory in the frontend is printed and
-      # does not fail this check. See the Checks section in the README.
+      # Moderate advisories are printed and do not fail this check.
+      # See the Checks section in the README.
       - name: Report high backend advisories
         working-directory: backend
         run: npm audit --audit-level=high
