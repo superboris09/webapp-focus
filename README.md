@@ -20,7 +20,7 @@ On a pull request, each row is one check. Green means it passed. Red means it fa
 | Backend: build and tests (Node 24) | The same backend checks on Node 24, the oldest version the backend allows. |
 | Frontend: build and tests (Node from .nvmrc) | Installs the frontend with the Node version in `.nvmrc`, checks the types, runs the tests, and builds the site. The frontend has no typecheck script, so this step runs `tsc --noEmit` on `tsconfig.app.json` and `tsconfig.node.json`. |
 | Frontend: build and tests (Node 24) | The same frontend checks on Node 24. |
-| Dependency advisories | Runs `npm audit --audit-level=high` in `backend/` and `frontend/`. Moderate advisories are printed and do not fail the check. That includes the known moderate DOMPurify advisory in the frontend. A high or critical advisory fails this check. |
+| Dependency advisories | Runs `npm audit --audit-level=high` in `backend/` and `frontend/`. Moderate advisories are printed and do not fail the check. A high or critical advisory fails this check. |
 
 npm downloads are cached from both `backend/package-lock.json` and `frontend/package-lock.json`. After these checks have run once, the repository settings can require them before a merge into `boris`.
 
