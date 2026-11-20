@@ -308,4 +308,24 @@ describe('TimerRun', () => {
     now.value = 30_040
     expect(run.shouldFinish(now.value)).toBe(true)
   })
+
+  it('extends only after the server has accepted the session', async () => {
+    const now = { value: 0 }
+    const { run, snapshots, hear, resolve } = harness(now)
+    run.begin(60, hear)
+    expect(run.extend(300, hear)).toBe(false)
+    expect(snapshots.at(-1)?.deadlineMs).toBe(60_000)
+    now.value = 1_000
+    resolve({ startedAt: new Date(1_000).toISOString(), durationSeconds: 60 })
+    await flush()
+    const accepted = snapshots.at(-1)?.deadlineMs
+    expect(accepted).toBe(61_000)
+    expect(run.extend(300, hear)).toBe(true)
+    expect(snapshots.at(-1)?.deadlineMs).toBe(61_000 + 300_000)
+    expect(run.sampleRemaining(now.value)).toBe(360)
+    expect(run.extend(0, hear)).toBe(false)
+    expect(run.extend(1.5, hear)).toBe(false)
+    run.end('stopped', hear)
+    expect(run.extend(300, hear)).toBe(false)
+  })
 })
