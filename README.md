@@ -8,6 +8,22 @@ A focus timer with student accounts. The frontend is a Vite app. The backend is 
 
 `backend/package.json` requires Node `>=24`. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
 
+## Checks
+
+GitHub Actions runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) when a pull request targets `boris`, when commits are pushed to `boris`, and when someone starts the workflow from the Actions tab.
+
+On a pull request, each row is one check. Green means it passed. Red means it failed: open the row and read the log before merging. A cancelled row means a newer commit started a fresh run, so read the newest one.
+
+| Check | How to read it |
+| --- | --- |
+| Backend: build and tests (Node from .nvmrc) | Installs the backend with the Node version in `.nvmrc`, checks the types, builds, and runs the tests. It then starts the built server on a temporary database, waits until `GET /api/health` returns `{"status":"ok"}`, stops the server, and checks that every migration file was applied to that new database. |
+| Backend: build and tests (Node 24) | The same backend checks on Node 24, the oldest version the backend allows. |
+| Frontend: build and tests (Node from .nvmrc) | Installs the frontend with the Node version in `.nvmrc`, checks the types, runs the tests, and builds the site. The frontend has no typecheck script, so this step runs `tsc --noEmit` on `tsconfig.app.json` and `tsconfig.node.json`. |
+| Frontend: build and tests (Node 24) | The same frontend checks on Node 24. |
+| Dependency advisories | Runs `npm audit --audit-level=high` in `backend/` and `frontend/`. Moderate advisories are printed and do not fail the check. That includes the known moderate DOMPurify advisory in the frontend. A high or critical advisory fails this check. |
+
+npm downloads are cached from both `backend/package-lock.json` and `frontend/package-lock.json`. After these checks have run once, the repository settings can require them before a merge into `boris`.
+
 ## Backend setup
 
 ```sh

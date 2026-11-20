@@ -1,0 +1,298 @@
+# Checks for pull requests into boris, pushes to boris, and manual runs.
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - boris
+  push:
+    branches:
+      - boris
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: "Backend: build and tests (${{ matrix.label }})"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Node from .nvmrc
+            source: nvmrc
+          - label: Node 24
+            source: node24
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install the Node version from .nvmrc
+        if: matrix.source == 'nvmrc'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install Node 24
+        if: matrix.source == 'node24'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Show the Node.js version
+        run: node --version
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Check backend types
+        working-directory: backend
+        run: npm run check
+
+      - name: Build the backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+
+      - name: Start the server and check a fresh database
+        working-directory: backend
+        run: |
+          set -euo pipefail
+
+          tmp="$(mktemp -d)"
+          db="$tmp/app.db"
+          log="$tmp/server.log"
+          pid=""
+
+          stop_server() {
+            if [ -z "${pid}" ]; then
+              return 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              wait "$pid" 2>/dev/null || true
+              pid=""
+              return 0
+            fi
+            kill -TERM "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.25
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+              echo "The server did not stop." >&2
+              kill -KILL "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+              pid=""
+              return 1
+            fi
+            set +e
+            wait "$pid"
+            status=$?
+            set -e
+            pid=""
+            return "$status"
+          }
+
+          finish() {
+            code=$?
+            stop_server || true
+            if [ "$code" -ne 0 ]; then
+              echo "----- server log -----" >&2
+              cat "$log" >&2 || true
+              exit "$code"
+            fi
+          }
+          trap finish EXIT
+
+          if [ -e "$db" ]; then
+            echo "The temporary database already existed before startup." >&2
+            exit 1
+          fi
+
+          export HOST="127.0.0.1"
+          export PORT="3001"
+          export SQLITE_PATH="$db"
+
+          node dist/main.js >"$log" 2>&1 &
+          pid=$!
+
+          deadline=$((SECONDS + 60))
+          healthy=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "The server stopped before it became healthy." >&2
+              exit 1
+            fi
+            if body="$(curl -fsS --max-time 2 "http://${HOST}:${PORT}/api/health" 2>/dev/null)"; then
+              if [ "$body" = '{"status":"ok"}' ]; then
+                healthy=1
+                break
+              fi
+              echo "Health response was: ${body}" >&2
+            fi
+            sleep 0.5
+          done
+
+          if [ "$healthy" -ne 1 ]; then
+            echo "GET /api/health did not return {\"status\":\"ok\"} within 60 seconds." >&2
+            exit 1
+          fi
+
+          echo "GET /api/health returned {\"status\":\"ok\"}."
+
+          if ! stop_server; then
+            echo "The server exited with an error after the health check." >&2
+            exit 1
+          fi
+
+          if [ ! -f "$db" ]; then
+            echo "The server did not create a database file." >&2
+            exit 1
+          fi
+
+          node --input-type=module <<'EOF'
+          import { readdirSync } from 'node:fs'
+          import { DatabaseSync } from 'node:sqlite'
+
+          const filename = process.env.SQLITE_PATH
+          if (!filename) {
+            console.error('SQLITE_PATH is not set.')
+            process.exit(1)
+          }
+
+          const db = new DatabaseSync(filename, { readOnly: true })
+          const rows = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all()
+          const applied = rows.map((row) => String(row.version)).sort()
+          const expected = readdirSync('migrations')
+            .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
+            .map((name) => name.slice(0, -'.sql'.length))
+            .sort()
+
+          const missing = expected.filter((version) => !applied.includes(version))
+          const extra = applied.filter((version) => !expected.includes(version))
+          if (expected.length === 0 || missing.length > 0 || extra.length > 0) {
+            console.error('Migrations on the fresh database do not match backend/migrations.')
+            console.error(`expected: ${expected.join(', ') || '(none)'}`)
+            console.error(`applied: ${applied.join(', ') || '(none)'}`)
+            process.exit(1)
+          }
+
+          console.log(`A fresh database applied ${applied.length} migrations: ${applied.join(', ')}`)
+          db.close()
+          EOF
+
+  frontend:
+    name: "Frontend: build and tests (${{ matrix.label }})"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Node from .nvmrc
+            source: nvmrc
+          - label: Node 24
+            source: node24
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install the Node version from .nvmrc
+        if: matrix.source == 'nvmrc'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install Node 24
+        if: matrix.source == 'node24'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Show the Node.js version
+        run: node --version
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # The frontend has no typecheck script. The root tsconfig only points at
+      # these two projects, and both already set noEmit.
+      - name: Check frontend types
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit -p tsconfig.app.json
+          npx tsc --noEmit -p tsconfig.node.json
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm run build
+
+  advisories:
+    name: Dependency advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install the Node version from .nvmrc
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # --audit-level=high fails only for high or critical advisories.
+      # The known moderate DOMPurify advisory in the frontend is printed and
+      # does not fail this check. See the Checks section in the README.
+      - name: Report high backend advisories
+        working-directory: backend
+        run: npm audit --audit-level=high
+
+      - name: Report high frontend advisories
+        working-directory: frontend
+        run: npm audit --audit-level=high
