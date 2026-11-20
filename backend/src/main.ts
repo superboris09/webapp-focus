@@ -1,4 +1,5 @@
 import { createApp } from './app.js'
+import { readTrustProxyHops } from './http/client-address.js'
 import { startHttpServer } from './http/server.js'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
 import { readDatabaseConfig } from './storage/config.js'
@@ -11,6 +12,7 @@ const host = process.env.HOST ?? '127.0.0.1'
 const port = Number(process.env.PORT ?? 3001)
 
 async function main(): Promise<void> {
+  const trustProxyHops = readTrustProxyHops(process.env)
   const config = readDatabaseConfig(process.env)
   const db = openSqliteDatabase(config.filename)
   migrate(db, migrationsDirectory)
@@ -27,7 +29,7 @@ async function main(): Promise<void> {
   // Probe LibreOffice and sweep orphan note folders before accepting requests.
   await application.notes.prepare()
 
-  const server = startHttpServer(application)
+  const server = startHttpServer(application, { trustProxyHops })
   server.on('error', (error) => {
     console.error(error)
     process.exit(1)

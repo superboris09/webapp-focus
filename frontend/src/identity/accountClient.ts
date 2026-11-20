@@ -4,8 +4,9 @@ import { loginErrors, signupErrors, type AccountInput } from './accountFields'
  * `submitting` means the field shape is acceptable and a request is in flight.
  * `authenticated` means the account service accepted the attempt and set a session.
  * `unavailable` means the service did not answer, so nothing was signed in or created.
+ * `limited` means the service asked the student to wait before trying again.
  */
-export type AccountState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'authenticated'
+export type AccountState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'authenticated' | 'limited'
 
 export type AccountResult = {
   state: AccountState
@@ -34,6 +35,13 @@ const SIGNUP_REJECTED = 'The account could not be created.'
 const ACCOUNT_TIMEOUT_MS = 15_000
 
 export const idleAccount: AccountResult = { state: 'idle', errors: {}, message: '' }
+
+const LIMITED_FALLBACK = 'Too many attempts. Please try again later.'
+
+/** The existing form alert shows invalid, unavailable, and limited results. */
+export function showsAccountAlert(result: AccountResult): boolean {
+  return result.state === 'invalid' || result.state === 'unavailable' || result.state === 'limited'
+}
 
 export function assessLogin(email: string, password: string): AccountResult {
   const errors = loginErrors(email, password)
@@ -102,7 +110,9 @@ export async function requestLogout(): Promise<boolean> {
 }
 
 export function reviseAccount(current: AccountResult, errors: Record<string, string>): AccountResult {
-  if (current.state === 'submitting' || current.state === 'authenticated') return current
+  if (current.state === 'submitting' || current.state === 'authenticated' || current.state === 'limited') {
+    return current
+  }
   if (current.state !== 'invalid' && current.state !== 'unavailable') return current
   if (Object.keys(errors).length === 0) return idleAccount
   return { state: 'invalid', errors, message: INVALID_MESSAGE }
@@ -134,6 +144,15 @@ async function postAccount(path: string, body: unknown, copy: FailureCopy): Prom
     const student = await readStudent(response)
     if (!student) return { state: 'unavailable', errors: {}, message: copy.unavailable }
     return { state: 'authenticated', errors: {}, message: '' }
+  }
+
+  if (response.status === 429) {
+    const failure = await readFailure(response)
+    return {
+      state: 'limited',
+      errors: {},
+      message: tooManyAttempts(response.headers.get('Retry-After'), failure.message),
+    }
   }
 
   if (response.status === 401) {
@@ -181,6 +200,23 @@ async function readBody(response: Response): Promise<unknown> {
   } catch {
     return undefined
   }
+}
+
+function tooManyAttempts(retryAfter: string | null, serverMessage: string): string {
+  const seconds = retryAfterSeconds(retryAfter)
+  if (seconds === null) return serverMessage || LIMITED_FALLBACK
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  const unit = minutes === 1 ? 'minute' : 'minutes'
+  return `Too many attempts. Please try again in ${minutes} ${unit}.`
+}
+
+function retryAfterSeconds(header: string | null): number | null {
+  if (header === null) return null
+  const text = header.trim()
+  if (!/^\d+$/.test(text)) return null
+  const seconds = Number(text)
+  if (!Number.isSafeInteger(seconds)) return null
+  return seconds
 }
 
 function fieldErrors(body: unknown): Record<string, string> {

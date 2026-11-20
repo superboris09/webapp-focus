@@ -45,10 +45,32 @@ The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET 
 | `DB_DRIVER` | `sqlite` is the default and the only implemented value. Any other value stops startup with an error that names the driver. |
 | `SQLITE_PATH` | Filesystem path of the SQLite database. Overrides `DATABASE_URL`. Relative paths are resolved from the process working directory. |
 | `DATABASE_URL` | Used when `SQLITE_PATH` is unset. A plain path, a `file:` URL, or a `sqlite:` URL such as `sqlite:///var/lib/app.db`. A `postgres:` URL is rejected while the driver is sqlite. |
+| `TRUST_PROXY` | How many reverse proxies sit in front of the app. Unset or `0` uses the connection address and ignores `X-Forwarded-For`. `1` trusts one proxy and uses the client address that proxy added. |
 
 When neither path is set, the file is `backend/data/app.db`. `backend/data/` is gitignored, so the database, its WAL sidecars, and the imported JSON file stay out of git.
 
 The SQLite adapter turns on `PRAGMA foreign_keys`, sets `PRAGMA journal_mode = WAL`, and sets a 5 second busy timeout. Those statements live only in the adapter.
+
+## Sign-in and sign-up limits
+
+Guessing a password, or creating a lot of accounts from one place, is slowed down. There is no password-change page.
+
+| What is limited | Default |
+| --- | --- |
+| Wrong password for one email from one address | 10 every 15 minutes |
+| Wrong password for one email, from every address together | 30 every 15 minutes |
+| Wrong password from one address, any email | 50 every 15 minutes |
+| Sign-up attempts from one address | 20 every hour |
+
+A correct password clears the count for that email and that address. The wider counts stay, so one success does not erase a burst of other wrong tries.
+
+The address is the connection the server sees. `X-Forwarded-For` is ignored unless `TRUST_PROXY` is set. A value further to the left than the trusted proxies is not used, so a caller cannot pretend to be someone else.
+
+A limited request gets HTTP 429, a `Retry-After` header, and `{ "error": "rate_limited", "errors": {}, "message": "Too many attempts. Please try again in 15 minutes." }`. The message does not say whether that email has an account. The login and sign-up pages show that same message in the existing form alert.
+
+The counts are stored in SQLite (`auth_rate_limits`, migration `0011_auth_rate_limits`). Restarting the app does not clear an active lockout. Expired rows are deleted, and the table is kept to 10,000 rows. The numbers above live in `backend/src/identity/auth-limits.ts`.
+
+A login that fails the field checks, such as a blank password, is not counted. A sign-up body that is JSON is counted even when the fields are wrong. A sign-up body that is not JSON is rejected as a bad request and is not counted.
 
 ## Migrations
 
