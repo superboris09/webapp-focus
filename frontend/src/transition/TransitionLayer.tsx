@@ -3,9 +3,10 @@ import { useLocation } from 'react-router-dom'
 import { readMode } from '../brain-dump/client'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
-import { importGuestSettings, persistSettings } from './actions'
+import { rememberedDeviceUser, visibleTo } from '../device/deviceCopy'
+import { importStoredSettings, persistSettings } from './actions'
 import { fetchSettings, saveSettings } from './client'
-import { clearGuestSettings, readExtendRequest, readGuestSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
+import { readExtendRequest, readPublishedRun, readSettingsCopy, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
 import {
   ACCOUNT_STORAGE_LABEL,
   DEFAULT_SETTINGS,
@@ -79,7 +80,8 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
     void (async () => {
       const nextMode = await readMode()
       if (!active) return
-      const guest = readGuestSettings(localStorage)
+      const stored = readSettingsCopy(localStorage)
+      const guest = stored && visibleTo(stored.stamp, rememberedDeviceUser(localStorage)) ? stored.settings : null
       if (nextMode !== 'student') {
         if (modeRef.current === nextMode && readyRef.current) return
         setMode(nextMode)
@@ -100,15 +102,15 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
         setReady(true)
         return
       }
-      const imported = await importGuestSettings(guest, remote.settings, saveSettings)
+      const imported = await importStoredSettings(localStorage, remote.settings, saveSettings)
       if (!active) return
-      if (imported.keepGuest) {
+      if (imported.keepGuest && !imported.held && !imported.skipped) {
         setMode('offline')
         setLabel(storageLabel('offline'))
       } else {
-        clearGuestSettings(localStorage)
         setMode('student')
         setLabel(storageLabel('student'))
+        setNotice(imported.note)
       }
       setSettings(imported.settings)
       readyRef.current = true

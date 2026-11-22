@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, importGuestReflections, persistReflection } from './actions'
+import { ownerStamp, rememberDeviceUser } from '../device/deviceCopy'
+import { accountSaveBody, guestReflection, importGuestReflections, importStoredReflections, persistReflection } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -162,6 +163,90 @@ describe('reflection form', () => {
       '2026-11-02',
     ])
     expect(accountSaveBody(saved.reflection, 'UTC').keepNewer).toBe(true)
+  })
+
+  it('imports a guest reflection once and never into a second account', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    writeGuestReflections(storage, [
+      {
+        weekStart: '2026-11-09',
+        wentWell: 'From this device',
+        wasHard: '',
+        tryNext: '',
+        focusTaskIds: [],
+        updatedAt: '2026-11-15T12:00:00.000Z',
+      },
+    ])
+    rememberDeviceUser(storage, ada)
+    let calls = 0
+    const first = await importStoredReflections(storage, async () => {
+      calls += 1
+      return { ok: true, kept: false }
+    })
+    expect(first.note).toBe('')
+    expect(calls).toBe(1)
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+
+    rememberDeviceUser(storage, grace)
+    const second = await importStoredReflections(storage, async () => {
+      throw new Error('already imported')
+    })
+    expect(second.note).toBe('')
+    expect(calls).toBe(1)
+  })
+
+  it('keeps an older guest reflection and hides one account’s copy from the next', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    const older = {
+      weekStart: '2026-11-09',
+      wentWell: 'Older on this device',
+      wasHard: '',
+      tryNext: '',
+      focusTaskIds: [],
+      updatedAt: '2026-11-15T12:00:00.000Z',
+    }
+    writeGuestReflections(storage, [older])
+    rememberDeviceUser(storage, ada)
+    const held = await importStoredReflections(storage, async () => ({ ok: true, kept: true }))
+    expect(held.note).toContain('newer version')
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]?.wentWell).toBe('Older on this device')
+
+    rememberDeviceUser(storage, grace)
+    const skipped = await importStoredReflections(storage, async () => {
+      throw new Error('grace must not receive ada’s reflection')
+    })
+    expect(skipped.note).toBe('')
+    expect(guestReflection(storage, '2026-11-09')).toBeNull()
+
+    rememberDeviceUser(storage, ada)
+    const previous = globalThis.fetch
+    globalThis.fetch = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    try {
+      const saved = await persistReflection({
+        mode: 'student',
+        weekStart: '2026-11-16',
+        timeZone: 'UTC',
+        form: { wentWell: 'Ada offline', wasHard: '', tryNext: '', focusTaskIds: [] },
+        storage,
+        nowIso: '2026-11-19T12:00:00.000Z',
+      })
+      expect(saved.ok).toBe(true)
+    } finally {
+      globalThis.fetch = previous
+    }
+    writeGuestReflections(storage, readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null), new Map([['2026-11-16', ownerStamp(ada)]]))
+    rememberDeviceUser(storage, grace)
+    expect(guestReflection(storage, '2026-11-16')).toBeNull()
+    await importStoredReflections(storage, async (item) => {
+      if (item.weekStart === '2026-11-16') throw new Error('ada’s offline reflection')
+      return { ok: false }
+    })
   })
 
   it('keeps the typed reflection when the account cannot be reached', async () => {

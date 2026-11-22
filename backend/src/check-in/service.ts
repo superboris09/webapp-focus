@@ -38,8 +38,13 @@ const CONFLICT = 'That check-in could not be saved. It is still here.'
 /**
  * One student's check-ins.
  * Sending an id you already own updates energy, mood, and note, and keeps the
- * original time. Sending an id someone else owns is a conflict. The row is
- * never deleted by a second save.
+ * original time. That is how an edit on this account is saved. Sending an id
+ * someone else owns is a conflict. The row is never deleted by a second save.
+ *
+ * A check-in does not store a separate edit time, so this save cannot tell a
+ * newer edit from an older device copy. The browser therefore offers a device
+ * copy only once, and never offers another person's copy. This update stays
+ * as the way an edit on the account itself is stored.
  */
 export function createCheckInService(
   repository: CheckInRepository,

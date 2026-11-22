@@ -114,4 +114,38 @@ describe('brain dump service', () => {
     )
     assert.equal(repository.find(ADA, created.id)?.body, 'revise chapter 2')
   })
+
+  it('keeps a newer device copy and leaves a newer account row unchanged', async () => {
+    const repository = new MemoryBrainDumpRepository()
+    const service = createBrainDumpService(repository, notesPort(), () => NOW)
+    const id = '00000000-0000-4000-8000-0000000000c1'
+    const created = await service.create(ADA, { id, text: 'first', createdAt: '2026-11-18T21:00:00.000Z' })
+    assert.equal(created.kept, false)
+    assert.equal(created.text, 'first')
+
+    const newer = await service.create(ADA, {
+      id,
+      text: 'edited on this device',
+      createdAt: '2026-11-18T21:00:00.000Z',
+      updatedAt: '2026-11-18T21:20:00.000Z',
+    })
+    assert.equal(newer.kept, false)
+    assert.equal(newer.text, 'edited on this device')
+    assert.equal(repository.find(ADA, id)?.body, 'edited on this device')
+
+    const older = await service.create(ADA, {
+      id,
+      text: 'stale device copy',
+      createdAt: '2026-11-18T21:00:00.000Z',
+      updatedAt: '2026-11-18T21:10:00.000Z',
+    })
+    assert.equal(older.kept, true)
+    assert.equal(older.text, 'edited on this device')
+    assert.equal(repository.find(ADA, id)?.body, 'edited on this device')
+
+    await assert.rejects(
+      () => service.create(GRACE, { id, text: 'not yours', updatedAt: '2026-11-18T21:24:00.000Z' }),
+      (error: unknown) => error instanceof BrainDumpError && error.status === 409,
+    )
+  })
 })

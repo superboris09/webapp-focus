@@ -31,6 +31,8 @@ export type CreateInput = {
   bucket: Bucket
   done: boolean
   createdAt: string | null
+  /** Set when a device copy is being offered. Absent on a normal capture. */
+  updatedAt: string | null
   discardedFrom: LiveBucket | null
 }
 
@@ -103,6 +105,13 @@ export function parseCreate(
     if (createdAt === null) return { ok: false, message: TEXT_INVALID }
   }
 
+  let updatedAt: string | null = null
+  if (Object.hasOwn(body, 'updatedAt') && body.updatedAt !== null && body.updatedAt !== undefined) {
+    if (typeof body.updatedAt !== 'string') return { ok: false, message: TEXT_INVALID }
+    updatedAt = parseTimestamp(body.updatedAt, nowMs)
+    if (updatedAt === null) return { ok: false, message: TEXT_INVALID }
+  }
+
   let discardedFrom: LiveBucket | null = null
   if (bucket === 'discarded') {
     discardedFrom = 'inbox'
@@ -112,7 +121,7 @@ export function parseCreate(
     }
   }
 
-  return { ok: true, value: { id, text: text.text, bucket, done, createdAt, discardedFrom } }
+  return { ok: true, value: { id, text: text.text, bucket, done, createdAt, updatedAt, discardedFrom } }
 }
 
 export function parsePatch(body: unknown): { ok: true; value: PatchInput } | { ok: false; message: string } {

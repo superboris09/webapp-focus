@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { importGuestItems, persistCapture, persistDelete, persistSort } from './actions'
+import { ownerStamp, rememberDeviceUser } from '../device/deviceCopy'
+import { guestItems, importGuestItems, importStoredBrainItems, persistCapture, persistDelete, persistSort } from './actions'
 import { memoryStorage, readDraft, readGuestItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
@@ -198,6 +199,45 @@ describe('brain dump sorting', () => {
     })
     expect(result.importedIds).toEqual(['keep'])
     expect(result.failed.map((entry) => entry.id)).toEqual(['skip'])
+  })
+
+  it('imports a guest thought once and does not drop a newer device copy or give it to someone else', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    const guest = item({ id: '00000000-0000-4000-8000-0000000000c1', text: 'from this device', updatedAt: '2026-11-18T12:00:00.000Z' })
+    writeGuestItems(storage, [guest])
+    rememberDeviceUser(storage, ada)
+    let calls = 0
+    const brought = await importStoredBrainItems(storage, async () => {
+      calls += 1
+      return { ok: true, item: { ...guest, updatedAt: '2026-11-18T12:00:00.000Z' } }
+    })
+    expect(brought.imported).toBe(1)
+    expect(calls).toBe(1)
+    expect(readGuestItems(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+    await importStoredBrainItems(storage, async () => {
+      throw new Error('already imported')
+    })
+
+    const newer = item({ id: '00000000-0000-4000-8000-0000000000c2', text: 'edited here', updatedAt: '2026-11-18T13:00:00.000Z' })
+    writeGuestItems(storage, [newer])
+    const held = await importStoredBrainItems(storage, async () => ({
+      ok: true,
+      kept: true,
+      item: { ...newer, text: 'account is newer', updatedAt: '2026-11-18T14:00:00.000Z' },
+    }))
+    expect(held.held).toBe(1)
+    expect(held.note).toContain('newer version')
+    expect(readGuestItems(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]?.text).toBe('edited here')
+
+    writeGuestItems(storage, [item({ id: '00000000-0000-4000-8000-0000000000c3', text: 'ada only' })], new Map([['00000000-0000-4000-8000-0000000000c3', ownerStamp(ada)]]))
+    rememberDeviceUser(storage, grace)
+    expect(guestItems(storage).map((entry) => entry.text)).not.toContain('ada only')
+    await importStoredBrainItems(storage, async (body) => {
+      if (body.id === '00000000-0000-4000-8000-0000000000c3') throw new Error('grace must not receive ada’s thought')
+      return { ok: false, message: 'no' }
+    })
   })
 
   it('restores a deleted guest thought when the browser cannot write', async () => {

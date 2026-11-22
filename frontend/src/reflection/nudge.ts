@@ -1,5 +1,6 @@
+import { GUEST_STAMP, rememberedDeviceUser, visibleTo } from '../device/deviceCopy'
 import { currentWeekStart, zonedParts } from './week'
-import { readDismissedWeek, readGuestReflection, type ReflectionStorage } from './guestStore'
+import { readDismissedWeek, readGuestReflection, reflectionStamps, type ReflectionStorage } from './guestStore'
 
 export type NudgeDecision = { show: boolean; weekStart: string }
 
@@ -35,7 +36,11 @@ export async function loadReflectionNudge(input: {
   try {
     const mode = await input.readMode()
     if (mode === 'offline') saved = null
-    else if (mode === 'guest') saved = readGuestReflection(input.storage, weekStart) !== null
+    else if (mode === 'guest') {
+      const stored = readGuestReflection(input.storage, weekStart)
+      const stamp = reflectionStamps(input.storage).get(weekStart) ?? GUEST_STAMP
+      saved = stored !== null && visibleTo(stamp, rememberedDeviceUser(input.storage))
+    }
     else saved = await input.savedOnAccount(weekStart, input.timeZone)
   } catch {
     saved = null

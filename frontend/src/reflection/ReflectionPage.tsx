@@ -9,8 +9,7 @@ import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, guestReflections, persistReflection } from './actions'
-import { importGuestReflections } from './actions'
+import { accountSaveBody, guestReflection, importStoredReflections, persistReflection } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -22,7 +21,7 @@ import {
   type ReflectionView,
   type WeekSummary,
 } from './domain'
-import { clearDraft, readDraft, readGuestReflection, writeDraft, writeGuestReflections } from './guestStore'
+import { clearDraft, readDraft, writeDraft } from './guestStore'
 import { performancePreview } from './performancePreview'
 import {
   ACCOUNT_STORAGE_LABEL,
@@ -68,7 +67,7 @@ export default function ReflectionPage() {
   const [mode, setMode] = useState<'student' | 'guest' | 'offline'>('guest')
   const [summary, setSummary] = useState<WeekSummary | null>(null)
   const [form, setForm] = useState<FormFields>(() =>
-    chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(readGuestReflection(localStorage, weekStart)), true),
+    chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(guestReflection(localStorage, weekStart)), true),
   )
   const [problem, setProblem] = useState('')
   const [status, setStatus] = useState('')
@@ -96,7 +95,7 @@ export default function ReflectionPage() {
     setProblem('')
     setStatus('')
     const draft = readDraft(localStorage, weekStart)
-    const guest = readGuestReflection(localStorage, weekStart)
+    const guest = guestReflection(localStorage, weekStart)
     if (!dirty.current) {
       setForm(chooseForm(draft, null, formFromReflection(guest), true))
       setSaved(false)
@@ -111,7 +110,7 @@ export default function ReflectionPage() {
         setMode(nextMode)
         setSummary(local)
         if (!dirty.current) {
-          const device = readGuestReflection(localStorage, weekStart)
+          const device = guestReflection(localStorage, weekStart)
           setForm(chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(device), true))
           setSaved(device !== null && readDraft(localStorage, weekStart) === null)
         }
@@ -140,7 +139,7 @@ export default function ReflectionPage() {
       }
       if (!dirty.current && token === generation.current) {
         const serverForm = loaded.ok ? formFromReflection(loaded.summary.reflection) : null
-        const device = readGuestReflection(localStorage, weekStart)
+        const device = guestReflection(localStorage, weekStart)
         const deviceForm = formFromReflection(device)
         const deviceIsNewer = Boolean(
           device && loaded.ok && loaded.summary.reflection && device.updatedAt > loaded.summary.reflection.updatedAt,
@@ -605,7 +604,7 @@ function buildLocal(
 ): WeekSummary | null {
   const week = weekWindow(weekStart, timeZone)
   if (!week) return null
-  const guest = readGuestReflection(localStorage, weekStart)
+  const guest = guestReflection(localStorage, weekStart)
   const reflection: ReflectionView | null = guest
     ? {
         weekStart: guest.weekStart,
@@ -679,17 +678,12 @@ function ensureImported(timeZone: string): Promise<string> {
 }
 
 async function runImport(timeZone: string): Promise<string> {
-  const local = guestReflections(localStorage)
-  if (local.length === 0) return ''
-  const result = await importGuestReflections(local, async (item) => {
+  const result = await importStoredReflections(localStorage, async (item) => {
     const saved = await saveReflection(accountSaveBody(item, timeZone))
-    return saved.ok ? { ok: true } : { ok: false }
+    if (!saved.ok) return { ok: false }
+    return { ok: true, kept: saved.reflection.kept }
   })
-  const written = writeGuestReflections(localStorage, result.failed)
-  if (!written.ok || result.failed.length > 0) {
-    return 'Some reflections saved on this device are still waiting to join your account.'
-  }
-  return ''
+  return result.note
 }
 
 function meterWidth(value: number, max: number): string {

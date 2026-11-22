@@ -1,4 +1,14 @@
-import { readGuestCheckIns, writeGuestCheckIns, type CheckInStorage } from './guestStore'
+import {
+  GUEST_STAMP,
+  joinImportNotes,
+  mayImport,
+  ownerStamp,
+  rememberedDeviceUser,
+  settleImports,
+  visibleTo,
+  type DeviceStamp,
+} from '../device/deviceCopy'
+import { checkInStamps, readGuestCheckIns, writeGuestCheckIns, type CheckInStorage } from './guestStore'
 import {
   ACCOUNT_KEPT_ON_DEVICE,
   ACCOUNT_SAVE_FAILED,
@@ -25,7 +35,8 @@ export async function persistCheckIn(input: {
 }): Promise<SaveResult> {
   if (input.mode !== 'student') {
     const next = upsertCheckIn(readStored(input.storage), input.checkIn)
-    const written = writeGuestCheckIns(input.storage, next)
+    const stamp = input.mode === 'guest' ? GUEST_STAMP : ownerStamp(rememberedDeviceUser(input.storage))
+    const written = writeGuestCheckIns(input.storage, next, stampFor(input.storage, input.checkIn.id, stamp))
     if (!written.ok) {
       return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
     }
@@ -50,7 +61,11 @@ export async function persistCheckIn(input: {
   }
 
   const next = upsertCheckIn(readStored(input.storage), input.checkIn)
-  const written = writeGuestCheckIns(input.storage, next)
+  const written = writeGuestCheckIns(
+    input.storage,
+    next,
+    stampFor(input.storage, input.checkIn.id, ownerStamp(rememberedDeviceUser(input.storage))),
+  )
   if (!written.ok) {
     return { ok: false, items: [...input.items], held: input.checkIn, message: ACCOUNT_SAVE_FAILED }
   }
@@ -65,23 +80,67 @@ export async function persistCheckIn(input: {
 export async function importGuestCheckIns(
   items: readonly CheckIn[],
   save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn } | { ok: false; message: string }>,
-): Promise<{ importedIds: string[]; failed: CheckIn[] }> {
-  const importedIds: string[] = []
-  const failed: CheckIn[] = []
-  for (const item of items) {
-    const saved = await save(item)
-    if (saved.ok) importedIds.push(item.id)
-    else failed.push(item)
+  scope?: { userId: string | null; stamps?: ReadonlyMap<string, DeviceStamp> },
+): Promise<{
+  importedIds: string[]
+  failed: CheckIn[]
+  held: CheckIn[]
+  skipped: CheckIn[]
+  stamps: Map<string, DeviceStamp>
+}> {
+  const userId = scope?.userId ?? null
+  const settled = await settleImports({
+    copies: items.map((item) => ({ item, stamp: scope?.stamps?.get(item.id) ?? GUEST_STAMP })),
+    userId,
+    save: async (item) => {
+      const saved = await save(item)
+      return saved.ok ? { ok: true } : { ok: false }
+    },
+  })
+  return {
+    importedIds: settled.imported.map((item) => item.id),
+    failed: settled.failed.map((copy) => copy.item),
+    held: settled.held.map((copy) => copy.item),
+    skipped: settled.skipped.map((copy) => copy.item),
+    stamps: stampMap(settled.failed, settled.held, settled.skipped),
   }
-  return { importedIds, failed }
+}
+
+export async function importStoredCheckIns(
+  storage: CheckInStorage,
+  save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn } | { ok: false; message: string }>,
+): Promise<{ note: string; problem: boolean; failed: number; held: number; imported: number }> {
+  const items = readStored(storage)
+  const result = await importGuestCheckIns(items, save, {
+    userId: rememberedDeviceUser(storage),
+    stamps: checkInStamps(storage),
+  })
+  const remain = [...result.failed, ...result.held, ...result.skipped]
+  const written = writeGuestCheckIns(storage, remain, result.stamps)
+  const waiting = !written.ok
+    ? 'Brought some check-ins into your account, but this browser could not update the on-device copy.'
+    : result.failed.length > 0
+      ? 'Some check-ins could not be brought in. They are still saved only on this device.'
+      : ''
+  return {
+    note: joinImportNotes(waiting, result.held.length > 0),
+    problem: !written.ok || result.failed.length > 0,
+    failed: result.failed.length,
+    held: result.held.length,
+    imported: result.importedIds.length,
+  }
 }
 
 export function guestCheckIns(storage: CheckInStorage): CheckIn[] {
-  try {
-    return readGuestCheckIns(storage.getItem(GUEST_STORAGE_KEY))
-  } catch {
-    return []
-  }
+  const userId = rememberedDeviceUser(storage)
+  const stamps = checkInStamps(storage)
+  return readStored(storage).filter((item) => visibleTo(stamps.get(item.id) ?? GUEST_STAMP, userId))
+}
+
+export function pendingCheckInCount(storage: CheckInStorage): number {
+  const userId = rememberedDeviceUser(storage)
+  const stamps = checkInStamps(storage)
+  return readStored(storage).filter((item) => mayImport(stamps.get(item.id) ?? GUEST_STAMP, userId)).length
 }
 
 /** Skipping does not write. Callers that skip should not call persistCheckIn. */
@@ -91,6 +150,22 @@ export function skipWithoutSaving(): { skipped: true; checkIn: null } {
 
 export function upsertCheckIn(items: readonly CheckIn[], checkIn: CheckIn): CheckIn[] {
   return [...items.filter((item) => item.id !== checkIn.id), checkIn].sort(byNewest)
+}
+
+function stampFor(storage: CheckInStorage, id: string, stamp: DeviceStamp): Map<string, DeviceStamp> {
+  const stamps = checkInStamps(storage)
+  stamps.set(id, stamp)
+  return stamps
+}
+
+function stampMap(
+  failed: ReadonlyArray<{ item: CheckIn; stamp: DeviceStamp }>,
+  held: ReadonlyArray<{ item: CheckIn; stamp: DeviceStamp }>,
+  skipped: ReadonlyArray<{ item: CheckIn; stamp: DeviceStamp }>,
+): Map<string, DeviceStamp> {
+  const stamps = new Map<string, DeviceStamp>()
+  for (const copy of [...failed, ...held, ...skipped]) stamps.set(copy.item.id, copy.stamp)
+  return stamps
 }
 
 function readStored(storage: CheckInStorage): CheckIn[] {

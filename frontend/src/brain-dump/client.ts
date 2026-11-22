@@ -1,3 +1,4 @@
+import { rememberDeviceUser } from '../device/deviceCopy'
 import type { CreateBody, ItemResult, PatchBody } from './actions'
 import {
   CAPTURE_KEPT,
@@ -29,7 +30,10 @@ export async function readMode(): Promise<Mode> {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (response.ok) return 'student'
+    if (response.ok) {
+      await rememberSignedInUser(response)
+      return 'student'
+    }
     if (response.status === 401) return 'guest'
     return 'offline'
   } catch {
@@ -52,7 +56,8 @@ export async function createBrainItem(body: CreateBody): Promise<ItemResult> {
   if (!result.ok) return { ok: false, message: result.message || CAPTURE_KEPT }
   const item = parseBrainItem(result.body)
   if (!item) return { ok: false, message: CAPTURE_KEPT }
-  return { ok: true, item }
+  const kept = isRecord(result.body) && result.body.kept === true
+  return { ok: true, item, kept }
 }
 
 export async function updateBrainItem(id: string, patch: PatchBody): Promise<ItemResult> {
@@ -141,4 +146,15 @@ function messageOf(body: unknown): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+async function rememberSignedInUser(response: Response): Promise<void> {
+  try {
+    const body: unknown = await response.json()
+    if (!isRecord(body) || typeof body.id !== 'string' || body.id.length === 0) return
+    if (typeof localStorage === 'undefined') return
+    rememberDeviceUser(localStorage, body.id)
+  } catch {
+    /* the next signed-in page can record the account */
+  }
 }

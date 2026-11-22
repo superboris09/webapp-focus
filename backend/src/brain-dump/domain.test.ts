@@ -46,6 +46,7 @@ describe('brain dump requests', () => {
         bucket: 'inbox',
         done: false,
         createdAt: null,
+        updatedAt: null,
         discardedFrom: null,
       },
     })

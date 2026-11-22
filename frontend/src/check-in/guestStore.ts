@@ -1,3 +1,11 @@
+import {
+  GUEST_STAMP,
+  mergeDeviceRecords,
+  rememberedDeviceUser,
+  stampFields,
+  stampsByField,
+  type DeviceStamp,
+} from '../device/deviceCopy'
 import { GUEST_STORAGE_KEY, isEnergy, isMood, type CheckIn } from './model'
 
 export type CheckInStorage = {
@@ -23,12 +31,33 @@ export function readGuestCheckIns(raw: string | null): CheckIn[] {
   return items
 }
 
+export function checkInStamps(storage: CheckInStorage): Map<string, DeviceStamp> {
+  try {
+    return stampsByField(storage.getItem(GUEST_STORAGE_KEY), 'id')
+  } catch {
+    return new Map()
+  }
+}
+
 export function writeGuestCheckIns(
   storage: CheckInStorage,
   items: readonly CheckIn[],
+  overrides?: ReadonlyMap<string, DeviceStamp>,
 ): { ok: true } | { ok: false } {
   try {
-    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(items))
+    const existing = readGuestCheckIns(storage.getItem(GUEST_STORAGE_KEY))
+    const merged = mergeDeviceRecords({
+      existing,
+      next: items,
+      keyOf: (item) => item.id,
+      existingStamps: checkInStamps(storage),
+      overrides,
+      userId: rememberedDeviceUser(storage),
+    })
+    storage.setItem(
+      GUEST_STORAGE_KEY,
+      JSON.stringify(merged.items.map((item) => ({ ...item, ...stampFields(merged.stamps.get(item.id) ?? GUEST_STAMP) }))),
+    )
     return { ok: true }
   } catch {
     return { ok: false }

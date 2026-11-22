@@ -1,4 +1,14 @@
-import { readGuestItems, writeGuestItems, type GuestStorage } from './guestStore'
+import {
+  GUEST_STAMP,
+  joinImportNotes,
+  mayImport,
+  ownerStamp,
+  rememberedDeviceUser,
+  settleImports,
+  visibleTo,
+  type DeviceStamp,
+} from '../device/deviceCopy'
+import { brainStamps, readGuestItems, writeGuestItems, type GuestStorage } from './guestStore'
 import {
   CAPTURE_KEPT,
   DEVICE_SAVE_FAILED,
@@ -21,6 +31,7 @@ export type CreateBody = {
   bucket?: Bucket
   done?: boolean
   createdAt?: string
+  updatedAt?: string
   discardedFrom?: LiveBucket | null
 }
 
@@ -30,7 +41,7 @@ export type PatchBody = {
   done?: boolean
 }
 
-export type ItemResult = { ok: true; item: BrainItem } | { ok: false; message: string }
+export type ItemResult = { ok: true; item: BrainItem; kept?: boolean } | { ok: false; message: string }
 
 export type ListResult = { ok: true; items: BrainItem[] } | { ok: false; message: string; items: BrainItem[] }
 
@@ -49,7 +60,7 @@ export async function persistCapture(input: {
   const captured = captureThought(input.items, input.text, input.now, input.id)
   if (!captured.ok) return captured
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, captured.items)
+    const written = writeGuestItems(input.storage, captured.items, touchedStamp(input.mode, input.storage, input.id))
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return captured
   }
@@ -77,7 +88,7 @@ export async function persistSort(input: {
   const sorted = sortThought(input.items, input.id, input.bucket, input.now)
   if (!sorted.ok) return sorted
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, sorted.items)
+    const written = writeGuestItems(input.storage, sorted.items, touchedStamp(input.mode, input.storage, input.id))
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return sorted
   }
@@ -103,7 +114,7 @@ export async function persistEdit(input: {
   const edited = editThought(input.items, input.id, input.text, input.now)
   if (!edited.ok) return edited
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, edited.items)
+    const written = writeGuestItems(input.storage, edited.items, touchedStamp(input.mode, input.storage, input.id))
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return edited
   }
@@ -128,7 +139,7 @@ export async function persistDone(input: {
   const next = setTaskDone(input.items, input.id, input.done, input.now)
   if (!next.ok) return next
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, next.items)
+    const written = writeGuestItems(input.storage, next.items, touchedStamp(input.mode, input.storage, input.id))
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return next
   }
@@ -165,29 +176,100 @@ export async function persistDelete(input: {
 export async function importGuestItems(
   items: readonly BrainItem[],
   create: (body: CreateBody) => Promise<ItemResult>,
-): Promise<{ importedIds: string[]; failed: BrainItem[] }> {
-  const importedIds: string[] = []
-  const failed: BrainItem[] = []
-  for (const item of items) {
-    const body: CreateBody = {
-      id: item.id,
-      text: item.text,
-      bucket: item.bucket,
-      done: item.bucket === 'task' && item.done,
-      createdAt: item.createdAt,
-    }
-    if (item.bucket === 'discarded' && item.discardedFrom) body.discardedFrom = item.discardedFrom
-    const saved = await create(body)
-    if (saved.ok) importedIds.push(item.id)
-    else failed.push(item)
+  scope?: { userId: string | null; stamps?: ReadonlyMap<string, DeviceStamp> },
+): Promise<{
+  importedIds: string[]
+  failed: BrainItem[]
+  held: BrainItem[]
+  skipped: BrainItem[]
+  stamps: Map<string, DeviceStamp>
+}> {
+  const userId = scope?.userId ?? null
+  const settled = await settleImports({
+    copies: items.map((item) => ({ item, stamp: scope?.stamps?.get(item.id) ?? GUEST_STAMP })),
+    userId,
+    save: async (item) => {
+      const body: CreateBody = {
+        id: item.id,
+        text: item.text,
+        bucket: item.bucket,
+        done: item.bucket === 'task' && item.done,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      }
+      if (item.bucket === 'discarded' && item.discardedFrom) body.discardedFrom = item.discardedFrom
+      const saved = await create(body)
+      if (!saved.ok) return { ok: false }
+      const droppedNewer = saved.item.updatedAt > item.updatedAt && saved.item.text !== item.text
+      return { ok: true, kept: saved.kept === true || droppedNewer }
+    },
+  })
+  return {
+    importedIds: settled.imported.map((item) => item.id),
+    failed: settled.failed.map((copy) => copy.item),
+    held: settled.held.map((copy) => copy.item),
+    skipped: settled.skipped.map((copy) => copy.item),
+    stamps: stampMap(settled.failed, settled.held, settled.skipped),
   }
-  return { importedIds, failed }
+}
+
+export async function importStoredBrainItems(
+  storage: GuestStorage,
+  create: (body: CreateBody) => Promise<ItemResult>,
+): Promise<{ note: string; problem: boolean; failed: number; held: number; imported: number }> {
+  const items = allGuestItems(storage)
+  const result = await importGuestItems(items, create, {
+    userId: rememberedDeviceUser(storage),
+    stamps: brainStamps(storage),
+  })
+  const remain = [...result.failed, ...result.held, ...result.skipped]
+  const written = writeGuestItems(storage, remain, result.stamps)
+  const waiting = !written.ok
+    ? 'Brought some thoughts into your account, but this browser could not update the on-device copy.'
+    : result.failed.length > 0
+      ? 'Some thoughts could not be brought in. They are still saved only on this device.'
+      : ''
+  return {
+    note: joinImportNotes(waiting, result.held.length > 0),
+    problem: !written.ok || result.failed.length > 0,
+    failed: result.failed.length,
+    held: result.held.length,
+    imported: result.importedIds.length,
+  }
 }
 
 export function guestItems(storage: GuestStorage): BrainItem[] {
+  const userId = rememberedDeviceUser(storage)
+  return allGuestItems(storage).filter((item) => visibleTo(brainStamps(storage).get(item.id) ?? GUEST_STAMP, userId))
+}
+
+export function pendingBrainCount(storage: GuestStorage): number {
+  const userId = rememberedDeviceUser(storage)
+  const stamps = brainStamps(storage)
+  return allGuestItems(storage).filter((item) => mayImport(stamps.get(item.id) ?? GUEST_STAMP, userId)).length
+}
+
+function touchedStamp(mode: Mode, storage: GuestStorage, id: string): Map<string, DeviceStamp> | undefined {
+  if (mode === 'guest') return undefined
+  const stamps = brainStamps(storage)
+  stamps.set(id, ownerStamp(rememberedDeviceUser(storage)))
+  return stamps
+}
+
+function allGuestItems(storage: GuestStorage): BrainItem[] {
   try {
     return readGuestItems(storage.getItem(GUEST_STORAGE_KEY))
   } catch {
     return []
   }
+}
+
+function stampMap(
+  failed: ReadonlyArray<{ item: BrainItem; stamp: DeviceStamp }>,
+  held: ReadonlyArray<{ item: BrainItem; stamp: DeviceStamp }>,
+  skipped: ReadonlyArray<{ item: BrainItem; stamp: DeviceStamp }>,
+): Map<string, DeviceStamp> {
+  const stamps = new Map<string, DeviceStamp>()
+  for (const copy of [...failed, ...held, ...skipped]) stamps.set(copy.item.id, copy.stamp)
+  return stamps
 }

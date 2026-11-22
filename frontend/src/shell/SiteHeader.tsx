@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
+import { clearAccountCache, rememberDeviceUser } from '../device/deviceCopy'
 import { readCurrentStudent, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 
@@ -25,7 +26,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   useEffect(() => {
     let active = true
     readCurrentStudent().then((next) => {
-      if (active) setStudent(next)
+      if (!active) return
+      setStudent(next)
+      if (next) rememberDeviceUser(localStorage, next.id)
     })
     return () => {
       active = false
@@ -39,8 +42,10 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
     setLogoutError(false)
     try {
       const ok = await requestLogout()
-      if (ok) setStudent(null)
-      else setLogoutError(true)
+      if (ok) {
+        clearAccountCache(localStorage, sessionStorage)
+        setStudent(null)
+      } else setLogoutError(true)
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)

@@ -1,4 +1,12 @@
 import {
+  GUEST_STAMP,
+  mergeDeviceRecords,
+  rememberedDeviceUser,
+  stampFields,
+  stampsByField,
+  type DeviceStamp,
+} from '../device/deviceCopy'
+import {
   DRAFT_STORAGE_KEY,
   GUEST_STORAGE_KEY,
   isBucket,
@@ -29,12 +37,33 @@ export function readGuestItems(raw: string | null): BrainItem[] {
   return items
 }
 
+export function brainStamps(storage: GuestStorage): Map<string, DeviceStamp> {
+  try {
+    return stampsByField(storage.getItem(GUEST_STORAGE_KEY), 'id')
+  } catch {
+    return new Map()
+  }
+}
+
 export function writeGuestItems(
   storage: GuestStorage,
   items: readonly BrainItem[],
+  overrides?: ReadonlyMap<string, DeviceStamp>,
 ): { ok: true } | { ok: false } {
   try {
-    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(items))
+    const existing = readGuestItems(storage.getItem(GUEST_STORAGE_KEY))
+    const merged = mergeDeviceRecords({
+      existing,
+      next: items,
+      keyOf: (item) => item.id,
+      existingStamps: brainStamps(storage),
+      overrides,
+      userId: rememberedDeviceUser(storage),
+    })
+    storage.setItem(
+      GUEST_STORAGE_KEY,
+      JSON.stringify(merged.items.map((item) => ({ ...item, ...stampFields(merged.stamps.get(item.id) ?? GUEST_STAMP) }))),
+    )
     return { ok: true }
   } catch {
     return { ok: false }
