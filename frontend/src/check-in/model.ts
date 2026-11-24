@@ -96,6 +96,8 @@ export type CheckIn = {
   mood: Mood | null
   note: string | null
   createdAt: string
+  /** When this check-in was last edited. Missing on older copies, which then use createdAt. */
+  updatedAt?: string
 }
 
 export type CheckInDraft = {

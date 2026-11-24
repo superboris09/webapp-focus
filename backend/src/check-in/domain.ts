@@ -28,6 +28,8 @@ export type SaveInput = {
   mood: Mood | null
   note: string | null
   createdAt: string | null
+  /** When the device copy was last edited. Absent on a live edit, which uses the server clock. */
+  updatedAt: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -90,7 +92,14 @@ export function parseSave(
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
-  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt } }
+  let updatedAt: string | null = null
+  if (Object.hasOwn(body, 'updatedAt') && body.updatedAt !== null && body.updatedAt !== undefined) {
+    if (typeof body.updatedAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
+    updatedAt = parseTimestamp(body.updatedAt, nowMs)
+    if (updatedAt === null) return { ok: false, message: CHECK_IN_INVALID }
+  }
+
+  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt, updatedAt } }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

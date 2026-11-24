@@ -344,6 +344,7 @@ describe('transition settings', () => {
     expect(older.imported).toBe(false)
     expect(older.settings.sound).toBe(false)
 
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
     const offline = await persistSettings({
       mode: 'student',
       settings: { ...DEFAULT_SETTINGS, backgroundNotifications: true },

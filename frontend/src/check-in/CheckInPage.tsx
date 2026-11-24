@@ -6,6 +6,8 @@ import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { resetReflectionImport } from '../reflection/importGate'
 import { guestCheckIns, importStoredCheckIns, pendingCheckInCount, persistCheckIn, type SaveResult } from './actions'
 import { listCheckIns, saveCheckIn } from './client'
 import InsightsPanel from './InsightsPanel'
@@ -63,6 +65,12 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const saveToken = useRef(0)
   const importing = useRef(false)
+  const [session, setSession] = useState(0)
+  useSessionReset(() => {
+    importing.current = false
+    resetReflectionImport()
+    setSession((value) => value + 1)
+  })
   const firstEnergy = useRef<HTMLInputElement>(null)
   const focusedOnce = useRef(false)
 
@@ -77,6 +85,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     void (async () => {
       const nextMode = await readMode()
       if (!active) return
+      if (nextMode === 'guest') openGuestSession(localStorage)
       const local = guestCheckIns(localStorage)
       let resolved: Mode = nextMode
       let nextItems = local
@@ -142,7 +151,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     return () => {
       active = false
     }
-  }, [])
+  }, [session])
 
   useEffect(() => {
     if (phase !== 'ready' || view !== 'check-in' || focusedOnce.current) return

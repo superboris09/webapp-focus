@@ -7,6 +7,7 @@ export type CheckInRow = {
   mood: Mood | null
   note: string | null
   createdAt: string
+  updatedAt: string
 }
 
 /**

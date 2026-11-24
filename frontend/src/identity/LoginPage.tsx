@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { returnQuery, safeNextPath } from './returnPath'
 import { loginErrors } from './accountFields'
-import { assessLogin, idleAccount, requestLogin, reviseAccount, type AccountResult } from './accountClient'
+import { adoptSignedInUser, prepareAccountSwitch } from '../device/deviceSession'
+import { assessLogin, idleAccount, readCurrentStudent, requestLogin, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -25,9 +26,18 @@ export default function LoginPage() {
     if (first.state !== 'submitting') return
     busy.current = true
     try {
+      const ready = await prepareAccountSwitch(localStorage, sessionStorage)
+      if (!ready.ok) {
+        setResult({ state: 'unavailable', errors: {}, message: ready.message })
+        return
+      }
       const next = await requestLogin(email, password)
       setResult(next)
-      if (next.state === 'authenticated') navigate(destination)
+      if (next.state === 'authenticated') {
+        const student = await readCurrentStudent()
+        if (student) adoptSignedInUser(localStorage, student.id, sessionStorage)
+        navigate(destination)
+      }
     } finally {
       busy.current = false
     }

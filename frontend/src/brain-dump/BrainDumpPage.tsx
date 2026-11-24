@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { resetReflectionImport } from '../reflection/importGate'
 import { guestItems, importStoredBrainItems, pendingBrainCount, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
 import {
   createBrainItem,
@@ -49,11 +51,16 @@ export default function BrainDumpPage() {
   const [toast, setToast] = useState<{ id: string; label: string } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [revision, setRevision] = useState(0)
+  const importing = useRef(false)
+  useSessionReset(() => {
+    importing.current = false
+    resetReflectionImport()
+    setRevision((value) => value + 1)
+  })
   const [loadProblem, setLoadProblem] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fieldRef = useRef('')
   const saving = useRef(false)
-  const importing = useRef(false)
   const focusedOnce = useRef(false)
   fieldRef.current = field
 
@@ -89,6 +96,7 @@ export default function BrainDumpPage() {
         setMode(nextMode)
         setItems(local)
         setGuestCount(0)
+        if (nextMode === 'guest') openGuestSession(localStorage)
       }
       if (active) setPhase('ready')
     })()

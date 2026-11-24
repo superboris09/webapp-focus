@@ -89,11 +89,13 @@ function parseStoredCheckIn(value: unknown): CheckIn | null {
   if (record.mood !== null && record.mood !== undefined && !isMood(record.mood)) return null
   if (record.note !== null && record.note !== undefined && typeof record.note !== 'string') return null
   const note = typeof record.note === 'string' ? record.note.trim() : ''
+  const updatedAt = typeof record.updatedAt === 'string' && record.updatedAt.length > 0 ? record.updatedAt : undefined
   return {
     id: record.id,
     energy: record.energy,
     mood: isMood(record.mood) ? record.mood : null,
     note: note.length > 0 ? note : null,
     createdAt: record.createdAt,
+    ...(updatedAt ? { updatedAt } : {}),
   }
 }

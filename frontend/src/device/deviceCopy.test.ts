@@ -6,14 +6,23 @@ import { GUEST_STORAGE_KEY as SETTINGS_KEY } from '../transition/model'
 import {
   ACCOUNT_LOCAL_KEYS,
   ACCOUNT_SESSION_KEYS,
+  DEVICE_EPOCH_KEY,
   DEVICE_USER_KEY,
   GUEST_STAMP,
+  claimDeviceForUser,
   claimStamp,
   clearAccountCache,
+  lockDeviceWrites,
   mayImport,
+  mergeDeviceRecords,
+  notifySessionFromStorage,
   ownerStamp,
+  rememberDeviceUser,
   planImport,
+  publishSessionReset,
   settleImports,
+  stampForDeviceSave,
+  subscribeSessionReset,
   visibleTo,
 } from './deviceCopy'
 
@@ -125,5 +134,54 @@ describe('device copy rule', () => {
       expect.arrayContaining([REFLECTION_KEY, REFLECTION_DRAFT_KEY, NUDGE_DISMISS_KEY, BRAIN_KEY, CHECK_IN_KEY, SETTINGS_KEY, DEVICE_USER_KEY]),
     )
     expect(ACCOUNT_SESSION_KEYS).toContain(BRAIN_DRAFT_KEY)
+  })
+
+  it('refuses a guest copy when the signed-in person is unknown or logout has locked the browser', () => {
+    const storage = memory()
+    expect(stampForDeviceSave(storage, 'offline')).toBeNull()
+    expect(stampForDeviceSave(storage, 'student')).toBeNull()
+    expect(stampForDeviceSave(storage, 'guest')).toEqual(GUEST_STAMP)
+    rememberDeviceUser(storage, ADA)
+    expect(stampForDeviceSave(storage, 'guest')).toBeNull()
+    lockDeviceWrites(storage)
+    rememberDeviceUser(storage, null)
+    expect(stampForDeviceSave(storage, 'guest')).toBeNull()
+    expect(stampForDeviceSave(storage, 'offline')).toBeNull()
+  })
+
+  it('tells every open tab when the session changes', () => {
+    const heard: string[] = []
+    const first = subscribeSessionReset(() => heard.push('one'))
+    const second = subscribeSessionReset(() => heard.push('two'))
+    publishSessionReset(memory())
+    expect(heard).toEqual(['one', 'two'])
+    expect(notifySessionFromStorage(DEVICE_EPOCH_KEY)).toBe(true)
+    expect(heard).toEqual(['one', 'two', 'one', 'two'])
+    expect(notifySessionFromStorage('focus-theme')).toBe(false)
+    first()
+    second()
+    expect(notifySessionFromStorage(DEVICE_USER_KEY)).toBe(true)
+    expect(heard).toEqual(['one', 'two', 'one', 'two'])
+  })
+
+  it('keeps the new account’s week when an older hidden copy uses the same week', () => {
+    const merged = mergeDeviceRecords({
+      existing: [{ week: '2026-11-16', text: 'Ada' }],
+      next: [{ week: '2026-11-16', text: 'Grace' }],
+      keyOf: (item) => item.week,
+      existingStamps: new Map([['2026-11-16', ownerStamp(ADA)!]]),
+      overrides: new Map([['2026-11-16', ownerStamp(GRACE)!]]),
+      userId: GRACE,
+    })
+    expect(merged.items).toEqual([{ week: '2026-11-16', text: 'Grace' }])
+  })
+
+  it('clears the previous account when a second account signs in without logging out', () => {
+    const storage = memory()
+    rememberDeviceUser(storage, ADA)
+    storage.setItem(REFLECTION_KEY, JSON.stringify([{ weekStart: '2026-11-16', wentWell: 'Ada' }]))
+    expect(claimDeviceForUser(storage, GRACE)).toBe(true)
+    expect(storage.dump[REFLECTION_KEY]).toBeUndefined()
+    expect(storage.dump[DEVICE_USER_KEY]).toBe(GRACE)
   })
 })

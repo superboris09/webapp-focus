@@ -75,7 +75,15 @@ export function createBrainDumpService(
       const id = input.id ?? randomUUID()
 
       async function adoptExisting(existing: BrainDumpRow): Promise<CreatedBrainDump> {
-        if (!input.updatedAt || input.updatedAt <= existing.updatedAt) {
+        if (input.updatedAt && input.updatedAt === existing.updatedAt) {
+          const same =
+            existing.body === input.text &&
+            existing.bucket === input.bucket &&
+            existing.done === input.done &&
+            (existing.discardedFrom ?? null) === (input.discardedFrom ?? null)
+          return { ...toView(existing), kept: !same }
+        }
+        if (!input.updatedAt || input.updatedAt < existing.updatedAt) {
           return { ...toView(existing), kept: input.updatedAt !== null }
         }
         let noteDocumentId = existing.noteDocumentId

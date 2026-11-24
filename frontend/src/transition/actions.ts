@@ -1,9 +1,9 @@
 import {
   GUEST_STAMP,
   NEWER_KEPT_NOTE,
-  ownerStamp,
   planImport,
   rememberedDeviceUser,
+  stampForDeviceSave,
   type DeviceStamp,
 } from '../device/deviceCopy'
 import { clearGuestSettings, readSettingsCopy, writeGuestSettings, type SettingsStorage } from './guestStore'
@@ -21,7 +21,8 @@ export async function persistSettings(input: {
   save: (settings: Settings) => Promise<{ ok: true; settings: StoredSettings } | { ok: false }>
 }): Promise<{ ok: boolean; settings: Settings; label: string }> {
   const stamped = { ...input.settings, updatedAt: input.settings.updatedAt ?? new Date().toISOString() }
-  const stamp = input.mode === 'guest' ? GUEST_STAMP : ownerStamp(rememberedDeviceUser(input.storage))
+  const stamp = stampForDeviceSave(input.storage, input.mode)
+  if (!stamp) return { ok: false, settings: input.settings, label: DEVICE_SAVE_FAILED }
   if (input.mode === 'student') {
     const saved = await input.save(stamped)
     if (saved.ok) {

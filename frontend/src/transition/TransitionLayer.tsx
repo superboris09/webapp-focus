@@ -4,6 +4,7 @@ import { readMode } from '../brain-dump/client'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { rememberedDeviceUser, visibleTo } from '../device/deviceCopy'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
 import { importStoredSettings, persistSettings } from './actions'
 import { fetchSettings, saveSettings } from './client'
 import { readExtendRequest, readPublishedRun, readSettingsCopy, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
@@ -66,6 +67,8 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   const seenExtend = useRef('')
   const readyRef = useRef(false)
   const { pathname } = useLocation()
+  const [session, setSession] = useState(0)
+  useSessionReset(() => setSession((value) => value + 1))
   settingsRef.current = settings
   timerRef.current = timer
   modeRef.current = mode
@@ -88,10 +91,11 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
         setSettings(guest ?? DEFAULT_SETTINGS)
         setLabel(storageLabel(nextMode))
         readyRef.current = true
+        if (nextMode === 'guest') openGuestSession(localStorage)
         setReady(true)
         return
       }
-      if (modeRef.current === 'student' && readyRef.current && !guest) return
+      if (modeRef.current === 'student' && readyRef.current && !guest && session === 0) return
       const remote = await fetchSettings()
       if (!active) return
       if (!remote.ok) {
@@ -119,7 +123,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [pathname])
+  }, [pathname, session])
 
   const commit = useCallback(async (next: Settings) => {
     const stamped = { ...next, updatedAt: new Date().toISOString() }

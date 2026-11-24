@@ -9,7 +9,10 @@ import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, guestReflection, importStoredReflections, persistReflection } from './actions'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { rememberedDeviceUser } from '../device/deviceCopy'
+import { accountSaveBody, guestReflection, importStoredReflections, keptAfterReflectionSave, persistReflection } from './actions'
+import { ensureReflectionImport, reflectionImportEpoch, resetReflectionImport } from './importGate'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -75,6 +78,12 @@ export default function ReflectionPage() {
   const [importNote, setImportNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [session, setSession] = useState(0)
+  useSessionReset(() => {
+    resetReflectionImport()
+    dirty.current = false
+    setSession((value) => value + 1)
+  })
 
   const formRef = useRef(form)
   const dirty = useRef(false)
@@ -114,6 +123,7 @@ export default function ReflectionPage() {
           setForm(chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(device), true))
           setSaved(device !== null && readDraft(localStorage, weekStart) === null)
         }
+        if (nextMode === 'guest') openGuestSession(localStorage)
         setPhase('ready')
         return
       }
@@ -126,6 +136,7 @@ export default function ReflectionPage() {
       if (!loaded.ok) {
         if (loaded.status === 401) {
           setMode('guest')
+          openGuestSession(localStorage)
           setSummary(buildLocal(weekStart, timeZone, 'guest', focus))
         } else {
           setMode('offline')
@@ -153,7 +164,7 @@ export default function ReflectionPage() {
     return () => {
       active = false
     }
-  }, [timeZone, weekStart])
+  }, [timeZone, weekStart, session])
 
   const edit = (next: FormFields) => {
     dirty.current = true
@@ -670,18 +681,15 @@ function checkInsFromDevice(): CheckInFact[] {
   }))
 }
 
-let importing: Promise<string> | null = null
-
 function ensureImported(timeZone: string): Promise<string> {
-  if (!importing) importing = runImport(timeZone)
-  return importing
+  return ensureReflectionImport(rememberedDeviceUser(localStorage), reflectionImportEpoch(localStorage), () => runImport(timeZone))
 }
 
 async function runImport(timeZone: string): Promise<string> {
   const result = await importStoredReflections(localStorage, async (item) => {
     const saved = await saveReflection(accountSaveBody(item, timeZone))
     if (!saved.ok) return { ok: false }
-    return { ok: true, kept: saved.reflection.kept }
+    return { ok: true, kept: keptAfterReflectionSave(item, saved.reflection) }
   })
   return result.note
 }

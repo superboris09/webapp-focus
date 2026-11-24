@@ -2,9 +2,10 @@ import {
   GUEST_STAMP,
   joinImportNotes,
   mayImport,
-  ownerStamp,
+  mergeAfterImport,
   rememberedDeviceUser,
   settleImports,
+  stampForDeviceSave,
   visibleTo,
   type DeviceStamp,
 } from '../device/deviceCopy'
@@ -60,7 +61,9 @@ export async function persistCapture(input: {
   const captured = captureThought(input.items, input.text, input.now, input.id)
   if (!captured.ok) return captured
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, captured.items, touchedStamp(input.mode, input.storage, input.id))
+    const stamps = touchedStamp(input.mode, input.storage, input.id)
+    if (!stamps) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = writeGuestItems(input.storage, captured.items, stamps)
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return captured
   }
@@ -88,7 +91,9 @@ export async function persistSort(input: {
   const sorted = sortThought(input.items, input.id, input.bucket, input.now)
   if (!sorted.ok) return sorted
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, sorted.items, touchedStamp(input.mode, input.storage, input.id))
+    const stamps = touchedStamp(input.mode, input.storage, input.id)
+    if (!stamps) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = writeGuestItems(input.storage, sorted.items, stamps)
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return sorted
   }
@@ -114,7 +119,9 @@ export async function persistEdit(input: {
   const edited = editThought(input.items, input.id, input.text, input.now)
   if (!edited.ok) return edited
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, edited.items, touchedStamp(input.mode, input.storage, input.id))
+    const stamps = touchedStamp(input.mode, input.storage, input.id)
+    if (!stamps) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = writeGuestItems(input.storage, edited.items, stamps)
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return edited
   }
@@ -139,7 +146,9 @@ export async function persistDone(input: {
   const next = setTaskDone(input.items, input.id, input.done, input.now)
   if (!next.ok) return next
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, next.items, touchedStamp(input.mode, input.storage, input.id))
+    const stamps = touchedStamp(input.mode, input.storage, input.id)
+    if (!stamps) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = writeGuestItems(input.storage, next.items, stamps)
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return next
   }
@@ -164,6 +173,9 @@ export async function persistDelete(input: {
     return { ok: false, message: 'That thought is no longer in the list.', items: [...input.items] }
   }
   if (input.mode !== 'student') {
+    if (!stampForDeviceSave(input.storage, input.mode)) {
+      return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    }
     const written = writeGuestItems(input.storage, next)
     if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return { ok: true, items: next }
@@ -200,7 +212,10 @@ export async function importGuestItems(
       if (item.bucket === 'discarded' && item.discardedFrom) body.discardedFrom = item.discardedFrom
       const saved = await create(body)
       if (!saved.ok) return { ok: false }
-      const droppedNewer = saved.item.updatedAt > item.updatedAt && saved.item.text !== item.text
+      const same =
+        saved.item.text === item.text && saved.item.bucket === item.bucket && saved.item.done === item.done
+      if (saved.item.updatedAt === item.updatedAt && same) return { ok: true, kept: false }
+      const droppedNewer = saved.item.updatedAt > item.updatedAt && !same
       return { ok: true, kept: saved.kept === true || droppedNewer }
     },
   })
@@ -217,13 +232,21 @@ export async function importStoredBrainItems(
   storage: GuestStorage,
   create: (body: CreateBody) => Promise<ItemResult>,
 ): Promise<{ note: string; problem: boolean; failed: number; held: number; imported: number }> {
-  const items = allGuestItems(storage)
-  const result = await importGuestItems(items, create, {
+  const before = allGuestItems(storage)
+  const result = await importGuestItems(before, create, {
     userId: rememberedDeviceUser(storage),
     stamps: brainStamps(storage),
   })
-  const remain = [...result.failed, ...result.held, ...result.skipped]
-  const written = writeGuestItems(storage, remain, result.stamps)
+  const merged = mergeAfterImport({
+    before,
+    latest: allGuestItems(storage),
+    latestStamps: brainStamps(storage),
+    importedKeys: new Set(result.importedIds),
+    heldStamps: result.stamps,
+    keyOf: (item) => item.id,
+    same: (left, right) => left.updatedAt === right.updatedAt && left.text === right.text && left.bucket === right.bucket && left.done === right.done,
+  })
+  const written = writeGuestItems(storage, merged.items, merged.stamps)
   const waiting = !written.ok
     ? 'Brought some thoughts into your account, but this browser could not update the on-device copy.'
     : result.failed.length > 0
@@ -249,10 +272,11 @@ export function pendingBrainCount(storage: GuestStorage): number {
   return allGuestItems(storage).filter((item) => mayImport(stamps.get(item.id) ?? GUEST_STAMP, userId)).length
 }
 
-function touchedStamp(mode: Mode, storage: GuestStorage, id: string): Map<string, DeviceStamp> | undefined {
-  if (mode === 'guest') return undefined
+function touchedStamp(mode: Mode, storage: GuestStorage, id: string): Map<string, DeviceStamp> | null {
+  const stamp = stampForDeviceSave(storage, mode)
+  if (!stamp) return null
   const stamps = brainStamps(storage)
-  stamps.set(id, ownerStamp(rememberedDeviceUser(storage)))
+  stamps.set(id, stamp)
   return stamps
 }
 

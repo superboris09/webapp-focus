@@ -2,9 +2,10 @@ import {
   GUEST_STAMP,
   joinImportNotes,
   mayImport,
-  ownerStamp,
+  mergeAfterImport,
   rememberedDeviceUser,
   settleImports,
+  stampForDeviceSave,
   visibleTo,
   type DeviceStamp,
 } from '../device/deviceCopy'
@@ -34,8 +35,9 @@ export async function persistCheckIn(input: {
   save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn } | { ok: false; message: string }>
 }): Promise<SaveResult> {
   if (input.mode !== 'student') {
-    const next = upsertCheckIn(readStored(input.storage), input.checkIn)
-    const stamp = input.mode === 'guest' ? GUEST_STAMP : ownerStamp(rememberedDeviceUser(input.storage))
+    const stamp = stampForDeviceSave(input.storage, input.mode)
+    if (!stamp) return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
+    const next = upsertCheckIn(readStored(input.storage), stampedCheckIn(input.checkIn))
     const written = writeGuestCheckIns(input.storage, next, stampFor(input.storage, input.checkIn.id, stamp))
     if (!written.ok) {
       return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
@@ -60,12 +62,10 @@ export async function persistCheckIn(input: {
     }
   }
 
-  const next = upsertCheckIn(readStored(input.storage), input.checkIn)
-  const written = writeGuestCheckIns(
-    input.storage,
-    next,
-    stampFor(input.storage, input.checkIn.id, ownerStamp(rememberedDeviceUser(input.storage))),
-  )
+  const stamp = stampForDeviceSave(input.storage, 'offline')
+  if (!stamp) return { ok: false, items: [...input.items], held: input.checkIn, message: ACCOUNT_SAVE_FAILED }
+  const next = upsertCheckIn(readStored(input.storage), stampedCheckIn(input.checkIn))
+  const written = writeGuestCheckIns(input.storage, next, stampFor(input.storage, input.checkIn.id, stamp))
   if (!written.ok) {
     return { ok: false, items: [...input.items], held: input.checkIn, message: ACCOUNT_SAVE_FAILED }
   }
@@ -79,7 +79,7 @@ export async function persistCheckIn(input: {
 
 export async function importGuestCheckIns(
   items: readonly CheckIn[],
-  save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn } | { ok: false; message: string }>,
+  save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn; kept?: boolean } | { ok: false; message: string }>,
   scope?: { userId: string | null; stamps?: ReadonlyMap<string, DeviceStamp> },
 ): Promise<{
   importedIds: string[]
@@ -94,7 +94,8 @@ export async function importGuestCheckIns(
     userId,
     save: async (item) => {
       const saved = await save(item)
-      return saved.ok ? { ok: true } : { ok: false }
+      if (!saved.ok) return { ok: false }
+      return { ok: true, kept: saved.kept === true }
     },
   })
   return {
@@ -108,15 +109,23 @@ export async function importGuestCheckIns(
 
 export async function importStoredCheckIns(
   storage: CheckInStorage,
-  save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn } | { ok: false; message: string }>,
+  save: (checkIn: CheckIn) => Promise<{ ok: true; checkIn: CheckIn; kept?: boolean } | { ok: false; message: string }>,
 ): Promise<{ note: string; problem: boolean; failed: number; held: number; imported: number }> {
-  const items = readStored(storage)
-  const result = await importGuestCheckIns(items, save, {
+  const before = readStored(storage)
+  const result = await importGuestCheckIns(before, save, {
     userId: rememberedDeviceUser(storage),
     stamps: checkInStamps(storage),
   })
-  const remain = [...result.failed, ...result.held, ...result.skipped]
-  const written = writeGuestCheckIns(storage, remain, result.stamps)
+  const merged = mergeAfterImport({
+    before,
+    latest: readStored(storage),
+    latestStamps: checkInStamps(storage),
+    importedKeys: new Set(result.importedIds),
+    heldStamps: result.stamps,
+    keyOf: (item) => item.id,
+    same: (left, right) => left.createdAt === right.createdAt && left.energy === right.energy && left.mood === right.mood && left.note === right.note && left.updatedAt === right.updatedAt,
+  })
+  const written = writeGuestCheckIns(storage, merged.items, merged.stamps)
   const waiting = !written.ok
     ? 'Brought some check-ins into your account, but this browser could not update the on-device copy.'
     : result.failed.length > 0
@@ -150,6 +159,10 @@ export function skipWithoutSaving(): { skipped: true; checkIn: null } {
 
 export function upsertCheckIn(items: readonly CheckIn[], checkIn: CheckIn): CheckIn[] {
   return [...items.filter((item) => item.id !== checkIn.id), checkIn].sort(byNewest)
+}
+
+function stampedCheckIn(checkIn: CheckIn): CheckIn {
+  return checkIn.updatedAt ? checkIn : { ...checkIn, updatedAt: new Date().toISOString() }
 }
 
 function stampFor(storage: CheckInStorage, id: string, stamp: DeviceStamp): Map<string, DeviceStamp> {
