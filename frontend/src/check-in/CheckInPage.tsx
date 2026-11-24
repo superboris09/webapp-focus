@@ -6,8 +6,9 @@ import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { guestCheckIns, importGuestCheckIns, persistCheckIn, type SaveResult } from './actions'
-import { writeGuestCheckIns } from './guestStore'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { resetReflectionImport } from '../reflection/importGate'
+import { guestCheckIns, importStoredCheckIns, pendingCheckInCount, persistCheckIn, type SaveResult } from './actions'
 import { listCheckIns, saveCheckIn } from './client'
 import InsightsPanel from './InsightsPanel'
 import {
@@ -64,6 +65,12 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const saveToken = useRef(0)
   const importing = useRef(false)
+  const [session, setSession] = useState(0)
+  useSessionReset(() => {
+    importing.current = false
+    resetReflectionImport()
+    setSession((value) => value + 1)
+  })
   const firstEnergy = useRef<HTMLInputElement>(null)
   const focusedOnce = useRef(false)
 
@@ -78,6 +85,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     void (async () => {
       const nextMode = await readMode()
       if (!active) return
+      if (nextMode === 'guest') openGuestSession(localStorage)
       const local = guestCheckIns(localStorage)
       let resolved: Mode = nextMode
       let nextItems = local
@@ -89,7 +97,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
         if (listed.ok) {
           resolved = 'student'
           nextItems = listed.items
-          guests = local.length
+          guests = pendingCheckInCount(localStorage)
         } else if (listed.status === 401) {
           resolved = 'guest'
           nextItems = local
@@ -143,7 +151,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     return () => {
       active = false
     }
-  }, [])
+  }, [session])
 
   useEffect(() => {
     if (phase !== 'ready' || view !== 'check-in' || focusedOnce.current) return
@@ -165,7 +173,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       setError('')
       setStatus(result.message)
       if (result.where === 'device' && modeRef.current === 'student') {
-        setGuestCount(guestCheckIns(localStorage).length)
+        setGuestCount(pendingCheckInCount(localStorage))
       }
       return
     }
@@ -265,17 +273,18 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     importing.current = true
     setError('')
     try {
-      const local = guestCheckIns(localStorage)
-      const result = await importGuestCheckIns(local, saveCheckIn)
-      const written = writeGuestCheckIns(localStorage, result.failed).ok
+      const result = await importStoredCheckIns(localStorage, saveCheckIn)
       const listed = await listCheckIns()
       if (listed.ok) setItems(listed.items)
-      setGuestCount(result.failed.length)
-      if (!written) {
-        setError('Brought some check-ins into your account, but this browser could not update the on-device copy.')
-      } else if (result.failed.length > 0) {
-        setError('Some check-ins could not be brought in. They are still saved only on this device.')
+      setGuestCount(pendingCheckInCount(localStorage))
+      if (result.problem) {
+        setError(result.note)
+        setStatus('')
+      } else if (result.note) {
+        setError('')
+        setStatus(result.imported > 0 ? `${result.note} The rest are now on your account.` : result.note)
       } else {
+        setError('')
         setStatus('Those check-ins are now on your account.')
       }
     } finally {

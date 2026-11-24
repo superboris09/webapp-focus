@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { importGuestCheckIns, persistCheckIn, skipWithoutSaving, upsertCheckIn } from './actions'
+import { ownerStamp, rememberDeviceUser } from '../device/deviceCopy'
+import { guestCheckIns, importGuestCheckIns, importStoredCheckIns, persistCheckIn, skipWithoutSaving, upsertCheckIn } from './actions'
 import { memoryStorage, readGuestCheckIns, writeGuestCheckIns } from './guestStore'
 import {
   ACCOUNT_KEPT_ON_DEVICE,
@@ -179,7 +180,7 @@ describe('guest check-ins', () => {
       },
     })
     expect(saved).toMatchObject({ ok: true, where: 'device', message: GUEST_STORAGE_LABEL })
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([item])
+    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]).toMatchObject(item)
 
     const updated = checkIn({ id: 'g1', energy: 'okay', createdAt: NOW })
     const again = await persistCheckIn({
@@ -190,7 +191,7 @@ describe('guest check-ins', () => {
       save: async () => ({ ok: false, message: 'no' }),
     })
     expect(again.ok).toBe(true)
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([updated])
+    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]).toMatchObject(updated)
   })
 
   it('keeps the check-in on the page when the device cannot store it', async () => {
@@ -214,6 +215,7 @@ describe('guest check-ins', () => {
 
   it('keeps a failed account save on this device instead of dropping it', async () => {
     const storage = memoryStorage()
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
     const item = checkIn({ id: 'pending', energy: 'low', createdAt: NOW })
     const saved = await persistCheckIn({
       mode: 'student',
@@ -223,7 +225,7 @@ describe('guest check-ins', () => {
       save: async () => ({ ok: false, message: 'The server could not be reached. Nothing was lost.' }),
     })
     expect(saved).toMatchObject({ ok: true, where: 'device', message: ACCOUNT_KEPT_ON_DEVICE })
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([item])
+    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]).toMatchObject(item)
   })
 
   it('imports guest check-ins and leaves the ones that failed', async () => {
@@ -240,6 +242,35 @@ describe('guest check-ins', () => {
     writeGuestCheckIns(storage, result.failed)
     expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null).map((item) => item.id)).toEqual(['bad'])
     expect(readGuestCheckIns('{')).toEqual([])
+
+    const once = memoryStorage()
+    const guest = checkIn({ id: 'once', energy: 'okay', createdAt: NOW })
+    writeGuestCheckIns(once, [guest])
+    rememberDeviceUser(once, '00000000-0000-4000-8000-0000000000aa')
+    let calls = 0
+    const brought = await importStoredCheckIns(once, async (item) => {
+      calls += 1
+      return { ok: true, checkIn: item }
+    })
+    expect(brought.imported).toBe(1)
+    expect(calls).toBe(1)
+    await importStoredCheckIns(once, async () => {
+      throw new Error('already imported')
+    })
+    expect(calls).toBe(1)
+
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const owned = memoryStorage()
+    const privateCheckIn = checkIn({ id: 'private', energy: 'low', createdAt: NOW })
+    rememberDeviceUser(owned, ada)
+    writeGuestCheckIns(owned, [privateCheckIn], new Map([[privateCheckIn.id, ownerStamp(ada)]]))
+    rememberDeviceUser(owned, grace)
+    expect(guestCheckIns(owned)).toEqual([])
+    await importStoredCheckIns(owned, async () => {
+      throw new Error('grace must not receive ada’s check-in')
+    })
+    expect(readGuestCheckIns(owned.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([privateCheckIn])
     expect(readGuestCheckIns(JSON.stringify([{ id: 'x', energy: 'nope', createdAt: NOW }]))).toEqual([])
     expect(upsertCheckIn([bad], good).map((item) => item.id)).toEqual(['good', 'bad'])
   })

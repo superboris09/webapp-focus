@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { importGuestSettings, persistSettings } from './actions'
+import { ownerStamp, rememberDeviceUser } from '../device/deviceCopy'
+import { importGuestSettings, importStoredSettings, persistSettings } from './actions'
 import { memoryStorage, readGuestSettings, writeGuestSettings } from './guestStore'
 import {
   DEFAULT_SETTINGS,
@@ -343,6 +344,7 @@ describe('transition settings', () => {
     expect(older.imported).toBe(false)
     expect(older.settings.sound).toBe(false)
 
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
     const offline = await persistSettings({
       mode: 'student',
       settings: { ...DEFAULT_SETTINGS, backgroundNotifications: true },
@@ -361,5 +363,38 @@ describe('transition settings', () => {
     })
     expect(account.label).toContain('account')
     expect(readGuestSettings(storage)).toBeNull()
+  })
+
+  it('does not give one account another account’s warning settings, and keeps an older device copy', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    rememberDeviceUser(storage, ada)
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T12:00:00.000Z' }, ownerStamp(ada))
+    rememberDeviceUser(storage, grace)
+    const skipped = await importStoredSettings(
+      storage,
+      { ...DEFAULT_SETTINGS, sound: false, stored: true, updatedAt: '2026-11-19T13:00:00.000Z' },
+      async () => {
+        throw new Error('grace must not receive ada’s settings')
+      },
+    )
+    expect(skipped.skipped).toBe(true)
+    expect(readGuestSettings(storage)?.sound).toBe(true)
+
+    const guestDevice = memoryStorage()
+    rememberDeviceUser(guestDevice, ada)
+    writeGuestSettings(guestDevice, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T11:00:00.000Z' })
+    const held = await importStoredSettings(
+      guestDevice,
+      { ...DEFAULT_SETTINGS, sound: false, stored: true, updatedAt: '2026-11-19T12:00:00.000Z' },
+      async () => {
+        throw new Error('an older device copy must not replace the account')
+      },
+    )
+    expect(held.held).toBe(true)
+    expect(held.imported).toBe(false)
+    expect(readGuestSettings(guestDevice)?.sound).toBe(true)
+    expect(held.note).toContain('newer version')
   })
 })

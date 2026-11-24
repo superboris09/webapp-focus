@@ -41,9 +41,14 @@ export class BrainDumpError extends Error {
   }
 }
 
+export type CreatedBrainDump = BrainDumpView & {
+  /** True when an existing row was left as-is because the device copy was not newer. */
+  kept: boolean
+}
+
 export type BrainDumpService = {
   list(studentId: string, bucket: Bucket | null): BrainDumpView[]
-  create(studentId: string, body: unknown): Promise<BrainDumpView>
+  create(studentId: string, body: unknown): Promise<CreatedBrainDump>
   update(studentId: string, id: string, body: unknown): Promise<BrainDumpView>
   delete(studentId: string, id: string): void
 }
@@ -68,10 +73,52 @@ export function createBrainDumpService(
       if (!parsed.ok) throw new BrainDumpError(400, 'invalid_body', parsed.message)
       const input = parsed.value
       const id = input.id ?? randomUUID()
+
+      async function adoptExisting(existing: BrainDumpRow): Promise<CreatedBrainDump> {
+        if (input.updatedAt && input.updatedAt === existing.updatedAt) {
+          const same =
+            existing.body === input.text &&
+            existing.bucket === input.bucket &&
+            existing.done === input.done &&
+            (existing.discardedFrom ?? null) === (input.discardedFrom ?? null)
+          return { ...toView(existing), kept: !same }
+        }
+        if (!input.updatedAt || input.updatedAt < existing.updatedAt) {
+          return { ...toView(existing), kept: input.updatedAt !== null }
+        }
+        let noteDocumentId = existing.noteDocumentId
+        let createdNote: string | null = null
+        if (input.bucket === 'note' && !noteDocumentId) {
+          const saved = await notes.save(studentId, input.text)
+          if (!saved.ok) throw new BrainDumpError(400, 'invalid_body', saved.message || NOTE_FAILED)
+          noteDocumentId = saved.documentId
+          createdNote = saved.documentId
+        }
+        const next: BrainDumpRow = {
+          ...existing,
+          body: input.text,
+          bucket: input.bucket,
+          done: input.done,
+          noteDocumentId,
+          discardedFrom: input.bucket === 'discarded' ? (input.discardedFrom ?? existing.discardedFrom) : null,
+          updatedAt: input.updatedAt,
+        }
+        try {
+          if (!repository.update(next)) {
+            await forgetNote(notes, studentId, createdNote)
+            throw new BrainDumpError(409, 'conflict', CONFLICT)
+          }
+        } catch (error) {
+          if (!(error instanceof BrainDumpError)) await forgetNote(notes, studentId, createdNote)
+          throw error
+        }
+        return { ...toView(next), kept: false }
+      }
+
       const existing = repository.findAny(id)
       if (existing) {
-        if (existing.studentId === studentId) return toView(existing)
-        throw new BrainDumpError(409, 'conflict', CONFLICT)
+        if (existing.studentId !== studentId) throw new BrainDumpError(409, 'conflict', CONFLICT)
+        return adoptExisting(existing)
       }
 
       const createdAt = input.createdAt ?? now().toISOString()
@@ -99,12 +146,12 @@ export function createBrainDumpService(
         await forgetNote(notes, studentId, noteDocumentId)
         if (error instanceof UniqueConstraintError) {
           const winner = repository.findAny(id)
-          if (winner?.studentId === studentId) return toView(winner)
+          if (winner?.studentId === studentId) return adoptExisting(winner)
           throw new BrainDumpError(409, 'conflict', CONFLICT)
         }
         throw error
       }
-      return toView(row)
+      return { ...toView(row), kept: false }
     },
 
     async update(studentId, id, body) {

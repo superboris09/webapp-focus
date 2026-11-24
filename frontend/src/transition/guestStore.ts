@@ -1,3 +1,4 @@
+import { GUEST_STAMP, stampFields, stampFrom, type DeviceStamp } from '../device/deviceCopy'
 import { GUEST_STORAGE_KEY, parseSettings, type Settings } from './model'
 import { parseClock, type RunClock } from './schedule'
 
@@ -32,9 +33,24 @@ export function readGuestSettings(storage: SettingsStorage): Settings | null {
   }
 }
 
-export function writeGuestSettings(storage: SettingsStorage, settings: Settings): { ok: true } | { ok: false } {
+export function readSettingsCopy(storage: SettingsStorage): { settings: Settings; stamp: DeviceStamp } | null {
   try {
-    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(settings))
+    const raw = storage.getItem(GUEST_STORAGE_KEY)
+    const settings = parseSettings(parseJson(raw))
+    if (!settings) return null
+    return { settings, stamp: stampFrom(parseJson(raw)) }
+  } catch {
+    return null
+  }
+}
+
+export function writeGuestSettings(
+  storage: SettingsStorage,
+  settings: Settings,
+  stamp: DeviceStamp = GUEST_STAMP,
+): { ok: true } | { ok: false } {
+  try {
+    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify({ ...settings, ...stampFields(stamp) }))
     return { ok: true }
   } catch {
     return { ok: false }

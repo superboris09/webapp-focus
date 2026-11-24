@@ -1,4 +1,12 @@
 import {
+  GUEST_STAMP,
+  mergeDeviceRecords,
+  rememberedDeviceUser,
+  stampFields,
+  stampsByField,
+  type DeviceStamp,
+} from '../device/deviceCopy'
+import {
   DRAFT_STORAGE_KEY,
   GUEST_STORAGE_KEY,
   NUDGE_DISMISS_KEY,
@@ -36,13 +44,36 @@ export function readGuestReflections(raw: string | null): StoredReflection[] {
   return items
 }
 
+export function reflectionStamps(storage: ReflectionStorage): Map<string, DeviceStamp> {
+  try {
+    return stampsByField(storage.getItem(GUEST_STORAGE_KEY), 'weekStart')
+  } catch {
+    return new Map()
+  }
+}
+
 export function writeGuestReflections(
   storage: ReflectionStorage,
   items: readonly StoredReflection[],
+  overrides?: ReadonlyMap<string, DeviceStamp>,
 ): { ok: true } | { ok: false } {
   try {
-    if (items.length === 0) storage.removeItem(GUEST_STORAGE_KEY)
-    else storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(items))
+    const existing = readGuestReflections(storage.getItem(GUEST_STORAGE_KEY))
+    const merged = mergeDeviceRecords({
+      existing,
+      next: items,
+      keyOf: (item) => item.weekStart,
+      existingStamps: reflectionStamps(storage),
+      overrides,
+      userId: rememberedDeviceUser(storage),
+    })
+    if (merged.items.length === 0) storage.removeItem(GUEST_STORAGE_KEY)
+    else {
+      storage.setItem(
+        GUEST_STORAGE_KEY,
+        JSON.stringify(merged.items.map((item) => ({ ...item, ...stampFields(merged.stamps.get(item.weekStart) ?? GUEST_STAMP) }))),
+      )
+    }
     return { ok: true }
   } catch {
     return { ok: false }

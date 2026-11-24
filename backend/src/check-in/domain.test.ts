@@ -32,7 +32,7 @@ describe('check-in requests', () => {
   it('accepts energy alone and keeps mood and note optional', () => {
     assert.deepEqual(parseSave({ energy: 'low' }, NOW), {
       ok: true,
-      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null },
+      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null, updatedAt: null },
     })
     const saved = parseSave(
       {
@@ -52,6 +52,7 @@ describe('check-in requests', () => {
         mood: 'calm',
         note: 'ready',
         createdAt: '2026-11-18T21:20:00.000Z',
+        updatedAt: null,
       },
     })
   })

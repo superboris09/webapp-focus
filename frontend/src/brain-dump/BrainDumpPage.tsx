@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { resetReflectionImport } from '../reflection/importGate'
+import { guestItems, importStoredBrainItems, pendingBrainCount, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
@@ -13,7 +15,7 @@ import {
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
 } from './client'
-import { readDraft, writeDraft, writeGuestItems } from './guestStore'
+import { readDraft, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
   CAPTURE_KEPT,
@@ -49,11 +51,16 @@ export default function BrainDumpPage() {
   const [toast, setToast] = useState<{ id: string; label: string } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [revision, setRevision] = useState(0)
+  const importing = useRef(false)
+  useSessionReset(() => {
+    importing.current = false
+    resetReflectionImport()
+    setRevision((value) => value + 1)
+  })
   const [loadProblem, setLoadProblem] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fieldRef = useRef('')
   const saving = useRef(false)
-  const importing = useRef(false)
   const focusedOnce = useRef(false)
   fieldRef.current = field
 
@@ -73,7 +80,7 @@ export default function BrainDumpPage() {
         if (listed.ok) {
           setMode('student')
           setItems(listed.items)
-          setGuestCount(local.length)
+          setGuestCount(pendingBrainCount(localStorage))
           setLoadProblem('')
         } else if (listed.status === 401) {
           setMode('guest')
@@ -89,6 +96,7 @@ export default function BrainDumpPage() {
         setMode(nextMode)
         setItems(local)
         setGuestCount(0)
+        if (nextMode === 'guest') openGuestSession(localStorage)
       }
       if (active) setPhase('ready')
     })()
@@ -327,17 +335,18 @@ export default function BrainDumpPage() {
     importing.current = true
     setError('')
     try {
-      const local = guestItems(localStorage)
-      const result = await importGuestItems(local, createBrainItem)
-      const written = writeGuestItems(localStorage, result.failed).ok
+      const result = await importStoredBrainItems(localStorage, createBrainItem)
       const listed = await listBrainItems()
       if (listed.ok) setItems(listed.items)
-      setGuestCount(result.failed.length)
-      if (!written) {
-        setError('Brought some thoughts into your account, but this browser could not update the on-device copy.')
-      } else if (result.failed.length > 0) {
-        setError('Some thoughts could not be brought in. They are still saved only on this device.')
+      setGuestCount(pendingBrainCount(localStorage))
+      if (result.problem) {
+        setError(result.note)
+        setStatus('')
+      } else if (result.note) {
+        setError('')
+        setStatus(result.imported > 0 ? `${result.note} The rest are now on your account.` : result.note)
       } else {
+        setError('')
         setStatus('Those thoughts are now on your account.')
       }
     } finally {

@@ -9,8 +9,10 @@ import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, guestReflections, persistReflection } from './actions'
-import { importGuestReflections } from './actions'
+import { openGuestSession, useSessionReset } from '../device/deviceSession'
+import { rememberedDeviceUser } from '../device/deviceCopy'
+import { accountSaveBody, guestReflection, importStoredReflections, keptAfterReflectionSave, persistReflection } from './actions'
+import { ensureReflectionImport, reflectionImportEpoch, resetReflectionImport } from './importGate'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -22,7 +24,7 @@ import {
   type ReflectionView,
   type WeekSummary,
 } from './domain'
-import { clearDraft, readDraft, readGuestReflection, writeDraft, writeGuestReflections } from './guestStore'
+import { clearDraft, readDraft, writeDraft } from './guestStore'
 import { performancePreview } from './performancePreview'
 import {
   ACCOUNT_STORAGE_LABEL,
@@ -68,7 +70,7 @@ export default function ReflectionPage() {
   const [mode, setMode] = useState<'student' | 'guest' | 'offline'>('guest')
   const [summary, setSummary] = useState<WeekSummary | null>(null)
   const [form, setForm] = useState<FormFields>(() =>
-    chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(readGuestReflection(localStorage, weekStart)), true),
+    chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(guestReflection(localStorage, weekStart)), true),
   )
   const [problem, setProblem] = useState('')
   const [status, setStatus] = useState('')
@@ -76,6 +78,12 @@ export default function ReflectionPage() {
   const [importNote, setImportNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [session, setSession] = useState(0)
+  useSessionReset(() => {
+    resetReflectionImport()
+    dirty.current = false
+    setSession((value) => value + 1)
+  })
 
   const formRef = useRef(form)
   const dirty = useRef(false)
@@ -96,7 +104,7 @@ export default function ReflectionPage() {
     setProblem('')
     setStatus('')
     const draft = readDraft(localStorage, weekStart)
-    const guest = readGuestReflection(localStorage, weekStart)
+    const guest = guestReflection(localStorage, weekStart)
     if (!dirty.current) {
       setForm(chooseForm(draft, null, formFromReflection(guest), true))
       setSaved(false)
@@ -111,10 +119,11 @@ export default function ReflectionPage() {
         setMode(nextMode)
         setSummary(local)
         if (!dirty.current) {
-          const device = readGuestReflection(localStorage, weekStart)
+          const device = guestReflection(localStorage, weekStart)
           setForm(chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(device), true))
           setSaved(device !== null && readDraft(localStorage, weekStart) === null)
         }
+        if (nextMode === 'guest') openGuestSession(localStorage)
         setPhase('ready')
         return
       }
@@ -127,6 +136,7 @@ export default function ReflectionPage() {
       if (!loaded.ok) {
         if (loaded.status === 401) {
           setMode('guest')
+          openGuestSession(localStorage)
           setSummary(buildLocal(weekStart, timeZone, 'guest', focus))
         } else {
           setMode('offline')
@@ -140,7 +150,7 @@ export default function ReflectionPage() {
       }
       if (!dirty.current && token === generation.current) {
         const serverForm = loaded.ok ? formFromReflection(loaded.summary.reflection) : null
-        const device = readGuestReflection(localStorage, weekStart)
+        const device = guestReflection(localStorage, weekStart)
         const deviceForm = formFromReflection(device)
         const deviceIsNewer = Boolean(
           device && loaded.ok && loaded.summary.reflection && device.updatedAt > loaded.summary.reflection.updatedAt,
@@ -154,7 +164,7 @@ export default function ReflectionPage() {
     return () => {
       active = false
     }
-  }, [timeZone, weekStart])
+  }, [timeZone, weekStart, session])
 
   const edit = (next: FormFields) => {
     dirty.current = true
@@ -605,7 +615,7 @@ function buildLocal(
 ): WeekSummary | null {
   const week = weekWindow(weekStart, timeZone)
   if (!week) return null
-  const guest = readGuestReflection(localStorage, weekStart)
+  const guest = guestReflection(localStorage, weekStart)
   const reflection: ReflectionView | null = guest
     ? {
         weekStart: guest.weekStart,
@@ -671,25 +681,17 @@ function checkInsFromDevice(): CheckInFact[] {
   }))
 }
 
-let importing: Promise<string> | null = null
-
 function ensureImported(timeZone: string): Promise<string> {
-  if (!importing) importing = runImport(timeZone)
-  return importing
+  return ensureReflectionImport(rememberedDeviceUser(localStorage), reflectionImportEpoch(localStorage), () => runImport(timeZone))
 }
 
 async function runImport(timeZone: string): Promise<string> {
-  const local = guestReflections(localStorage)
-  if (local.length === 0) return ''
-  const result = await importGuestReflections(local, async (item) => {
+  const result = await importStoredReflections(localStorage, async (item) => {
     const saved = await saveReflection(accountSaveBody(item, timeZone))
-    return saved.ok ? { ok: true } : { ok: false }
+    if (!saved.ok) return { ok: false }
+    return { ok: true, kept: keptAfterReflectionSave(item, saved.reflection) }
   })
-  const written = writeGuestReflections(localStorage, result.failed)
-  if (!written.ok || result.failed.length > 0) {
-    return 'Some reflections saved on this device are still waiting to join your account.'
-  }
-  return ''
+  return result.note
 }
 
 function meterWidth(value: number, max: number): string {

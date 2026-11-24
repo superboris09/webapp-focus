@@ -10,6 +10,7 @@ export type CheckInView = {
   mood: Mood | null
   note: string | null
   createdAt: string
+  updatedAt: string
 }
 
 export class CheckInError extends Error {
@@ -25,6 +26,8 @@ export class CheckInError extends Error {
 
 export type SavedCheckIn = {
   created: boolean
+  /** True when an older device copy was refused so a newer edit stayed. */
+  kept: boolean
   view: CheckInView
 }
 
@@ -37,9 +40,10 @@ const CONFLICT = 'That check-in could not be saved. It is still here.'
 
 /**
  * One student's check-ins.
- * Sending an id you already own updates energy, mood, and note, and keeps the
- * original time. Sending an id someone else owns is a conflict. The row is
- * never deleted by a second save.
+ * A live edit has no device time and updates energy, mood, and note.
+ * A device copy carries updatedAt. A newer edit on the account is left alone.
+ * The same time counts only when energy, mood, and note match.
+ * Sending an id someone else owns is a conflict. The row is never deleted by a second save.
  */
 export function createCheckInService(
   repository: CheckInRepository,
@@ -56,49 +60,57 @@ export function createCheckInService(
       const input = parsed.value
       const id = input.id ?? randomUUID()
       const existing = repository.findAny(id)
-      if (existing) {
-        if (existing.studentId !== studentId) throw new CheckInError(409, 'conflict', CONFLICT)
-        const next: CheckInRow = {
-          ...existing,
-          energy: input.energy,
-          mood: input.mood,
-          note: input.note,
-        }
-        const updated = repository.update(next)
-        if (!updated) throw new CheckInError(409, 'conflict', CONFLICT)
-        return { created: false, view: toView(next) }
-      }
+      if (existing) return keepOrUpdate(repository, studentId, existing, input, now().toISOString())
 
+      const createdAt = input.createdAt ?? now().toISOString()
       const row: CheckInRow = {
         id,
         studentId,
         energy: input.energy,
         mood: input.mood,
         note: input.note,
-        createdAt: input.createdAt ?? now().toISOString(),
+        createdAt,
+        updatedAt: input.updatedAt ?? createdAt,
       }
       try {
         repository.insert(row)
       } catch (error) {
         if (error instanceof UniqueConstraintError) {
           const winner = repository.findAny(id)
-          if (winner?.studentId === studentId) {
-            const next: CheckInRow = {
-              ...winner,
-              energy: input.energy,
-              mood: input.mood,
-              note: input.note,
-            }
-            if (!repository.update(next)) throw new CheckInError(409, 'conflict', CONFLICT)
-            return { created: false, view: toView(next) }
-          }
+          if (winner?.studentId === studentId) return keepOrUpdate(repository, studentId, winner, input, now().toISOString())
           throw new CheckInError(409, 'conflict', CONFLICT)
         }
         throw error
       }
-      return { created: true, view: toView(row) }
+      return { created: true, kept: false, view: toView(row) }
     },
   }
+}
+
+function keepOrUpdate(
+  repository: CheckInRepository,
+  studentId: string,
+  existing: CheckInRow,
+  input: { energy: CheckInRow['energy']; mood: CheckInRow['mood']; note: string | null; updatedAt: string | null },
+  nowIso: string,
+): SavedCheckIn {
+  if (existing.studentId !== studentId) throw new CheckInError(409, 'conflict', CONFLICT)
+  if (input.updatedAt && existing.updatedAt > input.updatedAt) {
+    return { created: false, kept: true, view: toView(existing) }
+  }
+  if (input.updatedAt && existing.updatedAt === input.updatedAt) {
+    const same = existing.energy === input.energy && existing.mood === input.mood && existing.note === input.note
+    return { created: false, kept: !same, view: toView(existing) }
+  }
+  const next: CheckInRow = {
+    ...existing,
+    energy: input.energy,
+    mood: input.mood,
+    note: input.note,
+    updatedAt: input.updatedAt ?? nowIso,
+  }
+  if (!repository.update(next)) throw new CheckInError(409, 'conflict', CONFLICT)
+  return { created: false, kept: false, view: toView(next) }
 }
 
 function toView(row: CheckInRow): CheckInView {
@@ -108,5 +120,6 @@ function toView(row: CheckInRow): CheckInView {
     mood: row.mood,
     note: row.note,
     createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   }
 }

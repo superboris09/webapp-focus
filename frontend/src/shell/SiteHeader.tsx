@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
+import { adoptSignedInUser, finishLogout, prepareLogout, useSessionReset } from '../device/deviceSession'
 import { readCurrentStudent, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 
@@ -20,27 +21,38 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const onNotes = pathname === '/notes' || pathname.startsWith('/notes/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
-  const [logoutError, setLogoutError] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+  const [session, setSession] = useState(0)
+  useSessionReset(() => setSession((value) => value + 1))
 
   useEffect(() => {
     let active = true
     readCurrentStudent().then((next) => {
-      if (active) setStudent(next)
+      if (!active) return
+      setStudent(next)
+      if (next) adoptSignedInUser(localStorage, next.id, sessionStorage)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [session])
 
   const onLogout = async () => {
     if (loggingOut.current) return
     loggingOut.current = true
     setLogoutBusy(true)
-    setLogoutError(false)
+    setLogoutError('')
     try {
+      const ready = await prepareLogout(localStorage, sessionStorage)
+      if (!ready.ok) {
+        setLogoutError(ready.message)
+        return
+      }
       const ok = await requestLogout()
-      if (ok) setStudent(null)
-      else setLogoutError(true)
+      if (ok) {
+        finishLogout(localStorage, sessionStorage)
+        setStudent(null)
+      } else setLogoutError('Could not log out. You are still signed in.')
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)
@@ -122,7 +134,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
             </button>
             {logoutError && (
               <span className="header-alert" role="alert">
-                Could not log out. You are still signed in.
+                {logoutError}
               </span>
             )}
           </>

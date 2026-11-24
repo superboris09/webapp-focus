@@ -89,6 +89,7 @@ export function storageLabel(mode: 'student' | 'guest' | 'offline'): string {
   return GUEST_STORAGE_LABEL
 }
 
+/** Same clock check as `planImport` in device/deviceCopy.ts. Import uses that helper. */
 export function guestShouldReplace(guest: Settings, server: StoredSettings): boolean {
   if (!server.stored) return true
   if (!guest.updatedAt) return false

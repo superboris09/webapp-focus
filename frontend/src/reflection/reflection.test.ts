@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, importGuestReflections, persistReflection } from './actions'
+import { ownerStamp, rememberDeviceUser, lockDeviceWrites } from '../device/deviceCopy'
+import { UNSYNCED_LOGOUT_NOTE } from '../device/deviceCopy'
+import { prepareLogout } from '../device/deviceSession'
+import { ensureReflectionImport, resetReflectionImport } from './importGate'
+import { accountSaveBody, guestReflection, importGuestReflections, importStoredReflections, keptAfterReflectionSave, persistReflection } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -164,8 +168,236 @@ describe('reflection form', () => {
     expect(accountSaveBody(saved.reflection, 'UTC').keepNewer).toBe(true)
   })
 
+  it('imports a guest reflection once and never into a second account', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    writeGuestReflections(storage, [
+      {
+        weekStart: '2026-11-09',
+        wentWell: 'From this device',
+        wasHard: '',
+        tryNext: '',
+        focusTaskIds: [],
+        updatedAt: '2026-11-15T12:00:00.000Z',
+      },
+    ])
+    rememberDeviceUser(storage, ada)
+    let calls = 0
+    const first = await importStoredReflections(storage, async () => {
+      calls += 1
+      return { ok: true, kept: false }
+    })
+    expect(first.note).toBe('')
+    expect(calls).toBe(1)
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+
+    rememberDeviceUser(storage, grace)
+    const second = await importStoredReflections(storage, async () => {
+      throw new Error('already imported')
+    })
+    expect(second.note).toBe('')
+    expect(calls).toBe(1)
+  })
+
+  it('keeps an older guest reflection and hides one account’s copy from the next', async () => {
+    const ada = '00000000-0000-4000-8000-0000000000aa'
+    const grace = '00000000-0000-4000-8000-0000000000bb'
+    const storage = memoryStorage()
+    const older = {
+      weekStart: '2026-11-09',
+      wentWell: 'Older on this device',
+      wasHard: '',
+      tryNext: '',
+      focusTaskIds: [],
+      updatedAt: '2026-11-15T12:00:00.000Z',
+    }
+    writeGuestReflections(storage, [older])
+    rememberDeviceUser(storage, ada)
+    const held = await importStoredReflections(storage, async () => ({ ok: true, kept: true }))
+    expect(held.note).toContain('newer version')
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]?.wentWell).toBe('Older on this device')
+
+    rememberDeviceUser(storage, grace)
+    const skipped = await importStoredReflections(storage, async () => {
+      throw new Error('grace must not receive ada’s reflection')
+    })
+    expect(skipped.note).toBe('')
+    expect(guestReflection(storage, '2026-11-09')).toBeNull()
+
+    rememberDeviceUser(storage, ada)
+    const previous = globalThis.fetch
+    globalThis.fetch = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    try {
+      const saved = await persistReflection({
+        mode: 'student',
+        weekStart: '2026-11-16',
+        timeZone: 'UTC',
+        form: { wentWell: 'Ada offline', wasHard: '', tryNext: '', focusTaskIds: [] },
+        storage,
+        nowIso: '2026-11-19T12:00:00.000Z',
+      })
+      expect(saved.ok).toBe(true)
+    } finally {
+      globalThis.fetch = previous
+    }
+    writeGuestReflections(storage, readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null), new Map([['2026-11-16', ownerStamp(ada)]]))
+    rememberDeviceUser(storage, grace)
+    expect(guestReflection(storage, '2026-11-16')).toBeNull()
+    await importStoredReflections(storage, async (item) => {
+      if (item.weekStart === '2026-11-16') throw new Error('ada’s offline reflection')
+      return { ok: false }
+    })
+  })
+
+  it('does not turn an unknown or locked save into a guest copy', async () => {
+    const storage = memoryStorage()
+    const form = { wentWell: 'Do not share me', wasHard: '', tryNext: '', focusTaskIds: [] as string[] }
+    const unknown = await persistReflection({
+      mode: 'offline',
+      weekStart: '2026-11-16',
+      timeZone: 'UTC',
+      form,
+      storage,
+      nowIso: '2026-11-19T12:00:00.000Z',
+    })
+    expect(unknown.ok).toBe(false)
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+
+    lockDeviceWrites(storage)
+    const locked = await persistReflection({
+      mode: 'guest',
+      weekStart: '2026-11-16',
+      timeZone: 'UTC',
+      form,
+      storage,
+      nowIso: '2026-11-19T12:00:00.000Z',
+    })
+    expect(locked.ok).toBe(false)
+    expect(storage.dump[GUEST_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it('keeps a reflection saved while an import is still running', async () => {
+    const storage = memoryStorage()
+    const first = {
+      weekStart: '2026-11-09',
+      wentWell: 'Imported',
+      wasHard: '',
+      tryNext: '',
+      focusTaskIds: [] as string[],
+      updatedAt: '2026-11-15T12:00:00.000Z',
+    }
+    writeGuestReflections(storage, [first])
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const pending = importStoredReflections(storage, async () => {
+      writeGuestReflections(storage, [
+        ...readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null),
+        {
+          weekStart: '2026-11-16',
+          wentWell: 'Typed during import',
+          wasHard: '',
+          tryNext: '',
+          focusTaskIds: [],
+          updatedAt: '2026-11-19T12:00:00.000Z',
+        },
+      ])
+      await gate
+      return { ok: true, kept: false }
+    })
+    release()
+    await pending
+    const left = readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(left.map((item) => item.wentWell)).toEqual(['Typed during import'])
+  })
+
+  it('does not count an equal time as imported when the words differ', () => {
+    const device = {
+      weekStart: '2026-11-16',
+      wentWell: 'On this device',
+      wasHard: '',
+      tryNext: '',
+      focusTaskIds: [] as string[],
+      updatedAt: '2026-11-19T12:00:00.000Z',
+    }
+    expect(
+      keptAfterReflectionSave(device, {
+        kept: true,
+        wentWell: 'On the account',
+        wasHard: null,
+        tryNext: null,
+        focusTaskIds: [],
+      }),
+    ).toBe(true)
+    expect(
+      keptAfterReflectionSave(device, {
+        kept: true,
+        wentWell: 'On this device',
+        wasHard: null,
+        tryNext: null,
+        focusTaskIds: [],
+      }),
+    ).toBe(false)
+  })
+
+  it('keeps unsynced writing when logout cannot reach the account', async () => {
+    const storage = memoryStorage()
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
+    writeGuestReflections(
+      storage,
+      [
+        {
+          weekStart: '2026-11-16',
+          wentWell: 'Still only here',
+          wasHard: '',
+          tryNext: '',
+          focusTaskIds: [],
+          updatedAt: '2026-11-19T12:00:00.000Z',
+        },
+      ],
+      new Map([['2026-11-16', ownerStamp('00000000-0000-4000-8000-0000000000aa')!]]),
+    )
+    const ready = await prepareLogout(storage)
+    expect(ready).toEqual({ ok: false, message: UNSYNCED_LOGOUT_NOTE })
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]?.wentWell).toBe('Still only here')
+  })
+
+  it('starts a new reflection import after the previous one finishes and when the account changes', async () => {
+    resetReflectionImport()
+    let calls = 0
+    const first = ensureReflectionImport('ada', '1', async () => {
+      calls += 1
+      return 'a'
+    })
+    const again = ensureReflectionImport('ada', '1', async () => {
+      calls += 1
+      return 'b'
+    })
+    expect(await first).toBe('a')
+    expect(await again).toBe('a')
+    expect(calls).toBe(1)
+    const third = ensureReflectionImport('ada', '1', async () => {
+      calls += 1
+      return 'c'
+    })
+    expect(await third).toBe('c')
+    const switched = ensureReflectionImport('grace', '2', async () => {
+      calls += 1
+      return 'd'
+    })
+    expect(await switched).toBe('d')
+    expect(calls).toBe(3)
+    resetReflectionImport()
+  })
+
   it('keeps the typed reflection when the account cannot be reached', async () => {
     const storage = memoryStorage()
+    rememberDeviceUser(storage, '00000000-0000-4000-8000-0000000000aa')
     const fetchMock = async () => {
       throw new Error('offline')
     }

@@ -14,13 +14,14 @@ export async function listCheckIns(): Promise<
 }
 
 export async function saveCheckIn(checkIn: CheckIn): Promise<
-  { ok: true; checkIn: CheckIn } | { ok: false; message: string }
+  { ok: true; checkIn: CheckIn; kept: boolean } | { ok: false; message: string }
 > {
   const result = await request('/api/check-ins', { method: 'POST', json: checkIn })
   if (!result.ok) return { ok: false, message: result.message || UNREACHABLE }
   const saved = parseCheckIn(result.body)
   if (!saved) return { ok: false, message: 'That check-in could not be saved. It is still on this page.' }
-  return { ok: true, checkIn: saved }
+  const kept = isRecord(result.body) && result.body.kept === true
+  return { ok: true, checkIn: saved, kept }
 }
 
 export function parseCheckIn(value: unknown): CheckIn | null {
@@ -29,12 +30,14 @@ export function parseCheckIn(value: unknown): CheckIn | null {
   if (typeof value.createdAt !== 'string') return null
   if (value.mood !== null && !isMood(value.mood)) return null
   if (value.note !== null && typeof value.note !== 'string') return null
+  const updatedAt = typeof value.updatedAt === 'string' && value.updatedAt.length > 0 ? value.updatedAt : undefined
   return {
     id: value.id,
     energy: value.energy,
     mood: isMood(value.mood) ? value.mood : null,
     note: typeof value.note === 'string' && value.note.trim().length > 0 ? value.note : null,
     createdAt: value.createdAt,
+    ...(updatedAt ? { updatedAt } : {}),
   }
 }
 
