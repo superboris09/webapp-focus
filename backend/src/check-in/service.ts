@@ -41,10 +41,10 @@ const CONFLICT = 'That check-in could not be saved. It is still here.'
 /**
  * One student's check-ins.
  * A live save has no device time. Create and edit both stamp the server clock.
- * A device copy carries updatedAt and, when it knows, sentAt. The server shifts
- * updatedAt by how far sentAt is from the server clock, then keeps the newer
- * copy. The stored time is never later than the server clock. An equal time
- * counts as the same copy only when the energy, mood, and note match.
+ * A device copy carries updatedAt and a fresh sentAt. The server moves that
+ * edit time backward when the phone clock is ahead, and never forward, so a
+ * delayed retry cannot look newer. The same words are left untouched.
+ * The stored time is never later than the server clock.
  * Someone else's id is a conflict. A second save never deletes the row.
  */
 export function createCheckInService(
@@ -66,8 +66,10 @@ export function createCheckInService(
       if (existing) return keepOrUpdate(repository, studentId, existing, input, clock)
 
       const nowMs = clock.getTime()
-      const createdAt = clampToServerNow(Date.parse(input.createdAt ?? clock.toISOString()), nowMs)
-      let updatedAt = correctedUpdatedAt(input, nowMs)
+      const createdAt = input.createdAt
+        ? correctedInstant(input.createdAt, input.sentAt, nowMs)
+        : clock.toISOString()
+      let updatedAt = input.updatedAt ? correctedInstant(input.updatedAt, input.sentAt, nowMs) : clock.toISOString()
       // Both are normalised ISO-8601 UTC, so text order is time order.
       if (updatedAt < createdAt) updatedAt = createdAt
       const row: CheckInRow = {
@@ -113,12 +115,13 @@ function keepOrUpdate(
     })
   }
 
-  const deviceAt = correctedUpdatedAt(input, nowMs)
+  if (sameContent(existing, input)) return { created: false, kept: false, view: toView(existing) }
+
+  const deviceAt = correctedInstant(input.updatedAt, input.sentAt, nowMs)
   const serverAt = clampToServerNow(Date.parse(existing.updatedAt), nowMs)
-  const same = sameContent(existing, input)
   // Normalised ISO-8601 UTC text sorts in time order.
   if (serverAt > deviceAt) return { created: false, kept: true, view: toView(existing) }
-  if (serverAt === deviceAt) return { created: false, kept: !same, view: toView(existing) }
+  if (serverAt === deviceAt) return { created: false, kept: true, view: toView(existing) }
 
   return applyUpdate(repository, studentId, existing, {
     ...existing,
@@ -146,15 +149,18 @@ function sameContent(existing: CheckInRow, input: SaveInput): boolean {
 }
 
 /**
- * Shift the phone's edit time by how far its clock (`sentAt`) disagrees with
- * the server, then clamp so the result is not after the server clock.
- * Without `sentAt`, a future stamp is simply clamped to the server clock.
+ * Move a phone stamp backward by how far `sentAt` is ahead of the server.
+ * The result is never later than the original stamp or the server clock, so a
+ * retry that reuses an old sentAt cannot look newer than the edit it names.
+ * Clients must refresh sentAt on every send.
  */
-function correctedUpdatedAt(input: SaveInput, nowMs: number): string {
-  if (!input.updatedAt) return new Date(nowMs).toISOString()
-  const updatedMs = Date.parse(input.updatedAt)
-  const sentMs = input.sentAt ? Date.parse(input.sentAt) : Number.NaN
-  const corrected = Number.isFinite(sentMs) ? updatedMs - (sentMs - nowMs) : updatedMs
+function correctedInstant(stamp: string, sentAt: string | null, nowMs: number): string {
+  const stampMs = Date.parse(stamp)
+  let corrected = stampMs
+  if (sentAt) {
+    const sentMs = Date.parse(sentAt)
+    if (Number.isFinite(sentMs)) corrected = Math.min(stampMs, stampMs - (sentMs - nowMs))
+  }
   return clampToServerNow(corrected, nowMs)
 }
 

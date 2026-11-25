@@ -72,6 +72,15 @@ describe('check-in requests', () => {
     assert.equal(parseSave({ energy: 'okay', mood: null }).ok, true)
     assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', updatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:20:00.000Z' }).ok, false)
+    assert.equal(
+      parseSave({
+        energy: 'okay',
+        updatedAt: '2026-11-18T21:20:00.000Z',
+        sentAt: '2026-11-18T21:00:00.000Z',
+      }).ok,
+      false,
+    )
     assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }).ok, false)
     assert.equal(parseSave(null).ok, false)
   })

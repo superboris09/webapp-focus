@@ -29,7 +29,11 @@ export type SaveInput = {
   createdAt: string | null
   /** When the device copy was last edited. Absent on a live save, which uses the server clock. */
   updatedAt: string | null
-  /** What time the phone thought it was when it sent the copy. Absent on a live save. */
+  /**
+   * Phone clock at the moment of this send. Required together with updatedAt.
+   * Clients must refresh sentAt on every send, including a retry.
+   * A sentAt earlier than updatedAt is rejected.
+   */
   sentAt: string | null
 }
 
@@ -104,6 +108,12 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
   if (!updatedAt.ok) return updatedAt
   const sentAt = readTimestamp(body, 'sentAt')
   if (!sentAt.ok) return sentAt
+  // An edit time needs the phone's clock from this send. Both values are
+  // normalised ISO-8601 UTC, so text order is time order.
+  if (updatedAt.value !== null && sentAt.value === null) return { ok: false, message: CHECK_IN_INVALID }
+  if (updatedAt.value !== null && sentAt.value !== null && sentAt.value < updatedAt.value) {
+    return { ok: false, message: CHECK_IN_INVALID }
+  }
 
   return {
     ok: true,
