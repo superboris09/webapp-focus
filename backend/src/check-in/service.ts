@@ -41,10 +41,11 @@ const CONFLICT = 'That check-in could not be saved. It is still here.'
 /**
  * One student's check-ins.
  * A live save has no device time. Create and edit both stamp the server clock.
- * A device copy carries updatedAt. The newer copy wins. A device time ahead of
- * the server clock does not win, and an equal time counts as the same copy only
- * when the energy, mood, and note match. Someone else's id is a conflict.
- * A second save never deletes the row.
+ * A device copy carries updatedAt and, when it knows, sentAt. The server shifts
+ * updatedAt by how far sentAt is from the server clock, then keeps the newer
+ * copy. The stored time is never later than the server clock. An equal time
+ * counts as the same copy only when the energy, mood, and note match.
+ * Someone else's id is a conflict. A second save never deletes the row.
  */
 export function createCheckInService(
   repository: CheckInRepository,
@@ -57,14 +58,18 @@ export function createCheckInService(
 
     save(studentId, body) {
       const clock = now()
-      const parsed = parseSave(body, clock.getTime())
+      const parsed = parseSave(body)
       if (!parsed.ok) throw new CheckInError(400, 'invalid_body', parsed.message)
       const input = parsed.value
       const id = input.id ?? randomUUID()
       const existing = repository.findAny(id)
       if (existing) return keepOrUpdate(repository, studentId, existing, input, clock)
 
-      const createdAt = input.createdAt ?? clock.toISOString()
+      const nowMs = clock.getTime()
+      const createdAt = clampToServerNow(Date.parse(input.createdAt ?? clock.toISOString()), nowMs)
+      let updatedAt = correctedUpdatedAt(input, nowMs)
+      // Both are normalised ISO-8601 UTC, so text order is time order.
+      if (updatedAt < createdAt) updatedAt = createdAt
       const row: CheckInRow = {
         id,
         studentId,
@@ -72,7 +77,7 @@ export function createCheckInService(
         mood: input.mood,
         note: input.note,
         createdAt,
-        updatedAt: writtenUpdatedAt(input.updatedAt, clock),
+        updatedAt,
       }
       try {
         repository.insert(row)
@@ -99,44 +104,58 @@ function keepOrUpdate(
   if (existing.studentId !== studentId) throw new CheckInError(409, 'conflict', CONFLICT)
   const nowMs = clock.getTime()
   if (!input.updatedAt) {
-    const next: CheckInRow = {
+    return applyUpdate(repository, studentId, existing, {
       ...existing,
       energy: input.energy,
       mood: input.mood,
       note: input.note,
       updatedAt: clock.toISOString(),
-    }
-    if (!repository.update(next)) throw new CheckInError(409, 'conflict', CONFLICT)
-    return { created: false, kept: false, view: toView(next) }
+    })
   }
 
-  const claimedMs = Date.parse(input.updatedAt)
+  const deviceAt = correctedUpdatedAt(input, nowMs)
+  const serverAt = clampToServerNow(Date.parse(existing.updatedAt), nowMs)
   const same = sameContent(existing, input)
-  if (claimedMs > nowMs) return { created: false, kept: !same, view: toView(existing) }
-
-  const deviceAt = clampToServerNow(input.updatedAt, nowMs)
-  const serverAt = clampToServerNow(existing.updatedAt, nowMs)
+  // Normalised ISO-8601 UTC text sorts in time order.
   if (serverAt > deviceAt) return { created: false, kept: true, view: toView(existing) }
   if (serverAt === deviceAt) return { created: false, kept: !same, view: toView(existing) }
 
-  const next: CheckInRow = {
+  return applyUpdate(repository, studentId, existing, {
     ...existing,
     energy: input.energy,
     mood: input.mood,
     note: input.note,
     updatedAt: deviceAt,
-  }
-  if (!repository.update(next)) throw new CheckInError(409, 'conflict', CONFLICT)
-  return { created: false, kept: false, view: toView(next) }
+  })
+}
+
+function applyUpdate(
+  repository: CheckInRepository,
+  studentId: string,
+  existing: CheckInRow,
+  next: CheckInRow,
+): SavedCheckIn {
+  if (repository.update(next, existing.updatedAt)) return { created: false, kept: false, view: toView(next) }
+  const current = repository.find(studentId, existing.id)
+  if (current && current.updatedAt >= next.updatedAt) return { created: false, kept: true, view: toView(current) }
+  throw new CheckInError(409, 'conflict', CONFLICT)
 }
 
 function sameContent(existing: CheckInRow, input: SaveInput): boolean {
   return existing.energy === input.energy && existing.mood === input.mood && existing.note === input.note
 }
 
-function writtenUpdatedAt(updatedAt: string | null, clock: Date): string {
-  if (!updatedAt) return clock.toISOString()
-  return clampToServerNow(updatedAt, clock.getTime())
+/**
+ * Shift the phone's edit time by how far its clock (`sentAt`) disagrees with
+ * the server, then clamp so the result is not after the server clock.
+ * Without `sentAt`, a future stamp is simply clamped to the server clock.
+ */
+function correctedUpdatedAt(input: SaveInput, nowMs: number): string {
+  if (!input.updatedAt) return new Date(nowMs).toISOString()
+  const updatedMs = Date.parse(input.updatedAt)
+  const sentMs = input.sentAt ? Date.parse(input.sentAt) : Number.NaN
+  const corrected = Number.isFinite(sentMs) ? updatedMs - (sentMs - nowMs) : updatedMs
+  return clampToServerNow(corrected, nowMs)
 }
 
 function toView(row: CheckInRow): CheckInView {

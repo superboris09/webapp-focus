@@ -7,7 +7,7 @@ import { describe, it } from 'node:test'
 import { migrate } from '../storage/migrate.js'
 import { migrationsDirectory } from '../storage/paths.js'
 import { openSqliteDatabase, type SqliteDatabase } from '../storage/sqlite.js'
-import { CheckInError, createCheckInService, type CheckInService } from './service.js'
+import { createCheckInService, type CheckInService } from './service.js'
 import { SqliteCheckInRepository } from './sqlite-repository.js'
 
 const STUDENT = '00000000-0000-4000-8000-0000000000aa'
@@ -16,9 +16,6 @@ const OTHER = '00000000-0000-4000-8000-00000000c102'
 const T1 = '2026-11-18T21:00:00.000Z'
 const T2 = '2026-11-18T21:20:00.000Z'
 const T3 = '2026-11-18T21:25:00.000Z'
-const FOUR_AHEAD = '2026-11-18T21:29:00.000Z'
-const FIVE_AHEAD = '2026-11-18T21:30:00.000Z'
-const PAST_FIVE = '2026-11-18T21:30:00.001Z'
 
 type Stored = {
   energy: string
@@ -150,50 +147,57 @@ describe('check-in edit time', () => {
     })
   })
 
-  it('does not let a device timestamp up to five minutes ahead replace the account', () => {
+  it('lets a phone ahead of the server replace a much older account copy', () => {
+    withService(({ db, service, setNow }) => {
+      setNow(T1)
+      service.save(STUDENT, { id: ID, energy: 'okay', note: 'account' })
+
+      // The phone is 4 minutes fast. This edit really happened at 21:22, after the account copy.
+      setNow(T3)
+      const saved = service.save(STUDENT, {
+        id: ID,
+        energy: 'great',
+        note: 'phone edit',
+        updatedAt: '2026-11-18T21:26:00.000Z',
+        sentAt: '2026-11-18T21:29:00.000Z',
+      })
+      assert.equal(saved.kept, false)
+      assert.equal(saved.view.note, 'phone edit')
+      assert.equal(stored(db, ID).note, 'phone edit')
+      assert.equal(stored(db, ID).updated_at, '2026-11-18T21:22:00.000Z')
+      assert.equal(stored(db, ID).updated_at <= T3, true)
+    })
+  })
+
+  it('accepts a stamp far in the future and stores a time no later than the server', () => {
     withService(({ db, service, setNow }) => {
       setNow(T1)
       service.save(STUDENT, { id: ID, energy: 'okay', note: 'account' })
 
       setNow(T3)
-      const four = service.save(STUDENT, {
+      const saved = service.save(STUDENT, {
         id: ID,
         energy: 'great',
-        note: 'four minutes ahead',
-        updatedAt: FOUR_AHEAD,
+        note: 'far ahead',
+        updatedAt: '2090-01-01T00:00:00.000Z',
+        sentAt: '2090-01-01T00:04:00.000Z',
       })
-      assert.equal(four.kept, true)
-      assert.equal(four.view.note, 'account')
-      assert.equal(stored(db, ID).note, 'account')
-      assert.equal(stored(db, ID).updated_at, T1)
-
-      const five = service.save(STUDENT, {
-        id: ID,
-        energy: 'great',
-        note: 'five minutes ahead',
-        updatedAt: FIVE_AHEAD,
-      })
-      assert.equal(five.kept, true)
-      assert.equal(stored(db, ID).note, 'account')
-      assert.equal(stored(db, ID).updated_at, T1)
-
-      assert.throws(
-        () => service.save(STUDENT, { id: ID, energy: 'great', note: 'too far', updatedAt: PAST_FIVE }),
-        (error) => error instanceof CheckInError && error.status === 400,
-      )
-      assert.equal(stored(db, ID).note, 'account')
-      assert.equal(stored(db, ID).updated_at, T1)
+      assert.equal(saved.kept, false)
+      assert.equal(saved.view.note, 'far ahead')
+      assert.equal(stored(db, ID).updated_at, '2026-11-18T21:21:00.000Z')
+      assert.equal(stored(db, ID).updated_at <= T3, true)
 
       const created = service.save(STUDENT, {
         id: OTHER,
         energy: 'low',
-        note: 'new phone',
-        updatedAt: FOUR_AHEAD,
+        note: 'born later',
+        createdAt: '2090-06-01T00:00:00.000Z',
+        updatedAt: '2099-01-01T00:00:00.000Z',
       })
       assert.equal(created.created, true)
-      assert.equal(created.view.updatedAt, T3)
-      assert.equal(stored(db, OTHER).updated_at, T3)
-      assert.notEqual(stored(db, OTHER).updated_at, FOUR_AHEAD)
+      assert.equal(stored(db, OTHER).created_at <= T3, true)
+      assert.equal(stored(db, OTHER).updated_at <= T3, true)
+      assert.equal(stored(db, OTHER).updated_at >= stored(db, OTHER).created_at, true)
     })
   })
 })

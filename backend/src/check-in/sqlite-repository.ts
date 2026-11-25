@@ -15,13 +15,14 @@ export class SqliteCheckInRepository implements CheckInRepository {
     )
   }
 
-  update(row: CheckInRow): boolean {
+  update(row: CheckInRow, previousUpdatedAt: string): boolean {
+    // updated_at is normalised ISO-8601 UTC, so the text comparison is time order.
     return (
       this.db.run(
         `UPDATE check_ins
          SET energy = ?, mood = ?, note = ?, updated_at = ?
-         WHERE id = ? AND student_id = ?`,
-        [row.energy, row.mood, row.note, row.updatedAt, row.id, row.studentId],
+         WHERE id = ? AND student_id = ? AND (updated_at IS NULL OR updated_at <= ?)`,
+        [row.energy, row.mood, row.note, row.updatedAt, row.id, row.studentId, previousUpdatedAt],
       ).changes > 0
     )
   }

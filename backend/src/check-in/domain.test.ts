@@ -11,8 +11,6 @@ import {
   parseSave,
 } from './domain.js'
 
-const NOW = Date.parse('2026-11-18T21:25:00.000Z')
-
 describe('check-in notes', () => {
   it('treats a blank note as none and rejects a note that is too long', () => {
     assert.deepEqual(parseNote(undefined), { ok: true, note: null })
@@ -30,9 +28,9 @@ describe('check-in notes', () => {
 
 describe('check-in requests', () => {
   it('accepts energy alone and keeps mood and note optional', () => {
-    assert.deepEqual(parseSave({ energy: 'low' }, NOW), {
+    assert.deepEqual(parseSave({ energy: 'low' }), {
       ok: true,
-      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null, updatedAt: null },
+      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null, updatedAt: null, sentAt: null },
     })
     const saved = parseSave(
       {
@@ -42,7 +40,6 @@ describe('check-in requests', () => {
         note: '  ready  ',
         createdAt: '2026-11-18T21:20:00.000Z',
       },
-      NOW,
     )
     assert.deepEqual(saved, {
       ok: true,
@@ -53,21 +50,29 @@ describe('check-in requests', () => {
         note: 'ready',
         createdAt: '2026-11-18T21:20:00.000Z',
         updatedAt: null,
+        sentAt: null,
       },
     })
-    const ahead = parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:30:00.000Z' }, NOW)
-    assert.equal(ahead.ok, true)
-    if (ahead.ok) assert.equal(ahead.value.updatedAt, '2026-11-18T21:30:00.000Z')
+    const far = parseSave({
+      energy: 'okay',
+      updatedAt: '2090-01-01T00:00:00.000Z',
+      sentAt: '2090-01-01T00:00:00.000Z',
+    })
+    assert.equal(far.ok, true)
+    if (far.ok) {
+      assert.equal(far.value.updatedAt, '2090-01-01T00:00:00.000Z')
+      assert.equal(far.value.sentAt, '2090-01-01T00:00:00.000Z')
+    }
   })
 
   it('rejects a missing energy, a mood that is not on the list, and a bad time', () => {
-    assert.deepEqual(parseSave({}, NOW), { ok: false, message: ENERGY_REQUIRED })
-    assert.deepEqual(parseSave({ energy: 'Low' }, NOW), { ok: false, message: ENERGY_REQUIRED })
-    assert.deepEqual(parseSave({ energy: 'okay', mood: 'happy' }, NOW), { ok: false, message: MOOD_INVALID })
-    assert.equal(parseSave({ energy: 'okay', mood: null }, NOW).ok, true)
-    assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }, NOW).ok, false)
-    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:30:00.001Z' }, NOW).ok, false)
-    assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }, NOW).ok, false)
-    assert.equal(parseSave(null, NOW).ok, false)
+    assert.deepEqual(parseSave({}), { ok: false, message: ENERGY_REQUIRED })
+    assert.deepEqual(parseSave({ energy: 'Low' }), { ok: false, message: ENERGY_REQUIRED })
+    assert.deepEqual(parseSave({ energy: 'okay', mood: 'happy' }), { ok: false, message: MOOD_INVALID })
+    assert.equal(parseSave({ energy: 'okay', mood: null }).ok, true)
+    assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', updatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }).ok, false)
+    assert.equal(parseSave(null).ok, false)
   })
 })

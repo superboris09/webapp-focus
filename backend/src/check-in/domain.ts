@@ -20,7 +20,6 @@ export type Mood = (typeof MOODS)[number]
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 const EARLIEST_MS = Date.parse('2000-01-01T00:00:00.000Z')
-const FUTURE_SKEW_MS = 5 * 60 * 1000
 
 export type SaveInput = {
   id: string | null
@@ -30,6 +29,8 @@ export type SaveInput = {
   createdAt: string | null
   /** When the device copy was last edited. Absent on a live save, which uses the server clock. */
   updatedAt: string | null
+  /** What time the phone thought it was when it sent the copy. Absent on a live save. */
+  sentAt: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -54,28 +55,24 @@ export function parseNote(value: unknown): { ok: true; note: string | null } | {
   return { ok: true, note }
 }
 
-export function parseTimestamp(value: string, nowMs: number): string | null {
+/** A real UTC time, including one far in the future. The service corrects and clamps it. */
+export function parseTimestamp(value: string): string | null {
   if (!TIMESTAMP_RE.test(value)) return null
   const parsed = Date.parse(value)
-  if (Number.isNaN(parsed) || parsed < EARLIEST_MS || parsed > nowMs + FUTURE_SKEW_MS) return null
+  if (Number.isNaN(parsed) || parsed < EARLIEST_MS) return null
   return new Date(parsed).toISOString()
 }
 
 /**
- * A device clock can run ahead of the server. Anything later than the server
- * clock is brought back to that clock, so a stamp a few minutes ahead cannot
- * look newer than an edit the server just recorded.
+ * Bring a corrected device time back to the server clock.
+ * The result is `Date.toISOString()`, so it can be compared as text.
  */
-export function clampToServerNow(iso: string, nowMs: number): string {
-  const parsed = Date.parse(iso)
-  if (!Number.isFinite(parsed) || parsed > nowMs) return new Date(nowMs).toISOString()
-  return new Date(parsed).toISOString()
+export function clampToServerNow(ms: number, nowMs: number): string {
+  if (!Number.isFinite(ms) || ms > nowMs) return new Date(nowMs).toISOString()
+  return new Date(ms).toISOString()
 }
 
-export function parseSave(
-  body: unknown,
-  nowMs: number,
-): { ok: true; value: SaveInput } | { ok: false; message: string } {
+export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok: false; message: string } {
   if (!isRecord(body)) return { ok: false, message: CHECK_IN_INVALID }
   if (!Object.hasOwn(body, 'energy') || !isEnergy(body.energy)) {
     return { ok: false, message: ENERGY_REQUIRED }
@@ -99,18 +96,30 @@ export function parseSave(
   let createdAt: string | null = null
   if (Object.hasOwn(body, 'createdAt') && body.createdAt !== null) {
     if (typeof body.createdAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
-    createdAt = parseTimestamp(body.createdAt, nowMs)
+    createdAt = parseTimestamp(body.createdAt)
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
-  let updatedAt: string | null = null
-  if (Object.hasOwn(body, 'updatedAt') && body.updatedAt !== null && body.updatedAt !== undefined) {
-    if (typeof body.updatedAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
-    updatedAt = parseTimestamp(body.updatedAt, nowMs)
-    if (updatedAt === null) return { ok: false, message: CHECK_IN_INVALID }
-  }
+  const updatedAt = readTimestamp(body, 'updatedAt')
+  if (!updatedAt.ok) return updatedAt
+  const sentAt = readTimestamp(body, 'sentAt')
+  if (!sentAt.ok) return sentAt
 
-  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt, updatedAt } }
+  return {
+    ok: true,
+    value: { id, energy: body.energy, mood, note: note.note, createdAt, updatedAt: updatedAt.value, sentAt: sentAt.value },
+  }
+}
+
+function readTimestamp(
+  body: Record<string, unknown>,
+  key: 'updatedAt' | 'sentAt',
+): { ok: true; value: string | null } | { ok: false; message: string } {
+  if (!Object.hasOwn(body, key) || body[key] === null || body[key] === undefined) return { ok: true, value: null }
+  if (typeof body[key] !== 'string') return { ok: false, message: CHECK_IN_INVALID }
+  const parsed = parseTimestamp(body[key])
+  if (parsed === null) return { ok: false, message: CHECK_IN_INVALID }
+  return { ok: true, value: parsed }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

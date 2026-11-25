@@ -17,7 +17,8 @@ export type CheckInRow = {
  */
 export interface CheckInRepository {
   insert(row: CheckInRow): void
-  update(row: CheckInRow): boolean
+  /** Write the row only when its stored edit time is still no later than `previousUpdatedAt`. */
+  update(row: CheckInRow, previousUpdatedAt: string): boolean
   find(studentId: string, id: string): CheckInRow | null
   findAny(id: string): CheckInRow | null
   list(studentId: string): CheckInRow[]
