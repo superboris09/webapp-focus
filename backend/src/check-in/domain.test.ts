@@ -32,7 +32,7 @@ describe('check-in requests', () => {
   it('accepts energy alone and keeps mood and note optional', () => {
     assert.deepEqual(parseSave({ energy: 'low' }, NOW), {
       ok: true,
-      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null },
+      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null, updatedAt: null },
     })
     const saved = parseSave(
       {
@@ -52,8 +52,12 @@ describe('check-in requests', () => {
         mood: 'calm',
         note: 'ready',
         createdAt: '2026-11-18T21:20:00.000Z',
+        updatedAt: null,
       },
     })
+    const ahead = parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:30:00.000Z' }, NOW)
+    assert.equal(ahead.ok, true)
+    if (ahead.ok) assert.equal(ahead.value.updatedAt, '2026-11-18T21:30:00.000Z')
   })
 
   it('rejects a missing energy, a mood that is not on the list, and a bad time', () => {
@@ -62,6 +66,7 @@ describe('check-in requests', () => {
     assert.deepEqual(parseSave({ energy: 'okay', mood: 'happy' }, NOW), { ok: false, message: MOOD_INVALID })
     assert.equal(parseSave({ energy: 'okay', mood: null }, NOW).ok, true)
     assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }, NOW).ok, false)
+    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:30:00.001Z' }, NOW).ok, false)
     assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }, NOW).ok, false)
     assert.equal(parseSave(null, NOW).ok, false)
   })

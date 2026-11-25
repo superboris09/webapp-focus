@@ -19,6 +19,7 @@ type CheckIn = {
   mood: string | null
   note: string | null
   createdAt: string
+  updatedAt: string
 }
 
 const directory = mkdtempSync(join(tmpdir(), 'webapp-check-in-'))
@@ -63,6 +64,8 @@ function checkIn(body: unknown): CheckIn {
   assert.equal(typeof item.id, 'string')
   assert.equal(typeof item.energy, 'string')
   assert.equal(typeof item.createdAt, 'string')
+  assert.equal(typeof item.updatedAt, 'string')
+  assert.equal(item.updatedAt.length > 0, true)
   return item as CheckIn
 }
 

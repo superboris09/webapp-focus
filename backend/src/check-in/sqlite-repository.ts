@@ -3,15 +3,15 @@ import type { SqlDatabase, SqlRow } from '../storage/sql.js'
 import { isEnergy, isMood } from './domain.js'
 import type { CheckInRepository, CheckInRow } from './repository.js'
 
-const COLUMNS = 'id, student_id, energy, mood, note, created_at'
+const COLUMNS = 'id, student_id, energy, mood, note, created_at, updated_at'
 
 export class SqliteCheckInRepository implements CheckInRepository {
   constructor(private readonly db: SqlDatabase) {}
 
   insert(row: CheckInRow): void {
     this.db.run(
-      `INSERT INTO check_ins (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`,
-      [row.id, row.studentId, row.energy, row.mood, row.note, row.createdAt],
+      `INSERT INTO check_ins (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.studentId, row.energy, row.mood, row.note, row.createdAt, row.updatedAt],
     )
   }
 
@@ -19,9 +19,9 @@ export class SqliteCheckInRepository implements CheckInRepository {
     return (
       this.db.run(
         `UPDATE check_ins
-         SET energy = ?, mood = ?, note = ?
+         SET energy = ?, mood = ?, note = ?, updated_at = ?
          WHERE id = ? AND student_id = ?`,
-        [row.energy, row.mood, row.note, row.id, row.studentId],
+        [row.energy, row.mood, row.note, row.updatedAt, row.id, row.studentId],
       ).changes > 0
     )
   }
@@ -64,5 +64,6 @@ function mapRow(row: SqlRow): CheckInRow {
     mood,
     note: optionalText(row, 'note'),
     createdAt: requiredText(row, 'created_at'),
+    updatedAt: optionalText(row, 'updated_at') ?? requiredText(row, 'created_at'),
   }
 }

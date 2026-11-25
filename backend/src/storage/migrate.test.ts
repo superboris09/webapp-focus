@@ -44,6 +44,7 @@ describe('migrations', () => {
       '0009_weekly_reflections.sql',
       '0010_transition_warnings.sql',
       '0011_auth_rate_limits.sql',
+      '0012_check_in_updated_at.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -66,6 +67,7 @@ describe('migrations', () => {
         '0009_weekly_reflections',
         '0010_transition_warnings',
         '0011_auth_rate_limits',
+        '0012_check_in_updated_at',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -82,6 +84,7 @@ describe('migrations', () => {
           '0009_weekly_reflections',
           '0010_transition_warnings',
           '0011_auth_rate_limits',
+          '0012_check_in_updated_at',
         ],
       )
 
@@ -211,6 +214,54 @@ describe('migrations', () => {
       assert.equal(table?.name, 'auth_rate_limits')
       const again = migrate(db, migrationsDirectory)
       assert.deepEqual(again, [])
+    })
+  })
+
+  it('backfills check-in updated_at from created_at on a database that already has rows', () => {
+    withDatabase((db, directory) => {
+      const older = join(directory, 'older')
+      mkdirSync(older)
+      for (const name of readdirSync(migrationsDirectory)) {
+        if (name === '0012_check_in_updated_at.sql') continue
+        copyFileSync(join(migrationsDirectory, name), join(older, name))
+      }
+      const first = migrate(db, older)
+      assert.equal(first.includes('0012_check_in_updated_at'), false)
+      assert.equal(db.get("SELECT name FROM pragma_table_info('check_ins') WHERE name = 'updated_at'"), undefined)
+
+      db.run(
+        `INSERT INTO accounts (
+           id, username, username_key, email, email_key, password_hash, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['student-1', 'Ada', 'ada', 'ada@example.com', 'ada@example.com', 'scrypt$s$k', '2026-06-15T12:00:00.000Z'],
+      )
+      db.run(
+        `INSERT INTO check_ins (id, student_id, energy, mood, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        ['check-1', 'student-1', 'low', null, null, '2026-11-18T09:00:00.000Z'],
+      )
+      db.run(
+        `INSERT INTO check_ins (id, student_id, energy, mood, note, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        ['check-2', 'student-1', 'great', 'calm', 'ready', '2026-11-18T21:20:00.000Z'],
+      )
+
+      const second = migrate(db, migrationsDirectory)
+      assert.deepEqual(second, ['0012_check_in_updated_at'])
+      const rows = db.all('SELECT id, created_at, updated_at FROM check_ins ORDER BY id')
+      assert.deepEqual(
+        rows.map((row) => [row.id, row.updated_at]),
+        [
+          ['check-1', '2026-11-18T09:00:00.000Z'],
+          ['check-2', '2026-11-18T21:20:00.000Z'],
+        ],
+      )
+      assert.equal(rows.every((row) => row.updated_at === row.created_at), true)
+      assert.equal(db.get('SELECT COUNT(*) AS n FROM check_ins WHERE updated_at IS NULL')?.n, 0)
+
+      const again = migrate(db, migrationsDirectory)
+      assert.deepEqual(again, [])
+      assert.deepEqual(db.all('SELECT id, created_at, updated_at FROM check_ins ORDER BY id'), rows)
     })
   })
 })

@@ -28,6 +28,8 @@ export type SaveInput = {
   mood: Mood | null
   note: string | null
   createdAt: string | null
+  /** When the device copy was last edited. Absent on a live save, which uses the server clock. */
+  updatedAt: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -56,6 +58,17 @@ export function parseTimestamp(value: string, nowMs: number): string | null {
   if (!TIMESTAMP_RE.test(value)) return null
   const parsed = Date.parse(value)
   if (Number.isNaN(parsed) || parsed < EARLIEST_MS || parsed > nowMs + FUTURE_SKEW_MS) return null
+  return new Date(parsed).toISOString()
+}
+
+/**
+ * A device clock can run ahead of the server. Anything later than the server
+ * clock is brought back to that clock, so a stamp a few minutes ahead cannot
+ * look newer than an edit the server just recorded.
+ */
+export function clampToServerNow(iso: string, nowMs: number): string {
+  const parsed = Date.parse(iso)
+  if (!Number.isFinite(parsed) || parsed > nowMs) return new Date(nowMs).toISOString()
   return new Date(parsed).toISOString()
 }
 
@@ -90,7 +103,14 @@ export function parseSave(
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
-  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt } }
+  let updatedAt: string | null = null
+  if (Object.hasOwn(body, 'updatedAt') && body.updatedAt !== null && body.updatedAt !== undefined) {
+    if (typeof body.updatedAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
+    updatedAt = parseTimestamp(body.updatedAt, nowMs)
+    if (updatedAt === null) return { ok: false, message: CHECK_IN_INVALID }
+  }
+
+  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt, updatedAt } }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
