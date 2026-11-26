@@ -151,8 +151,6 @@ describe('check-in edit time', () => {
         id: ID,
         energy: 'great',
         note: 'phone edit',
-        updatedAt: '2026-11-18T21:26:00.000Z',
-        sentAt: '2026-11-18T21:29:00.000Z',
         baseUpdatedAt: T1,
       })
       assert.equal(saved.view.note, 'phone edit')
@@ -171,8 +169,6 @@ describe('check-in edit time', () => {
         id: ID,
         energy: 'great',
         note: 'far ahead',
-        updatedAt: '2090-01-01T00:00:00.000Z',
-        sentAt: '2090-01-01T00:04:00.000Z',
         baseUpdatedAt: T1,
       })
       assert.equal(saved.view.note, 'far ahead')
@@ -183,8 +179,6 @@ describe('check-in edit time', () => {
         energy: 'low',
         note: 'born later',
         createdAt: '2090-06-01T00:00:00.000Z',
-        updatedAt: '2099-01-01T00:00:00.000Z',
-        sentAt: '2099-01-01T00:00:00.000Z',
       })
       assert.equal(created.created, true)
       assert.equal(stored(db, OTHER).created_at, T3)
@@ -195,8 +189,7 @@ describe('check-in edit time', () => {
   it('leaves an identical copy unchanged when the send time moves by a fraction of a second', () => {
     withService(({ db, service, setNow }) => {
       const sent = '2026-11-18T21:25:00.000Z'
-      const edited = '2026-11-18T21:20:00.000Z'
-      const copy = { id: ID, energy: 'okay', mood: 'calm', note: 'same words', updatedAt: edited, sentAt: sent }
+      const copy = { id: ID, energy: 'okay', mood: 'calm', note: 'same words', baseUpdatedAt: sent }
       setNow(sent)
       service.save(STUDENT, copy)
       const at = stored(db, ID).updated_at
@@ -204,13 +197,13 @@ describe('check-in edit time', () => {
       for (const delta of [150, -150]) {
         const next = new Date(Date.parse(sent) + delta).toISOString()
         setNow(next)
-        const again = service.save(STUDENT, { ...copy, sentAt: next })
+        service.save(STUDENT, { ...copy, baseUpdatedAt: next })
         assert.equal(stored(db, ID).updated_at, at)
         assert.equal(stored(db, ID).note, 'same words')
       }
 
       setNow(new Date(Date.parse(sent) + 150).toISOString())
-      const stale = service.save(STUDENT, copy)
+      service.save(STUDENT, copy)
       assert.equal(stored(db, ID).updated_at, at)
     })
   })
@@ -224,17 +217,12 @@ describe('check-in edit time', () => {
       service.save(STUDENT, { id: ID, energy: 'great', note: 'account edit' })
       assert.equal(stored(db, ID).updated_at, T2)
 
-      // The phone is about a minute fast and stamps this resend as "now".
-      const realNow = new Date(Date.parse(T3) + 60_000).toISOString()
-      const phoneNow = new Date(Date.parse(realNow) + 60_000).toISOString()
-      setNow(realNow)
+      setNow(new Date(Date.parse(T3) + 60_000).toISOString())
       const fresh = expectConflict(() =>
         service.save(STUDENT, {
           id: ID,
           energy: 'low',
           note: 'phone',
-          updatedAt: phoneNow,
-          sentAt: phoneNow,
           baseUpdatedAt: T1,
         }),
       )
@@ -248,8 +236,6 @@ describe('check-in edit time', () => {
           id: ID,
           energy: 'low',
           note: 'phone',
-          updatedAt: T1,
-          sentAt: T1,
           baseUpdatedAt: T1,
         }),
       )
@@ -268,8 +254,6 @@ describe('check-in edit time', () => {
         id: ID,
         energy: 'great',
         note: 'slow phone',
-        updatedAt: T1,
-        sentAt: T1,
         baseUpdatedAt: T2,
       })
       assert.equal(saved.view.note, 'slow phone')
@@ -322,8 +306,6 @@ describe('check-in edit time', () => {
           id: ID,
           energy: 'great',
           note: 'from the future',
-          updatedAt: '2099-01-01T00:00:00.000Z',
-          sentAt: '2099-01-01T01:00:00.000Z',
           baseUpdatedAt: T1,
         }),
       )

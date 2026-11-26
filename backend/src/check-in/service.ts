@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { UniqueConstraintError } from '../storage/errors.js'
-import { CHECK_IN_INVALID, clampToServerNow, parseSave, type Energy, type Mood, type SaveInput } from './domain.js'
+import { clampToServerNow, parseSave, type Energy, type Mood, type SaveInput } from './domain.js'
 import type { CheckInRepository, CheckInRow } from './repository.js'
 
 export type CheckInView = {
@@ -103,10 +103,8 @@ function keepOrUpdate(
 ): SavedCheckIn {
   if (existing.studentId !== studentId) throw new CheckInError(409, 'conflict', CONFLICT)
   if (sameContent(existing, input)) return { created: false, view: toView(existing) }
-  if (input.phoneCopy && input.baseUpdatedAt === null) {
-    throw new CheckInError(400, 'invalid_body', CHECK_IN_INVALID)
-  }
   // Both values are normalised ISO-8601 UTC, so equality is that exact version.
+  // A phone copy with no version does not match, so the account copy is returned.
   if (input.phoneCopy && input.baseUpdatedAt !== existing.updatedAt) {
     throw new CheckInError(409, 'changed', CHANGED, toView(existing))
   }
