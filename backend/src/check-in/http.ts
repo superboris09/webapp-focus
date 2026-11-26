@@ -46,7 +46,11 @@ export async function handleCheckInRequest(
     sendJson(res, saved.created ? 201 : 200, { ...saved.view, kept: saved.kept })
   } catch (error) {
     if (error instanceof CheckInError) {
-      sendJson(res, error.status, { error: error.code, message: error.message })
+      sendJson(res, error.status, {
+        error: error.code,
+        message: error.message,
+        ...(error.view ? { item: error.view } : {}),
+      })
       return
     }
     throw error

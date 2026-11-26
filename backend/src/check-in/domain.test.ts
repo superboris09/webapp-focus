@@ -30,7 +30,16 @@ describe('check-in requests', () => {
   it('accepts energy alone and keeps mood and note optional', () => {
     assert.deepEqual(parseSave({ energy: 'low' }), {
       ok: true,
-      value: { id: null, energy: 'low', mood: null, note: null, createdAt: null, updatedAt: null, sentAt: null },
+      value: {
+        id: null,
+        energy: 'low',
+        mood: null,
+        note: null,
+        createdAt: null,
+        updatedAt: null,
+        sentAt: null,
+        baseUpdatedAt: null,
+      },
     })
     const saved = parseSave(
       {
@@ -51,18 +60,15 @@ describe('check-in requests', () => {
         createdAt: '2026-11-18T21:20:00.000Z',
         updatedAt: null,
         sentAt: null,
+        baseUpdatedAt: null,
       },
     })
-    const far = parseSave({
+    const based = parseSave({
       energy: 'okay',
-      updatedAt: '2090-01-01T00:00:00.000Z',
-      sentAt: '2090-01-01T00:00:00.000Z',
+      baseUpdatedAt: '2026-11-18T21:20:00.000Z',
     })
-    assert.equal(far.ok, true)
-    if (far.ok) {
-      assert.equal(far.value.updatedAt, '2090-01-01T00:00:00.000Z')
-      assert.equal(far.value.sentAt, '2090-01-01T00:00:00.000Z')
-    }
+    assert.equal(based.ok, true)
+    if (based.ok) assert.equal(based.value.baseUpdatedAt, '2026-11-18T21:20:00.000Z')
   })
 
   it('rejects a missing energy, a mood that is not on the list, and a bad time', () => {
@@ -72,15 +78,8 @@ describe('check-in requests', () => {
     assert.equal(parseSave({ energy: 'okay', mood: null }).ok, true)
     assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', updatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
-    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:20:00.000Z' }).ok, false)
-    assert.equal(
-      parseSave({
-        energy: 'okay',
-        updatedAt: '2026-11-18T21:20:00.000Z',
-        sentAt: '2026-11-18T21:00:00.000Z',
-      }).ok,
-      false,
-    )
+    assert.equal(parseSave({ energy: 'okay', baseUpdatedAt: 'not-a-time' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:20:00.000Z' }).ok, true)
     assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }).ok, false)
     assert.equal(parseSave(null).ok, false)
   })

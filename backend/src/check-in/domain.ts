@@ -27,14 +27,16 @@ export type SaveInput = {
   mood: Mood | null
   note: string | null
   createdAt: string | null
-  /** When the device copy was last edited. Absent on a live save, which uses the server clock. */
+  /** When the device copy was last edited. Not used to decide which copy wins. */
   updatedAt: string | null
-  /**
-   * Phone clock at the moment of this send. Required together with updatedAt.
-   * Clients must refresh sentAt on every send, including a retry.
-   * A sentAt earlier than updatedAt is rejected.
-   */
+  /** Phone clock at send time. Not used to decide which copy wins. */
   sentAt: string | null
+  /**
+   * The server updated_at this edit was based on.
+   * Absent on a live save from the current app, which always applies.
+   * When present, the save is applied only if the row still has this exact time.
+   */
+  baseUpdatedAt: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -108,22 +110,27 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
   if (!updatedAt.ok) return updatedAt
   const sentAt = readTimestamp(body, 'sentAt')
   if (!sentAt.ok) return sentAt
-  // An edit time needs the phone's clock from this send. Both values are
-  // normalised ISO-8601 UTC, so text order is time order.
-  if (updatedAt.value !== null && sentAt.value === null) return { ok: false, message: CHECK_IN_INVALID }
-  if (updatedAt.value !== null && sentAt.value !== null && sentAt.value < updatedAt.value) {
-    return { ok: false, message: CHECK_IN_INVALID }
-  }
+  const baseUpdatedAt = readTimestamp(body, 'baseUpdatedAt')
+  if (!baseUpdatedAt.ok) return baseUpdatedAt
 
   return {
     ok: true,
-    value: { id, energy: body.energy, mood, note: note.note, createdAt, updatedAt: updatedAt.value, sentAt: sentAt.value },
+    value: {
+      id,
+      energy: body.energy,
+      mood,
+      note: note.note,
+      createdAt,
+      updatedAt: updatedAt.value,
+      sentAt: sentAt.value,
+      baseUpdatedAt: baseUpdatedAt.value,
+    },
   }
 }
 
 function readTimestamp(
   body: Record<string, unknown>,
-  key: 'updatedAt' | 'sentAt',
+  key: 'updatedAt' | 'sentAt' | 'baseUpdatedAt',
 ): { ok: true; value: string | null } | { ok: false; message: string } {
   if (!Object.hasOwn(body, key) || body[key] === null || body[key] === undefined) return { ok: true, value: null }
   if (typeof body[key] !== 'string') return { ok: false, message: CHECK_IN_INVALID }
