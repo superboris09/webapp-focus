@@ -70,6 +70,15 @@ describe('check-in requests', () => {
       assert.equal(based.value.phoneCopy, true)
       assert.equal(based.value.baseUpdatedAt, '2026-11-18T21:20:00.000Z')
     }
+    const phoneTime = parseSave({ energy: 'okay', updatedAt: '2026-11-18T20:00:00.000Z' })
+    assert.equal(phoneTime.ok, true)
+    if (phoneTime.ok) {
+      assert.equal(phoneTime.value.phoneCopy, true)
+      assert.equal(phoneTime.value.baseUpdatedAt, null)
+    }
+    const phoneSent = parseSave({ energy: 'okay', sentAt: '2026-11-18T21:25:00.000Z' })
+    assert.equal(phoneSent.ok, true)
+    if (phoneSent.ok) assert.equal(phoneSent.value.phoneCopy, true)
     const emptyBase = parseSave({ energy: 'okay', baseUpdatedAt: null })
     assert.equal(emptyBase.ok, true)
     if (emptyBase.ok) {
@@ -84,6 +93,8 @@ describe('check-in requests', () => {
     assert.deepEqual(parseSave({ energy: 'okay', mood: 'happy' }), { ok: false, message: MOOD_INVALID })
     assert.equal(parseSave({ energy: 'okay', mood: null }).ok, true)
     assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', updatedAt: 'not a time' }).ok, false)
+    assert.equal(parseSave({ energy: 'okay', sentAt: 'not a time' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', baseUpdatedAt: 'not-a-time' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', baseUpdatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }).ok, false)

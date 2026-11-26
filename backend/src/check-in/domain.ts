@@ -107,6 +107,10 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
+  const updatedAt = readCarriedTimestamp(body, 'updatedAt')
+  if (!updatedAt.ok) return updatedAt
+  const sentAt = readCarriedTimestamp(body, 'sentAt')
+  if (!sentAt.ok) return sentAt
   const base = readBaseUpdatedAt(body)
   if (!base.ok) return base
 
@@ -118,10 +122,23 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
       mood,
       note: note.note,
       createdAt,
-      phoneCopy: base.phoneCopy,
+      phoneCopy: base.phoneCopy || updatedAt.present || sentAt.present,
       baseUpdatedAt: base.baseUpdatedAt,
     },
   }
+}
+
+/** A phone time marks a phone copy. A value that is not a real time is refused. */
+function readCarriedTimestamp(
+  body: Record<string, unknown>,
+  key: 'updatedAt' | 'sentAt',
+): { ok: true; present: boolean } | { ok: false; message: string } {
+  if (!Object.hasOwn(body, key)) return { ok: true, present: false }
+  if (body[key] === null) return { ok: true, present: true }
+  if (typeof body[key] !== 'string' || parseTimestamp(body[key]) === null) {
+    return { ok: false, message: CHECK_IN_INVALID }
+  }
+  return { ok: true, present: true }
 }
 
 function readBaseUpdatedAt(

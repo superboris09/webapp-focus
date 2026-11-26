@@ -40,10 +40,10 @@ const CHANGED = 'That check-in was changed somewhere else. This copy was not sav
 
 /**
  * One student's check-ins.
- * A live save from the current app omits baseUpdatedAt. Create and edit both
- * stamp a server version that is strictly later than the row's previous one.
- * A phone copy includes baseUpdatedAt. The write lands only when the row still
- * has that exact version. Otherwise the current row is returned as 'changed'.
+ * A live save from the current app omits baseUpdatedAt, updatedAt, and sentAt.
+ * Create and edit both stamp a server version strictly later than the previous one.
+ * A phone copy includes any of those three fields. The write lands only when
+ * baseUpdatedAt still matches the row. Otherwise the current row is returned as 'changed'.
  * The same words are left untouched. Someone else's id is a conflict with no row.
  * A second save never deletes the row.
  */
