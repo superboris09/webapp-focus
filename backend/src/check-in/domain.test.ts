@@ -36,8 +36,7 @@ describe('check-in requests', () => {
         mood: null,
         note: null,
         createdAt: null,
-        updatedAt: null,
-        sentAt: null,
+        phoneCopy: false,
         baseUpdatedAt: null,
       },
     })
@@ -58,8 +57,7 @@ describe('check-in requests', () => {
         mood: 'calm',
         note: 'ready',
         createdAt: '2026-11-18T21:20:00.000Z',
-        updatedAt: null,
-        sentAt: null,
+        phoneCopy: false,
         baseUpdatedAt: null,
       },
     })
@@ -68,7 +66,16 @@ describe('check-in requests', () => {
       baseUpdatedAt: '2026-11-18T21:20:00.000Z',
     })
     assert.equal(based.ok, true)
-    if (based.ok) assert.equal(based.value.baseUpdatedAt, '2026-11-18T21:20:00.000Z')
+    if (based.ok) {
+      assert.equal(based.value.phoneCopy, true)
+      assert.equal(based.value.baseUpdatedAt, '2026-11-18T21:20:00.000Z')
+    }
+    const emptyBase = parseSave({ energy: 'okay', baseUpdatedAt: null })
+    assert.equal(emptyBase.ok, true)
+    if (emptyBase.ok) {
+      assert.equal(emptyBase.value.phoneCopy, true)
+      assert.equal(emptyBase.value.baseUpdatedAt, null)
+    }
   })
 
   it('rejects a missing energy, a mood that is not on the list, and a bad time', () => {
@@ -77,9 +84,8 @@ describe('check-in requests', () => {
     assert.deepEqual(parseSave({ energy: 'okay', mood: 'happy' }), { ok: false, message: MOOD_INVALID })
     assert.equal(parseSave({ energy: 'okay', mood: null }).ok, true)
     assert.equal(parseSave({ energy: 'okay', createdAt: 'yesterday' }).ok, false)
-    assert.equal(parseSave({ energy: 'okay', updatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', baseUpdatedAt: 'not-a-time' }).ok, false)
-    assert.equal(parseSave({ energy: 'okay', updatedAt: '2026-11-18T21:20:00.000Z' }).ok, true)
+    assert.equal(parseSave({ energy: 'okay', baseUpdatedAt: '1999-12-31T23:59:59.000Z' }).ok, false)
     assert.equal(parseSave({ energy: 'okay', id: 'not-a-uuid' }).ok, false)
     assert.equal(parseSave(null).ok, false)
   })

@@ -186,6 +186,49 @@ describe('check-in http', { concurrency: false }, () => {
     assert.equal(adaItems.find((item) => item.id === id)?.energy, 'low')
   })
 
+  it('returns the account copy when a phone edit is based on an older version', async () => {
+    const ada = await signup('check_changed', 'check-changed@example.com')
+    const id = '00000000-0000-4000-8000-00000000c301'
+    const created = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'first' }),
+    })
+    assert.equal(created.status, 201)
+    const first = checkIn(created.body)
+    const edited = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'okay', note: 'second' }),
+    })
+    assert.equal(edited.status, 200)
+    const second = checkIn(edited.body)
+
+    const stale = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'great', note: 'old phone', baseUpdatedAt: first.updatedAt }),
+    })
+    assert.equal(stale.status, 409)
+    assert.ok(stale.body && typeof stale.body === 'object')
+    const body = stale.body as { error?: unknown; message?: unknown; item?: unknown }
+    assert.equal(body.error, 'changed')
+    assert.equal(typeof body.message, 'string')
+    const item = checkIn(body.item)
+    assert.equal(item.note, 'second')
+    assert.equal(item.updatedAt, second.updatedAt)
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'second')
+
+    const missing = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'great', note: 'no version', baseUpdatedAt: null }),
+    })
+    assert.equal(missing.status, 400)
+    assert.deepEqual(missing.body, { error: 'invalid_body', message: 'That check-in could not be saved.' })
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'second')
+  })
+
   it('rejects a missing energy, a mood off the list, a long note, and the wrong method', async () => {
     const ada = await signup('check_valid', 'check-valid@example.com')
     const missing = await api('/api/check-ins', {

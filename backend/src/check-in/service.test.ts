@@ -73,14 +73,12 @@ describe('check-in edit time', () => {
         note: 'first',
         createdAt: '2026-11-18T09:00:00.000Z',
       })
-      assert.equal(created.kept, false)
       assert.equal(created.view.updatedAt, T1)
       assert.equal(stored(db, ID).created_at, '2026-11-18T09:00:00.000Z')
       assert.equal(stored(db, ID).updated_at, T1)
 
       setNow(T2)
       const edited = service.save(STUDENT, { id: ID, energy: 'okay', note: 'edited on the account' })
-      assert.equal(edited.kept, false)
       assert.equal(edited.view.note, 'edited on the account')
       assert.equal(edited.view.createdAt, '2026-11-18T09:00:00.000Z')
       assert.equal(stored(db, ID).updated_at, T2)
@@ -106,7 +104,6 @@ describe('check-in edit time', () => {
         note: 'newer phone',
         baseUpdatedAt: T2,
       })
-      assert.equal(newer.kept, false)
       assert.equal(newer.view.note, 'newer phone')
       assert.equal(newer.view.updatedAt, T3)
       assert.equal(stored(db, ID).note, 'newer phone')
@@ -129,7 +126,6 @@ describe('check-in edit time', () => {
         note: 'account words',
         baseUpdatedAt: T1,
       })
-      assert.equal(same.kept, false)
       assert.equal(stored(db, ID).note, 'account words')
       assert.equal(stored(db, ID).updated_at, T2)
 
@@ -140,7 +136,6 @@ describe('check-in edit time', () => {
         note: 'other words',
         baseUpdatedAt: T2,
       })
-      assert.equal(different.kept, false)
       assert.equal(stored(db, ID).note, 'other words')
       assert.equal(stored(db, ID).updated_at, T3)
     })
@@ -160,7 +155,6 @@ describe('check-in edit time', () => {
         sentAt: '2026-11-18T21:29:00.000Z',
         baseUpdatedAt: T1,
       })
-      assert.equal(saved.kept, false)
       assert.equal(saved.view.note, 'phone edit')
       assert.equal(stored(db, ID).note, 'phone edit')
       assert.equal(stored(db, ID).updated_at, T3)
@@ -181,7 +175,6 @@ describe('check-in edit time', () => {
         sentAt: '2090-01-01T00:04:00.000Z',
         baseUpdatedAt: T1,
       })
-      assert.equal(saved.kept, false)
       assert.equal(saved.view.note, 'far ahead')
       assert.equal(stored(db, ID).updated_at, T3)
 
@@ -212,14 +205,12 @@ describe('check-in edit time', () => {
         const next = new Date(Date.parse(sent) + delta).toISOString()
         setNow(next)
         const again = service.save(STUDENT, { ...copy, sentAt: next })
-        assert.equal(again.kept, false)
         assert.equal(stored(db, ID).updated_at, at)
         assert.equal(stored(db, ID).note, 'same words')
       }
 
       setNow(new Date(Date.parse(sent) + 150).toISOString())
       const stale = service.save(STUDENT, copy)
-      assert.equal(stale.kept, false)
       assert.equal(stored(db, ID).updated_at, at)
     })
   })
@@ -281,11 +272,42 @@ describe('check-in edit time', () => {
         sentAt: T1,
         baseUpdatedAt: T2,
       })
-      assert.equal(saved.kept, false)
       assert.equal(saved.view.note, 'slow phone')
       assert.equal(saved.view.updatedAt, T3)
       assert.equal(stored(db, ID).note, 'slow phone')
       assert.equal(stored(db, ID).updated_at, T3)
+    })
+  })
+
+  it('does not let a phone overwrite a second edit made in the same millisecond', () => {
+    withService(({ db, service, setNow }) => {
+      setNow(T1)
+      const first = service.save(STUDENT, { id: ID, energy: 'low', note: 'first' })
+      const seen = first.view.updatedAt
+      const second = service.save(STUDENT, { id: ID, energy: 'okay', note: 'second' })
+      assert.ok(Date.parse(second.view.updatedAt) > Date.parse(seen))
+      const phone = expectConflict(() =>
+        service.save(STUDENT, { id: ID, energy: 'great', note: 'old phone', baseUpdatedAt: seen }),
+      )
+      assert.equal(phone.note, 'second')
+      assert.equal(stored(db, ID).note, 'second')
+      assert.equal(stored(db, ID).updated_at, second.view.updatedAt)
+    })
+  })
+
+  it('keeps versions moving forward when the server clock steps back', () => {
+    withService(({ db, service, setNow }) => {
+      setNow(T2)
+      const first = service.save(STUDENT, { id: ID, energy: 'low', note: 'first' })
+      setNow(T1)
+      const second = service.save(STUDENT, { id: ID, energy: 'okay', note: 'second' })
+      assert.ok(Date.parse(second.view.updatedAt) > Date.parse(first.view.updatedAt))
+      const phone = expectConflict(() =>
+        service.save(STUDENT, { id: ID, energy: 'great', note: 'old phone', baseUpdatedAt: first.view.updatedAt }),
+      )
+      assert.equal(phone.note, 'second')
+      assert.equal(stored(db, ID).note, 'second')
+      assert.equal(stored(db, ID).updated_at, second.view.updatedAt)
     })
   })
 
@@ -318,7 +340,7 @@ function expectConflict(run: () => void): CheckInView {
   } catch (error) {
     assert.ok(error instanceof CheckInError)
     assert.equal(error.status, 409)
-    assert.equal(error.code, 'conflict')
+    assert.equal(error.code, 'changed')
     assert.ok(error.view)
     return error.view
   }

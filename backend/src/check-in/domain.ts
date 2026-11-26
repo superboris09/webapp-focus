@@ -27,14 +27,15 @@ export type SaveInput = {
   mood: Mood | null
   note: string | null
   createdAt: string | null
-  /** When the device copy was last edited. Not used to decide which copy wins. */
-  updatedAt: string | null
-  /** Phone clock at send time. Not used to decide which copy wins. */
-  sentAt: string | null
   /**
-   * The server updated_at this edit was based on.
-   * Absent on a live save from the current app, which always applies.
-   * When present, the save is applied only if the row still has this exact time.
+   * True when the body includes baseUpdatedAt, including an explicit null.
+   * That marks a phone copy. A live save from the current app omits the field.
+   */
+  phoneCopy: boolean
+  /**
+   * The server updated_at this phone copy was based on.
+   * Null when the field was omitted, or when a phone copy has no version yet.
+   * A phone copy is applied only when this still matches the row.
    */
   baseUpdatedAt: string | null
 }
@@ -61,7 +62,7 @@ export function parseNote(value: unknown): { ok: true; note: string | null } | {
   return { ok: true, note }
 }
 
-/** A real UTC time, including one far in the future. The service corrects and clamps it. */
+/** A UTC timestamp in the form the server stores. A future value is still a valid time. */
 export function parseTimestamp(value: string): string | null {
   if (!TIMESTAMP_RE.test(value)) return null
   const parsed = Date.parse(value)
@@ -70,8 +71,8 @@ export function parseTimestamp(value: string): string | null {
 }
 
 /**
- * Bring a corrected device time back to the server clock.
- * The result is `Date.toISOString()`, so it can be compared as text.
+ * Cap a created time at the server clock.
+ * The result is normalised ISO-8601 UTC, so two values can be compared as text.
  */
 export function clampToServerNow(ms: number, nowMs: number): string {
   if (!Number.isFinite(ms) || ms > nowMs) return new Date(nowMs).toISOString()
@@ -106,12 +107,8 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
-  const updatedAt = readTimestamp(body, 'updatedAt')
-  if (!updatedAt.ok) return updatedAt
-  const sentAt = readTimestamp(body, 'sentAt')
-  if (!sentAt.ok) return sentAt
-  const baseUpdatedAt = readTimestamp(body, 'baseUpdatedAt')
-  if (!baseUpdatedAt.ok) return baseUpdatedAt
+  const base = readBaseUpdatedAt(body)
+  if (!base.ok) return base
 
   return {
     ok: true,
@@ -121,22 +118,21 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
       mood,
       note: note.note,
       createdAt,
-      updatedAt: updatedAt.value,
-      sentAt: sentAt.value,
-      baseUpdatedAt: baseUpdatedAt.value,
+      phoneCopy: base.phoneCopy,
+      baseUpdatedAt: base.baseUpdatedAt,
     },
   }
 }
 
-function readTimestamp(
+function readBaseUpdatedAt(
   body: Record<string, unknown>,
-  key: 'updatedAt' | 'sentAt' | 'baseUpdatedAt',
-): { ok: true; value: string | null } | { ok: false; message: string } {
-  if (!Object.hasOwn(body, key) || body[key] === null || body[key] === undefined) return { ok: true, value: null }
-  if (typeof body[key] !== 'string') return { ok: false, message: CHECK_IN_INVALID }
-  const parsed = parseTimestamp(body[key])
+): { ok: true; phoneCopy: boolean; baseUpdatedAt: string | null } | { ok: false; message: string } {
+  if (!Object.hasOwn(body, 'baseUpdatedAt')) return { ok: true, phoneCopy: false, baseUpdatedAt: null }
+  if (body.baseUpdatedAt === null) return { ok: true, phoneCopy: true, baseUpdatedAt: null }
+  if (typeof body.baseUpdatedAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
+  const parsed = parseTimestamp(body.baseUpdatedAt)
   if (parsed === null) return { ok: false, message: CHECK_IN_INVALID }
-  return { ok: true, value: parsed }
+  return { ok: true, phoneCopy: true, baseUpdatedAt: parsed }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

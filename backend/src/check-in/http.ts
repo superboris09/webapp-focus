@@ -43,7 +43,7 @@ export async function handleCheckInRequest(
       return
     }
     const saved = service.save(studentId, body.value)
-    sendJson(res, saved.created ? 201 : 200, { ...saved.view, kept: saved.kept })
+    sendJson(res, saved.created ? 201 : 200, saved.view)
   } catch (error) {
     if (error instanceof CheckInError) {
       sendJson(res, error.status, {
