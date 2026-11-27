@@ -12,8 +12,9 @@ import { dateInZone } from './time'
 import './sessions.css'
 import { displayDate } from '../learning-blocks/calendar'
 
-export default function SessionForm({ block, existing, timeZone = browserTimeZone(), onSaved, onCancel }: {
+export default function SessionForm({ block, existing, timeZone = browserTimeZone(), onSaved, onCancel, focused = false, active = true, submitLabel, showCancel = true }: {
   block?: LearningBlock; existing?: StudySession; timeZone?: string; onSaved: () => void; onCancel: () => void
+  focused?: boolean; active?: boolean; submitLabel?: string; showCancel?: boolean
 }) {
   const { modules, hasLoaded: modulesLoaded, isLoading: modulesLoading, error: moduleError } = useModules()
   const activity = useSessionActivities()
@@ -33,7 +34,7 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
   const prefix = useId()
   const planned = base?.kind === 'planned' ? base.planned : sourceBlock ? { ...sourceBlock, blockId: sourceBlock.id, timeZone } : null
   const busy = activity.isLoading || activity.isSaving
-  useEffect(() => { heading.current?.focus() }, [])
+  useEffect(() => { if (active) heading.current?.focus() }, [active])
   function change(patch: Partial<SessionDraft>) { setDraft(value => ({ ...value, ...patch })) }
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -74,8 +75,8 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
   }
   return <section className="learning-block-panel session-editor" aria-labelledby={`${prefix}-title`}>
     <h3 id={`${prefix}-title`} ref={heading} tabIndex={-1}>{base ? 'Rückmeldung korrigieren' : planned ? 'Lerneinheit rückmelden' : 'Spontanes Lernen erfassen'}</h3>
-    {planned && <PlannedSummary planned={planned} modules={modules} />}
-    <p>Trage nur tatsächlich geleistete Lernzeit ein. Eine Rückmeldung verändert weder das Wochenziel noch den geschätzten Modulfortschritt.</p>
+    {planned && !focused && <PlannedSummary planned={planned} modules={modules} />}
+    {!focused && <p>Trage nur tatsächlich geleistete Lernzeit ein. Eine Rückmeldung verändert weder das Wochenziel noch den geschätzten Modulfortschritt.</p>}
     {moduleError && <p role="alert">Module konnten nicht geladen werden: {moduleError.message}</p>}
     <form className="module-form" onSubmit={submit} noValidate>
       {(error || Object.keys(errors).length > 0) && <div id={`${prefix}-errors`} ref={alert} tabIndex={-1} role="alert" className="module-error">
@@ -101,7 +102,7 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
           {draft.allocations.map((row, index) => {
             const key = `allocations.${index}`, orphan = row.original && !modules.some(module => module.id === row.original!.moduleId)
             return <div className="session-allocation" key={row.id}>
-              <p className="session-allocation-known">{modules.find(module => module.id === row.moduleId)?.name ?? (orphan ? 'Gelöschtes Modul' : 'Modul auswählen')} · {displayDate(row.date)}</p>
+              {(!focused || draft.outcome === 'changed' || draft.allocations.length > 1) && <p className="session-allocation-known">{modules.find(module => module.id === row.moduleId)?.name ?? (orphan ? 'Gelöschtes Modul' : 'Modul auswählen')} · {displayDate(row.date)}</p>}
               <label htmlFor={`${prefix}-${key}.minutes`}>Tatsächlich gelernt (Minuten)</label>
               <input {...fieldProps(`${key}.minutes`)} type="number" inputMode="numeric" required min="1" max="1500" step="1" placeholder="z. B. 45" value={row.minutes} disabled={!row.minutesOnly}
                 onChange={event => change({ allocations: draft.allocations.map(part => part.id === row.id ? { ...part, minutes: event.target.value } : part) })} />
@@ -133,9 +134,9 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
           <label htmlFor={`${prefix}-note`}>{planned ? 'Kurze Notiz' : 'Lernziel oder Notiz'} (optional, höchstens 1000 Zeichen)</label>
           <textarea id={`${prefix}-note`} rows={3} maxLength={1000} value={draft.note} onChange={event => change({ note: event.target.value })} />
         </details>
-        <button type="submit" disabled={!!planned && !draft.outcome || conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : base ? 'Korrektur speichern' : 'Rückmeldung speichern'}</button>
+        <button type="submit" disabled={!!planned && !draft.outcome || conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : submitLabel ?? (base ? 'Korrektur speichern' : 'Rückmeldung speichern')}</button>
       </fieldset>
-      <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>
+      {showCancel && <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>}
     </form>
   </section>
 }

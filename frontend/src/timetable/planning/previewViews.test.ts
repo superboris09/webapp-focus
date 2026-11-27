@@ -31,6 +31,18 @@ async function setup() {
 }
 
 describe('Interaktive Wochenplan-Vorschau im bestehenden Timetable', () => {
+  it('zeigt den Kalender vor den eingeklappten Planungsdetails und öffnet keine Planung durch bloßes Anzeigen', async () => {
+    const { render, storage, data } = await setup()
+    const before = new Map(data)
+    const html = render(createElement(TimetableWorkspace))
+    expect(html.indexOf('id="week-calendar-title"')).toBeLessThan(html.indexOf('id="calendar-planning"'))
+    const toolbar = html.match(/class="module-actions calendar-toolbar"[\s\S]*?<\/div>/)?.[0] ?? ''
+    expect(toolbar).toContain('aria-controls="calendar-planning"')
+    expect(toolbar).toContain('Vorschlag ansehen')
+    expect(html.match(/<details[^>]*id="calendar-planning"[^>]*>/)?.[0]).not.toContain('open=""')
+    expect(storage.setItem).not.toHaveBeenCalled()
+    expect(data).toEqual(before)
+  })
   it('zeigt vor der Erstellung nur die Planerstellung und danach die Übernahme als direkte Hauptaktion', async () => {
     const { render, preview, week } = await setup()
     const actions = { week, stale: false, busy: false, reasons: [], error: '', otherWeekPreview: false, onGenerate() {}, onDiscard() {}, onReload() {}, onAccept() {} }
@@ -129,6 +141,7 @@ describe('Interaktive Wochenplan-Vorschau im bestehenden Timetable', () => {
     await expect(sources.planning.reload()).rejects.toThrow()
     const html = render(createElement(TimetableWorkspace))
     expect(html).toContain('Planungsgrundlagen konnten nicht gelesen werden')
+    expect(html.slice(0, html.indexOf('id="calendar-planning"'))).toContain('role="alert"')
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Wochenplan erstellen<\/button>/)
     expect(html).toContain('Manueller Termin')
     expect(storage.setItem).not.toHaveBeenCalled()

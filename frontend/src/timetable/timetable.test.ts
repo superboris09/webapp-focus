@@ -184,6 +184,9 @@ describe('Einbindung in die Focus-Navigation', () => {
       expect(html).toContain('keinem Benutzerkonto zugeordnet')
       expect(html).toContain('href="/dashboard"')
       expect(html).toContain('href="/timetable/settings"')
+      expect(html).toContain('<h1 class="focus-sr-only">Dein Studium im Blick.</h1>')
+      expect(html).toContain('<details class="timetable-info">')
+      expect(html.match(/>Module neu laden<\/button>/g)).toHaveLength(1)
     }
   })
 

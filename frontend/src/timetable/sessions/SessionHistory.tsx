@@ -2,14 +2,19 @@ import { useRef, useState } from 'react'
 import { useModules } from '../../modules/useModules'
 import { useSessionActivities } from './useSessionActivities'
 import SessionForm from './SessionForm'
-import SessionSummary from './SessionSummary'
+import SessionHistoryDetails from './SessionHistoryDetails'
 import './sessions.css'
+import CompactList from '../ui/CompactList'
+import { displayDate } from '../learning-blocks/calendar'
+import { statusLabels } from './editor'
 
-export default function SessionHistory({ timeZone }: { timeZone?: string }) {
+export default function SessionHistory({ timeZone, heading = true }: { timeZone?: string; heading?: boolean }) {
   const { modules } = useModules()
   const { document, hasLoaded, isSaving, isLoading, error, store } = useSessionActivities()
   const [editor, setEditor] = useState<string | 'new' | null>(null)
   const [success, setSuccess] = useState('')
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  const detailsTrigger = useRef<HTMLButtonElement | null>(null)
   const focus = useRef<HTMLButtonElement | null>(null)
   const add = useRef<HTMLButtonElement>(null)
   const sessions = [...(document?.sessions ?? [])].sort((a, b) => {
@@ -22,25 +27,30 @@ export default function SessionHistory({ timeZone }: { timeZone?: string }) {
     if (saved) setSuccess('Rückmeldung gespeichert. In der Übersicht zählt ausschließlich die wirksame Fassung.')
     requestAnimationFrame(() => (focus.current?.isConnected ? focus.current : add.current)?.focus({ preventScroll: true }))
   }
-  return <section className="session-history" aria-labelledby="session-history-title">
-    <h2 id="session-history-title">Deine Lernhistorie</h2>
-    <p>Tatsächlich gelernt – einschließlich spontaner Einheiten und Rückmeldungen zu entfernten Lernblöcken. Angezeigt wird jeweils die aktuelle Fassung.</p>
+  return <section className="session-history" aria-labelledby={heading ? 'session-history-title' : undefined} aria-label={heading ? undefined : 'Lernhistorie'}>
+    {heading && <h2 id="session-history-title">Deine Lernhistorie</h2>}
+    <p>Alle Wochen · Datum, Ergebnis und tatsächlich gelernte Zeit.</p>
     <button type="button" ref={add} disabled={!hasLoaded || isSaving || isLoading || editor !== null} onClick={event => { focus.current = event.currentTarget; setEditor('new'); setSuccess('') }}>Spontanes Lernen erfassen</button>
     {success && <p role="status">{success}</p>}
     {error && <p role="alert" className="module-error">{error.message}</p>}
-    <button type="button" disabled={isLoading || isSaving} onClick={() => { void store.reload().catch(() => undefined) }}>Lernhistorie neu laden</button>
+    <button type="button" className="planning-secondary" disabled={isLoading || isSaving} onClick={() => { void store.reload().catch(() => undefined) }}>Lernhistorie neu laden</button>
     {(editor === 'new' || existing) && <SessionForm key={editor} existing={existing} timeZone={timeZone} onSaved={() => close(true)} onCancel={() => close()} />}
     {hasLoaded && !sessions.length && <p>Noch keine Lernleistung erfasst. Vergangene Lernblöcke ohne Rückmeldung gelten weiterhin als offen.</p>}
-    <ol className="session-list">{sessions.map(session => <li key={session.id}>
-      <SessionSummary session={session} modules={modules} />
-      <button type="button" disabled={isSaving || isLoading || editor !== null} onClick={event => { focus.current = event.currentTarget; setSuccess(''); setEditor(session.id) }}>Rückmeldung korrigieren</button>
-      <details><summary>Korrekturhistorie · {session.revision} {session.revision === 1 ? 'Fassung' : 'Fassungen'}</summary>
-        <p>Frühere Fassungen zählen nicht zusätzlich zur Lernzeit.</p>
-        <ol>{document?.sessionHistory.filter(entry => entry.session.id === session.id).map(entry => <li key={entry.session.revision}>
-          <p>Fassung {entry.session.revision} · erfasst am {new Date(entry.session.updatedAt).toLocaleString('de-DE', { timeZone: session.planned?.timeZone ?? timeZone })}</p>
-          <SessionSummary session={entry.session} modules={modules} />
-        </li>)}</ol>
-      </details>
-    </li>)}</ol>
+    <CompactList items={sessions} label="Lerneinheiten" className="session-list compact-history" disabled={editor !== null || isSaving || isLoading} renderItem={session => {
+      const dates = session.allocations.map(part => part.date).sort()
+      const date = dates.at(-1) ?? session.planned?.date ?? ''
+      const moduleIds = session.allocations.length ? session.allocations.map(part => part.moduleId) : session.planned ? [session.planned.moduleId] : []
+      const names = [...new Set(moduleIds)].map(id => modules.find(module => module.id === id)?.name ?? 'Gelöschtes Modul').join(', ')
+      return <li key={session.id} className="history-row">
+        <div><strong>{names}</strong><p><time dateTime={date}>{displayDate(date)}</time> · {session.kind === 'planned' ? statusLabels[session.outcome] : 'Spontan gelernt'} · {session.allocations.reduce((sum, part) => sum + part.minutes, 0)} Minuten</p></div>
+        <div className="module-actions">
+          <button type="button" className="planning-secondary" aria-expanded={detailsId === session.id} disabled={editor !== null} onClick={event => { detailsTrigger.current = event.currentTarget; setDetailsId(value => value === session.id ? null : session.id) }}>Details</button>
+          <button type="button" disabled={isSaving || isLoading || editor !== null} onClick={event => { focus.current = event.currentTarget; setSuccess(''); setDetailsId(null); setEditor(session.id) }}>Rückmeldung korrigieren</button>
+        </div>
+        {detailsId === session.id && <SessionHistoryDetails session={session} history={document?.sessionHistory ?? []} modules={modules} timeZone={timeZone} onClose={() => {
+          setDetailsId(null); requestAnimationFrame(() => detailsTrigger.current?.focus())
+        }} />}
+      </li>
+    }} />
   </section>
 }

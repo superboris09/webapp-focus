@@ -77,3 +77,22 @@
   .timetable-page .week-scroll:not(.week-list-view) .week-entry-goal { display: none; }
   .timetable-page .week-scroll:not(.week-list-view) :is(.session-status, .week-entry-time) { font-size: .8rem; }
 }
+
+/* Keep the calendar first and size its existing viewport to the remaining screen. */
+.timetable-page.module-area .week-calendar { margin-block: .5rem; padding-top: .25rem; border-top: 0; }
+.timetable-page .week-calendar > h2 { margin-block: .25rem .5rem; }
+.timetable-page .week-calendar .module-actions { margin-bottom: .35rem; padding-top: .25rem; }
+.timetable-page .week-overview-row { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.timetable-page .week-overview-row p { margin-block: .25rem; }
+.timetable-page .calendar-planning { margin-block: .5rem; }
+.timetable-page .calendar-planning .plan-preview { margin-block: .5rem; }
+.timetable-page .calendar-preview-status { color: var(--moss); margin-block: .35rem; }
+.timetable-page .week-scroll:not(.week-list-view):not(.week-expanded) { max-height: clamp(18rem, calc(100svh - var(--header-h, 6rem) - 15rem), 44rem); overscroll-behavior-y: auto; }
+.timetable-page .week-scroll.week-expanded { max-height: none; overflow: visible; scrollbar-gutter: auto; }
+.timetable-page .week-expanded:not(.week-list-view) .week-headers { top: var(--header-h, 0px); }
+@media (max-width: 50rem) {
+  .timetable-page .week-calendar .week-matrix-option { display: none; }
+  .timetable-page .week-scroll:not(.week-list-view):not(.week-expanded) { max-height: none; overflow: visible; }
+  .timetable-page .week-day-picker { margin-top: .5rem; }
+  .timetable-page .week-day { padding: .65rem; }
+}

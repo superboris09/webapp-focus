@@ -17,7 +17,7 @@ export default function PlanPreviewPanel({ week, preview, stale, busy, reasons, 
   accepting?: boolean; success?: string; onAccept?: () => void; editing?: boolean
 }) {
   return <section className="plan-preview" aria-labelledby="plan-preview-title">
-    <h2 id="plan-preview-title">Deinen Wochenplan vorbereiten</h2>
+    <h2 id="plan-preview-title" tabIndex={-1}>Deinen Wochenplan vorbereiten</h2>
     <p>Lernzeiten ab {displayDate(week)} vorschlagen lassen. Erst mit „Wochenplan übernehmen“ werden sie gespeichert.</p>
     {reasons.length > 0 && <div className="plan-preview-notice" role="status"><ul>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></div>}
     {error && <FeedbackMessage kind="error">{error} Die bisherige Vorschau und gespeicherte Termine bleiben erhalten.</FeedbackMessage>}

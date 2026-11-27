@@ -3,11 +3,16 @@ import { useModules } from '../../modules/useModules'
 import './module.css'
 
 /** Both views share loading and error handling without hiding an open form on reload. */
-export default function ModuleDataStatus({ compact = false }: { compact?: boolean }) {
-  const { hasLoaded, isLoading, isSaving, error, reload } = useModules()
-  const reloadButton = <button type="button" disabled={isLoading || isSaving} onClick={() => { void reload().catch(() => undefined) }}>Module neu laden</button>
+export function ModuleReloadButton() {
+  const { isLoading, isSaving, reload } = useModules()
+  return <button type="button" disabled={isLoading || isSaving} onClick={() => { void reload().catch(() => undefined) }}>Module neu laden</button>
+}
+
+export default function ModuleDataStatus({ compact = false, showReload = true }: { compact?: boolean; showReload?: boolean }) {
+  const { hasLoaded, isLoading, isSaving, error } = useModules()
+  const reloadButton = <ModuleReloadButton />
   return <>
-    {compact ? <details className="focus-data-options"><summary>Daten neu laden</summary>{reloadButton}</details> : <div className="module-toolbar">{reloadButton}</div>}
+    {showReload && (compact ? <details className="focus-data-options"><summary>Daten neu laden</summary>{reloadButton}</details> : <div className="module-toolbar">{reloadButton}</div>)}
     <div className="module-data-feedback">
       {isLoading && <span role="status">Module werden geladen …</span>}
       {isSaving && <span role="status">Änderungen werden gespeichert …</span>}

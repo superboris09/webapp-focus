@@ -17,6 +17,7 @@ import LearningBlockDetails from '../learning-blocks/LearningBlockDetails'
 import SessionForm from './SessionForm'
 import SessionHistory from './SessionHistory'
 import SessionSummary from './SessionSummary'
+import SessionHistoryDetails from './SessionHistoryDetails'
 import { buildSessionCommand, changeSessionOutcome, createSessionDraft, resolveSessionBaseline, SessionSubmission, statusLabels, understandingLabel } from './editor'
 import { applySessionCommand } from './commands'
 import { StudySessionService } from './service'
@@ -182,6 +183,26 @@ describe('Session entry view models and persistence workflow', () => {
 })
 
 describe('Session rendering in timetable, history and entry form', () => {
+  it('zeigt eine begrenzte, eingeklappte Historie und behält alle gespeicherten Einheiten und Fassungen', async () => {
+    const { service, store, render, data } = await setup()
+    for (let index = 0; index < 7; index++) {
+      const input = createSessionDraft(undefined, undefined, '2026-11-10')
+      input.allocations[0].moduleId = id(1); input.allocations[0].minutes = String(index + 1)
+      await service.record(buildSessionCommand(input, { timeZone: 'Europe/Berlin', now }), store.getSnapshot().document!.revision)
+    }
+    const before = new Map(data)
+    const html = render(createElement(SessionHistory))
+    expect(html.match(/class="history-row"/g)).toHaveLength(5)
+    expect(html).not.toContain('<details class="session-entry"')
+    expect(html).toContain('5 von 7 Lerneinheiten')
+    expect(html).toContain('Alle anzeigen')
+    expect(html).not.toContain('Korrekturhistorie')
+    expect(html).toContain('Details</button>')
+    expect(html).toContain('Rückmeldung korrigieren')
+    expect(store.getSnapshot().document!.sessions).toHaveLength(7)
+    expect(store.getSnapshot().document!.sessionHistory).toHaveLength(7)
+    expect(data).toEqual(before)
+  })
   it('keeps known allocation fields collapsed while preserving editable minutes and radio selection', async () => {
     const { render } = await setup()
     const html = render(createElement(SessionForm, { existing: session('partial'), timeZone: 'Europe/Berlin', onSaved() {}, onCancel() {} }))
@@ -235,25 +256,30 @@ describe('Session rendering in timetable, history and entry form', () => {
     expect(html).toContain('Rückmeldung erfassen')
   })
   it.each(['completed', 'partial', 'skipped', 'changed'] as const)('shows saved %s in calendar, details and learning history', async outcome => {
-    const { service, original, render } = await setup()
+    const { service, original, render, store, modules } = await setup()
     await service.record(buildSessionCommand(draft(outcome), { block: original, timeZone: 'Europe/Berlin', now }), 0)
     expect(render(createElement(WeekCalendar, { week: '2026-11-09', onWeekChange() {}, planningInstant: now, timeZone: 'Europe/Berlin' }))).toContain(`Status: ${statusLabels[outcome]}`)
     const details = render(createElement(LearningBlockDetails, { block: original, onEdit() {}, onClose() {}, planningInstant: now }))
     expect(details).toContain(statusLabels[outcome]); expect(details).toContain('Rückmeldung korrigieren')
     const history = render(createElement(SessionHistory))
-    expect(history).toContain(statusLabels[outcome]); expect(history).toContain('Korrekturhistorie')
+    expect(history).toContain(statusLabels[outcome]); expect(history).toContain('Details</button>')
     expect(history).toContain(outcome === 'changed' ? 'TM3' : 'Mathematik')
+    const audit = render(createElement(SessionHistoryDetails, { session: store.getSnapshot().document!.sessions[0], history: store.getSnapshot().document!.sessionHistory, modules: modules.getSnapshot().modules, onClose() {} }))
+    expect(audit).toContain('Korrekturhistorie')
   })
   it('renders effective learning and accessible revision history after correction and block removal', async () => {
-    const { service, store, original, blocks, render } = await setup()
+    const { service, store, original, blocks, render, modules } = await setup()
     await service.record(buildSessionCommand(draft(), { block: original, timeZone: 'Europe/Berlin', now }), 0)
     const first = store.getSnapshot().document!.sessions[0]
     const input = createSessionDraft(first, undefined, '2026-11-11'); input.allocations[0].minutes = '15'; input.understanding = '1'; input.note = 'Nochmal üben'
     await service.record(buildSessionCommand(input, { existing: first, timeZone: 'Europe/Berlin', now }), 1)
     await blocks.remove(original.id)
     const html = render(createElement(SessionHistory))
-    for (const text of ['Tatsächlich: 15 Minuten', 'Tatsächlich: 40 Minuten', 'Fassung 1', 'Fassung 2', 'Kaum verstanden', 'Nochmal üben', 'Frühere Fassungen zählen nicht zusätzlich']) expect(html).toContain(text)
+    expect(html).toContain('15 Minuten')
+    expect(html).not.toContain('Tatsächlich: 40 Minuten')
     expect(html).toContain('Rückmeldung korrigieren')
+    const audit = render(createElement(SessionHistoryDetails, { session: store.getSnapshot().document!.sessions[0], history: store.getSnapshot().document!.sessionHistory, modules: modules.getSnapshot().modules, onClose() {} }))
+    for (const text of ['Tatsächlich: 15 Minuten', 'Tatsächlich: 40 Minuten', 'Fassung 1', 'Fassung 2', 'Kaum verstanden', 'Nochmal üben', 'Frühere Fassungen zählen nicht zusätzlich', 'Lernzeit: 40 → 15 Minuten']) expect(audit).toContain(text)
   })
   it('shows spontaneous module/date/minutes and escapes notes as text', async () => {
     const { service, store, render, modules } = await setup()
@@ -357,7 +383,7 @@ describe('Skipped sessions cannot receive new understanding feedback', () => {
     expect(summary).not.toContain('Teilweise verstanden')
     expect(summary).toContain('Alte Notiz')
     // The audit view still exposes the untouched historical assessment.
-    expect(render(createElement(SessionHistory))).toContain('Teilweise verstanden')
+    expect(render(createElement(SessionHistoryDetails, { session: current.sessions[0], history: current.sessionHistory, modules: modules.getSnapshot().modules, onClose() {} }))).toContain('Teilweise verstanden')
     await store.reload()
     expect(store.getSnapshot().document).toEqual(current)
   })

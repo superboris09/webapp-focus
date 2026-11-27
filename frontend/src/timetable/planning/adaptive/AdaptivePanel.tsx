@@ -29,7 +29,7 @@ export default function AdaptivePanel({ controller, onOpen }: { controller: Retu
           <button ref={main} type="button" disabled={busy || !controller.ready} onClick={onOpen}>Vorschlag ansehen</button></> : <>
           {notice.kind === 'shortfall' && <p>{hours(plan.plan.unplannedMinutes)} Stunden können aktuell nicht eingeplant werden. Es liegt keine umsetzbare Kalenderänderung vor. <Link to="/timetable/settings">Lernzeiten und Wochenziele prüfen</Link></p>}
           {notice.kind === 'conflict' && <><p>Diese Termine werden nicht automatisch verschoben.</p><ul>{plan.protectedConflicts.map((message, index) => <li key={index}>{message}</li>)}</ul></>}
-          {notice.missingFeedback > 0 && <p>{notice.missingFeedback} Rückmeldungen offen. <Link to="/timetable/progress">Rückmeldungen ergänzen</Link></p>}
+          {notice.missingFeedback > 0 && <p>{notice.missingFeedback} Rückmeldungen offen. <Link to="/timetable/progress?view=feedback">Rückmeldungen ergänzen</Link></p>}
           {plan.openGoals.length > 0 && <details><summary>Offene Lernziele</summary><ul>{plan.openGoals.map((goal, index) => <li key={index}>{name(goal.moduleId)}: {goal.goal} · {goal.reason}</li>)}</ul></details>}
         </>}
       </> : <>

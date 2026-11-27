@@ -40,6 +40,13 @@ function render(content: ReactNode) {
 }
 
 describe('Wochenkalender und Lernblockansichten', () => {
+  it('zeigt korrekte Singularformen und lässt vollständige Modulnamen zugänglich', () => {
+    const name = modules.getSnapshot().modules[0].name
+    const html = render(createElement(WeekCalendar, { commitments: [{ occurrenceId: 'work/1', commitmentId: 'work', occurrenceDate: '2027-03-25', date: '2027-03-25', title: 'Arbeit', startTime: '12:00', endTime: '13:00' }] }))
+    expect(html.match(/<p class="week-overview">[\s\S]*?<\/p>/)?.[0]).toContain('1 Lernblock · 1 fester Termin')
+    expect(html).toContain(`aria-label="Gespeichert – manuell: ${name},`)
+    expect(render(createElement(LearningBlockDetails, { block, onEdit() {}, onClose() {} }))).toContain(`Lernblock: ${name}`)
+  })
   it('markiert für die mobile Tagesliste genau einen Tag und bietet sieben erreichbare Tagesbuttons', () => {
     const html = render(createElement(WeekCalendar, { week: '2027-03-22', onWeekChange() {}, today: '2027-03-25' }))
     const picker = html.match(/<nav class="week-day-picker"[\s\S]*?<\/nav>/)?.[0] ?? ''

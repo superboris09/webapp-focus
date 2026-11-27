@@ -34,10 +34,8 @@ export default function WeeklyProfileForm({ draft, change }: { draft: PlanningSe
           })} />
           <NumberField path={`${path}.maxSelfStudyMinutes`} label="Höchstens lernen (Stunden)" value={day.maxSelfStudyMinutes} hours
             onChange={value => change(settings => { settings.profile!.days[i].maxSelfStudyMinutes = value! })} />
-          <details className="planning-advanced"><summary>Bevorzugte Zeiten (optional)</summary>
           <PreferenceField path={`${path}.preferredWindows`} allowed={day.allowedWindows} preferred={day.preferredWindows}
             onChange={windows => change(settings => { settings.profile!.days[i].preferredWindows = windows })} />
-          </details>
         </>}
         </fieldset>
       </details>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useModules } from '../../modules/useModules'
 import { displayDate, localDate, minutes, weekDays, weekNumber, weekStart } from './calendar'
 import WeekNavigation, { selectedCalendarDay } from './WeekNavigation'
@@ -14,11 +14,14 @@ import type { PreviewBlock } from '../planning/preview'
 import { browserTimeZone, useSessionActivities, useSessionInstant } from '../sessions/useSessionActivities'
 import { sessionStatus } from '../sessions/selectors'
 import { statusLabels } from '../sessions/editor'
+import { countLabel } from '../ui/countLabel'
 
 const weekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 type Panel = { mode: 'new'; date: string } | { mode: 'details' | 'edit'; id: string } | null
 
 export type WeekCalendarProps = {
+  toolbar?: ReactNode
+  planningNotice?: ReactNode
   week?: string
   onWeekChange?: (week: string) => void
   today?: string
@@ -40,7 +43,7 @@ function StandaloneWeekCalendar(props: WeekCalendarProps) {
   return <CalendarView {...props} week={week} onWeekChange={onWeekChange} />
 }
 function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate(), timeZone = browserTimeZone(), planningInstant,
-  commitments = [], proposals = [], proposalStale = false, onProposalOpen, onStoredEntryOpen, adaptiveLabels = {} }: WeekCalendarProps & { week: string; onWeekChange: (week: string) => void }) {
+  commitments = [], proposals = [], proposalStale = false, onProposalOpen, onStoredEntryOpen, adaptiveLabels = {}, toolbar, planningNotice }: WeekCalendarProps & { week: string; onWeekChange: (week: string) => void }) {
   const { modules } = useModules()
   const { blocks, hasLoaded, isLoading, isSaving, error, reload } = useLearningBlocks()
   const activity = useSessionActivities()
@@ -48,6 +51,7 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
   const [panel, setPanel] = useState<Panel>(null)
   const [fixedId, setFixedId] = useState<string | null>(null)
   const [listView, setListView] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [selectedDate, setSelectedDate] = useState(today)
   const scroll = useRef<HTMLDivElement>(null)
   const scrollPositions = useRef(new CalendarScrollPositions())
@@ -64,8 +68,8 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
   useLayoutEffect(() => { if (fixed) fixedHeading.current?.focus() }, [fixed?.occurrenceId])
 
   useLayoutEffect(() => {
-    if (scroll.current && !listView) scrollPositions.current.restore(monday, scroll.current)
-  }, [monday, listView, hasLoaded])
+    if (scroll.current && !listView && !expanded) scrollPositions.current.restore(monday, scroll.current)
+  }, [monday, listView, expanded, hasLoaded])
 
   function close() {
     setPanel(null)
@@ -86,26 +90,25 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
   return <section className="week-calendar" aria-labelledby="week-calendar-title">
     <h2 id="week-calendar-title">Dein Wochenkalender</h2>
     <WeekNavigation week={monday} today={today} onWeekChange={changeWeek} disabled={panel?.mode === 'new' || panel?.mode === 'edit'} />
-    <p className="week-range" aria-live="polite">KW {week.week} · {week.year} · {displayDate(days[0])}–{displayDate(days[6])}</p>
-    {hasLoaded && <p className="week-overview">{visible.filter(entry => entry.kind === 'saved').length} Lernblöcke · {visible.filter(entry => entry.kind === 'commitment').length} feste Termine{proposals.length > 0 ? ` · ${visible.filter(entry => entry.kind === 'proposal').length} Vorschläge` : ''}</p>}
-    <div className="module-actions">
+    <div className="week-overview-row"><p className="week-range" aria-live="polite">KW {week.week} · {week.year} · {displayDate(days[0])}–{displayDate(days[6])}</p>
+    {hasLoaded && <p className="week-overview">{countLabel(visible.filter(entry => entry.kind === 'saved').length, 'Lernblock', 'Lernblöcke')} · {countLabel(visible.filter(entry => entry.kind === 'commitment').length, 'fester Termin', 'feste Termine')}{proposals.length > 0 ? ` · ${countLabel(visible.filter(entry => entry.kind === 'proposal').length, 'Vorschlag', 'Vorschläge')}` : ''}</p>}
+    </div>
+    <div className="module-actions calendar-toolbar">
+      {toolbar}
       <button type="button" ref={addButton} disabled={!hasLoaded || busy || panel?.mode === 'new' || panel?.mode === 'edit'}
         onClick={event => { returnFocus.current = event.currentTarget; setFixedId(null); onStoredEntryOpen?.(); setPanel({ mode: 'new', date: selectedDay }) }}>
         Lernblock hinzufügen
       </button>
       <button type="button" className="week-view-toggle" aria-pressed={listView} onClick={() => setListView(value => !value)}>Listenansicht</button>
     </div>
-    <details className="calendar-options"><summary>Kalenderoptionen und Legende</summary>
-      <p>Gespeicherte Lernblöcke, feste Termine und ungespeicherte Vorschläge. Zeiten gelten als lokale Kalenderzeiten{timeZone ? ` (${timeZone})` : ''}; jeder Block beginnt und endet am selben Tag.</p>
-      <p className="week-entry-legend">Gespeichert · Fester Termin · Vorschlag (nicht gespeichert){proposalStale ? ' · Vorschau veraltet' : ''}</p>
-      <button type="button" disabled={busy} onClick={() => { void reload().catch(() => undefined) }}>Lernblöcke neu laden</button>
-    </details>
+    {planningNotice}
+
     <nav className="week-day-picker" aria-label="Tag auswählen">
       {days.map((day, index) => <button key={day} type="button" aria-pressed={day === selectedDay}
-        aria-label={`${weekdays[index]}, ${displayDate(day)}${day === today ? ', Heute' : ''}, ${visible.filter(entry => entry.date === day).length} Termine`}
+        aria-label={`${weekdays[index]}, ${displayDate(day)}${day === today ? ', Heute' : ''}, ${countLabel(visible.filter(entry => entry.date === day).length, 'Termin', 'Termine')}`}
         disabled={panel?.mode === 'new' || panel?.mode === 'edit'} onClick={() => { setSelectedDate(day); setPanel(null); setFixedId(null) }}>
         {weekdays[index].slice(0, 2)} <time dateTime={day}>{day.slice(8)}.{day.slice(5, 7)}.</time>{day === today ? ' · Heute' : ''}
-        <span className="week-day-count">{visible.filter(entry => entry.date === day).length} Termine</span>
+        <span className="week-day-count">{countLabel(visible.filter(entry => entry.date === day).length, 'Termin', 'Termine')}</span>
       </button>)}
     </nav>
     {isLoading && <p role="status">Lernblöcke werden geladen …</p>}
@@ -124,7 +127,7 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
     </section>}
     {hasLoaded && <>
       {visible.length === 0 && <p>Für diese Woche sind noch keine Lernblöcke geplant.</p>}
-      <div ref={scroll} className={`week-scroll${listView ? ' week-list-view' : ''}`} tabIndex={0} role="region" aria-label="Wochenkalender Montag bis Sonntag"
+      <div ref={scroll} className={`week-scroll${listView ? ' week-list-view' : ''}${expanded ? ' week-expanded' : ''}`} tabIndex={0} role="region" aria-label="Wochenkalender Montag bis Sonntag"
         onScroll={event => {
           const viewport = event.currentTarget
           if (!listView && viewport.scrollHeight > viewport.clientHeight) scrollPositions.current.remember(monday, viewport.scrollTop)
@@ -164,6 +167,12 @@ function CalendarView({ week: monday, onWeekChange: setMonday, today = localDate
         </div>
       </div>
     </>}
+    <details className="calendar-options"><summary>Kalenderoptionen und Legende</summary>
+      <p>Gespeicherte Lernblöcke, feste Termine und ungespeicherte Vorschläge. Zeiten gelten als lokale Kalenderzeiten{timeZone ? ` (${timeZone})` : ''}; jeder Block beginnt und endet am selben Tag.</p>
+      <p className="week-entry-legend">Gespeichert · Fester Termin · Vorschlag (nicht gespeichert){proposalStale ? ' · Vorschau veraltet' : ''}</p>
+      <button type="button" disabled={busy} onClick={() => { void reload().catch(() => undefined) }}>Lernblöcke neu laden</button>
+      <button type="button" className="week-matrix-option" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>Alle Stunden auf der Seite anzeigen</button>
+    </details>
   </section>
 }
 

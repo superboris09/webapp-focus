@@ -14,6 +14,8 @@ import type { LearningBlock } from './learning-blocks/types'
 import type { StudySession } from './sessions/types'
 import './sessions/sessions.css'
 import FeedbackMessage from './ui/FeedbackMessage'
+import CompactList from './ui/CompactList'
+import { countLabel } from './ui/countLabel'
 
 export function todayOverview(blocks: readonly LearningBlock[], sessions: readonly StudySession[], today: string, now: string, timeZone: string) {
   const entries = blocks.map(block => {
@@ -57,30 +59,30 @@ export default function TodayPage() {
           <p><strong>{modules.find(module => module.id === overview.next!.block.moduleId)?.name ?? 'Gelöschtes Modul'}</strong> · {displayDate(overview.next.block.date)} · {overview.next.block.startTime}–{overview.next.block.endTime}</p>
           {overview.next.block.goal && <p>{overview.next.block.goal}</p>}
           <Link className="module-button" to="/timer">Lernen starten</Link>
-          <p>Der Timer läuft unabhängig vom Lernblock. Deine Rückmeldung erfasst du anschließend hier.</p>
+          <details className="today-extra"><summary>Timer und Rückmeldung</summary><p>Der Timer läuft unabhängig vom Lernblock. Deine Rückmeldung erfasst du anschließend hier.</p></details>
         </> : <><p>Keine weitere Lerneinheit geplant.</p><Link className="module-button" to="/timetable/calendar" onClick={calendar}>Lerneinheit planen</Link></>}
       </div>
       {(adaptive.relevant || adaptive.analysisError) && <aside className="today-notice" aria-label="Planungshinweis">
-        <strong>{adaptive.analysisError ? 'Dein Lernplan konnte nicht geprüft werden.' : notice.title}</strong>
+        <p><strong>{adaptive.analysisError ? 'Dein Lernplan konnte nicht geprüft werden.' : notice.title}</strong></p>
         {adaptive.analysisError && <p>{adaptive.analysisError}</p>}
-        {notice.kind === 'changes' ? <Link to="/timetable/calendar" onClick={calendar}>Plananpassung prüfen</Link>
+        {' '}{notice.kind === 'changes' ? <Link to="/timetable/calendar" onClick={calendar}>Plananpassung prüfen</Link>
           : <><p>Es liegt keine umsetzbare Kalenderänderung vor.</p><Link to="/timetable/settings">Lernzeiten und Wochenziele prüfen</Link></>}
       </aside>}
 
       <p>Heute tatsächlich gelernt: <strong>{overview.minutes} Minuten</strong></p>
-      {overview.missing.length > 0 && <FeedbackMessage kind="warning" title="Rückmeldungen offen">
-        <p>{overview.missing.length} Einheiten warten auf deine Rückmeldung. <Link to="/timetable/progress" onClick={calendar}>Im Fortschritt ergänzen</Link></p>
+      {overview.missing.length > 0 && <FeedbackMessage kind="warning" title="Rückmeldungen zu Lernblöcken offen">
+        <p>{countLabel(overview.missing.length, 'Einheit wartet', 'Einheiten warten')} auf deine Rückmeldung. <Link to="/timetable/progress?view=feedback" onClick={calendar}>Rückmeldungen bearbeiten</Link></p>
       </FeedbackMessage>}
       <h3>Deine Lernaufgaben heute</h3>
       {!overview.today.length && <p>Heute sind keine Lernblöcke geplant. Du kannst im Kalender einen Block hinzufügen.</p>}
       {success && <FeedbackMessage kind="success">{success}</FeedbackMessage>}
-      <ul className="today-blocks">{overview.today.map(({ block, status }) => <li key={block.id}>
+      {overview.today.length > 0 && <CompactList items={overview.today} label="heutigen Lernaufgaben" className="today-blocks" disabled={!!editing} renderItem={({ block, status }) => <li key={block.id}>
         <strong>{modules.find(module => module.id === block.moduleId)?.name ?? 'Gelöschtes Modul'}</strong>
         <span>{block.startTime}–{block.endTime} · {status ? statusLabels[status] : 'Zeitangaben prüfen'}</span>
         {block.goal && <p>{block.goal}</p>}
         <button disabled={!!editing || activity.isLoading || activity.isSaving} onClick={event => { trigger.current = event.currentTarget; setSuccess(''); setEditing(block) }}>Rückmeldung {activity.document?.sessions.some(session => session.kind === 'planned' && session.planned.blockId === block.id) ? 'korrigieren' : 'erfassen'}</button>
         {editing?.id === block.id && <SessionForm key={editing.id} block={editing} existing={activity.document?.sessions.find(session => session.kind === 'planned' && session.planned.blockId === editing.id)} timeZone={timeZone} onSaved={() => close(true)} onCancel={() => close()} />}
-      </li>)}</ul>
+      </li>} />}
     </>}
   </section>
 }

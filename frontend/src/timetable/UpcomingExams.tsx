@@ -4,6 +4,7 @@ import { useModules } from '../modules/useModules'
 import { upcomingExams } from '../modules/module.selectors'
 import { timetableModuleNavigation } from '../modules/moduleNavigation'
 import { formatExamDate } from '../components/modules/ModuleList'
+import CompactList from './ui/CompactList'
 
 export default function UpcomingExams() {
   const { modules } = useModules()
@@ -33,13 +34,11 @@ export default function UpcomingExams() {
   return <section className="timetable-exams" aria-labelledby="upcoming-exams-title">
     <h2 id="upcoming-exams-title">Kommende Prüfungen</h2>
     {exams.length === 0 ? <p>Keine kommenden Prüfungen eingetragen. Module ohne Prüfungstermin findest du weiterhin in der Modulübersicht.</p>
-      : <ul className="timetable-exam-list">
-        {exams.map(({ module, examDate, daysRemaining }) => <li key={module.id}>
+      : <CompactList items={exams} label="kommenden Prüfungen" className="timetable-exam-list" renderItem={({ module, examDate, daysRemaining }) => <li key={module.id}>
           <Link to={timetableModuleNavigation.detail(module.id)}>{module.name}</Link>
           <time dateTime={examDate}>{formatExamDate(examDate)}</time>
           <span>{module.creditPoints.toLocaleString('de-DE')} CP</span>
           <strong>{daysRemaining === 0 ? 'Heute' : daysRemaining === 1 ? 'In 1 Tag' : `In ${daysRemaining} Tagen`}</strong>
-        </li>)}
-      </ul>}
+        </li>} />}
   </section>
 }

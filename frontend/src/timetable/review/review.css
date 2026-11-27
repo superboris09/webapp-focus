@@ -14,3 +14,20 @@
 .timetable-page .review-missing ul { padding-left: 1rem; }
 .timetable-page .review-missing li { margin-block: .75rem; }
 @media (max-width: 40rem) { .timetable-page .review-missing button { display: block; margin-inline: 0; width: 100%; } }
+
+.timetable-page.module-area .progress-content .weekly-review { margin-block: .5rem; padding-top: 0; border-top: 0; }
+.timetable-page .progress-content .week-navigation { padding-top: 0; }
+.timetable-page .progress-content > p { margin-block: .35rem; }
+.timetable-page .progress-summary dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0; }
+.timetable-page .progress-summary dl > div { padding: .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--paper-raised); }
+.timetable-page .progress-summary dt { font-size: 1rem; color: var(--ink-soft); font-weight: 400; }
+.timetable-page .progress-summary dd { font-size: 1.25rem; font-weight: 700; margin: .25rem 0 0; }
+.timetable-page .progress-summary p { margin-block: .3rem; }
+.timetable-page .progress-overall-count { font-size: 1rem; }
+.timetable-page .review-module-details, .timetable-page .other-feedback { margin-block: .5rem; }
+.timetable-page .review-explanation { margin-block: .25rem; }
+.timetable-page .review-missing { padding: .25rem .75rem; }
+@media (max-width: 40rem) {
+  .timetable-page .progress-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .timetable-page .progress-summary dl > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}

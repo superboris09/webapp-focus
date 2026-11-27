@@ -1,26 +1,34 @@
 import { displayDate } from '../learning-blocks/calendar'
-import { understandingLabel } from '../sessions/editor'
+import ReviewModuleBrowser, { ReviewModuleDetails } from './ReviewModuleDetails'
+import { Link } from 'react-router-dom'
 import { hours } from '../planning/PlanPreviewPanel'
 import type { weeklyReport } from './report'
 import type { CarryoverPreview, CarryoverRecommendation } from './types'
 import type { carryoverStatus } from './carryoverStatus'
 import FeedbackMessage from '../ui/FeedbackMessage'
+import type { ReactNode } from 'react'
+import MissingFeedbackList from '../sessions/MissingFeedbackList'
+import ProgressSummary from './ProgressSummary'
 
 export default function WeeklyReviewPanel({ report, recommendation, preview, busy, ready, stale, error, success, onOpen, onConfirm, onDiscard,
-  onCapture, onPrevious, onNext, onMissing, confirmed = null }: {
+  onCapture, onPrevious, onNext, onMissing, confirmed = null, compact = false, allMissingCount, renderMissingEditor, feedbackEditing = false, focused = false }: {
   report: ReturnType<typeof weeklyReport>; recommendation: CarryoverRecommendation | null; preview: CarryoverPreview | null
   busy: boolean; ready: boolean; stale: boolean; error: string; success: string
   onOpen: () => void; onConfirm: () => void; onDiscard: () => void; onCapture: () => void; onPrevious: () => void; onNext: () => void; onMissing: (id: string) => void
+  focused?: boolean
   confirmed?: ReturnType<typeof carryoverStatus>
+  compact?: boolean; allMissingCount?: number; renderMissingEditor?: (id: string) => ReactNode; feedbackEditing?: boolean
 }) {
   const name = (id: string) => report.modules.find(module => module.moduleId === id)?.name ?? 'Gelöschtes Modul'
   return <section className="weekly-review" aria-labelledby="weekly-review-title">
-    <h2 id="weekly-review-title" tabIndex={-1}>Dein Wochenrückblick</h2>
-    <p>{displayDate(report.weekStart)}–{displayDate(report.weekEnd)} · {report.timeZone}{report.provisional ? ' · Vorläufige Auswertung' : ' · Abgeschlossene Kalenderwoche'}</p>
-    <p><strong>{hours(report.actualMinutes)} Stunden tatsächlich gelernt</strong> · {report.achievedCount} Zeitziele erreicht · {report.missingFeedbackCount} Rückmeldungen offen</p>
+    {compact ? <><h3 id="weekly-review-title" tabIndex={-1} className="focus-sr-only">Dein Wochenrückblick</h3><ProgressSummary report={report} allMissingCount={allMissingCount ?? report.missingFeedbackCount} /></> : <>
+      <h2 id="weekly-review-title" tabIndex={-1}>Dein Wochenrückblick</h2>
+      <p>{displayDate(report.weekStart)}–{displayDate(report.weekEnd)} · {report.timeZone}{report.provisional ? ' · Vorläufige Auswertung' : ' · Abgeschlossene Kalenderwoche'}</p>
+      <p><strong>{hours(report.actualMinutes)} Stunden tatsächlich gelernt</strong> · {report.achievedCount} Zeitziele erreicht · {report.missingFeedbackCount} Rückmeldungen offen</p>
+    </>}
     {error && <FeedbackMessage kind="error">{error} Deine bisherigen Daten bleiben erhalten.</FeedbackMessage>}
     {success && <FeedbackMessage kind="success">{success}</FeedbackMessage>}
-    {!report.snapshot && <FeedbackMessage title="Für diese Woche wurde kein Ziel festgehalten.">Deine Lernzeit ist trotzdem sichtbar. Ein Zielvergleich ist nicht möglich.</FeedbackMessage>}
+    {!compact && !report.snapshot && <FeedbackMessage title="Für diese Woche wurde kein Ziel festgehalten.">Deine Lernzeit ist trotzdem sichtbar. Ein Zielvergleich ist nicht möglich.</FeedbackMessage>}
     {confirmed && <div className="review-recommendation" aria-label="Bestätigte Rückstandsübertragung">
       <strong className="focus-badge">Zusatzzeit bestätigt</strong>
       <p>{confirmed.minutes} Minuten zusätzliches Wochenziel ab {displayDate(confirmed.receipt.targetWeekStart)}. Diese Bestätigung allein legt keine Termine an.</p>
@@ -35,25 +43,17 @@ export default function WeeklyReviewPanel({ report, recommendation, preview, bus
         : <p>Zielreferenz festgehalten am {new Date(report.snapshot.createdAt).toLocaleString('de-DE', { timeZone: report.timeZone })}{report.referenceCapturedDuringWeek ? ' – während dieser Woche, nicht rückwirkend zum Wochenbeginn.' : '.'}</p>}
       {[...new Set(report.warnings)].filter(warning => report.snapshot || !warning.startsWith('Referenzziel unbekannt.')).map((warning, index) => <p key={index} className="session-hint">{warning}</p>)}
     </details>
+    {focused && report.missingFeedbackCount > 0 && <p><Link to="/timetable/progress?view=feedback">Offene Rückmeldungen bearbeiten ({report.missingFeedbackCount} in dieser Woche)</Link></p>}
     {report.modules.length === 0 && <p>Für diese Woche sind noch keine Lernaktivitäten oder Zielreferenzen vorhanden.</p>}
-    {report.missingBlocks.length > 0 && <details className="review-missing" open><summary>Fehlende Rückmeldungen nachtragen ({report.missingBlocks.length})</summary><p>Deine Lernzeit ist hier noch unbekannt; geplante Zeit wird nicht als Leistung gezählt.</p><ul>{report.missingBlocks.map(block => <li key={block.id}>
-      {name(block.moduleId)} · {displayDate(block.date)} · {block.startTime}–{block.endTime}
-      <button type="button" disabled={busy} onClick={() => onMissing(block.id)}>Rückmeldung erfassen</button>
-    </li>)}</ul></details>}
+    {!focused && report.missingBlocks.length > 0 && <details className="review-missing" open><summary>Fehlende Rückmeldungen nachtragen · ausgewählte Woche ({report.missingBlocks.length})</summary><p>Deine Lernzeit ist hier noch unbekannt; geplante Zeit wird nicht als Leistung gezählt.</p>
+      <MissingFeedbackList blocks={report.missingBlocks} moduleName={name} disabled={busy || feedbackEditing} onOpen={onMissing} renderEditor={renderMissingEditor} />
+    </details>}
+    {focused ? <ReviewModuleBrowser modules={report.modules} /> : <details className="review-module-details"><summary>Wochenrückblick je Modul ({report.modules.length})</summary>
     {report.modules.map(module => <details className="review-module" key={module.moduleId}>
       <summary>{module.name} · {module.confirmedActualMinutes} Minuten · {module.achieved === null ? 'Kein Wochenziel dokumentiert' : module.achieved ? 'Zeitziel erreicht' : `${module.openMinutes} Minuten zum Zeitziel offen`}</summary>
-      <dl><dt>Ursprüngliches Wochenlernziel</dt><dd>{module.originalTargetMinutes === null ? 'Referenzziel unbekannt' : `${module.originalTargetMinutes} Minuten`}</dd>
-        {module.incomingMinutes > 0 && <><dt>Ausdrücklich bestätigte Zusatzzeit</dt><dd>{module.incomingMinutes} Minuten – wird nicht erneut weitergetragen.</dd></>}
-        <dt>Bestätigte Lernzeit</dt><dd>{module.confirmedActualMinutes} Minuten{module.percentage === null ? '' : ` · ${module.percentage} % des Zeitreferenzziels`}</dd>
-        <dt>Rückmeldungen</dt><dd>{module.completedSessionCount} abgeschlossen · {module.partialSessionCount} teilweise geschafft · {module.skippedSessionCount} ausgefallen · {module.changedSessionCount} anderes Modul · {module.spontaneousCount} spontan</dd>
-        <dt>Noch unbekannt</dt><dd>{module.missingFeedbackCount} fehlende Rückmeldungen; geplante Zeit wird nicht als Leistung gezählt.</dd></dl>
-      {module.openAcademicGoals.length > 0 && <><strong>Fachlich noch offen</strong><ul>{module.openAcademicGoals.map((goal, index) => <li key={index}>{goal.goal}</li>)}</ul></>}
-      {module.understanding.length > 0 ? <><strong>Freiwillige Selbsteinschätzungen – keine objektive Wissensmessung</strong><ul>{module.understanding.map((feedback, index) => <li key={index}>{understandingLabel(feedback.value)}{feedback.note ? ` · ${feedback.note}` : ''}</li>)}</ul></> : <p>Keine eindeutig zugeordnete Verständnisbewertung vorhanden.</p>}
-      {module.inconsistentFeedbackCount > 0 && <p>Eine frühere widersprüchliche Verständnisangabe zu „Nicht gelernt“ wird nicht als Verständnisfeedback ausgewertet.</p>}
-      {module.calendarUncertainMinutes > 0 && <p>Minutenangaben ohne genaue Uhrzeiten behalten ihren damals angegebenen Lerntag. Die Zuordnung zur historischen Zeitzone ist nicht vollständig bestimmbar.</p>}
-      {module.transferredMinutes > 0 && <p>Bereits bestätigt übertragen: {module.transferredMinutes} Minuten. Dieser Rückstand wird nicht erneut vorgeschlagen.</p>}
-      {module.transferBasisChanged && <p>Die Lernleistung wurde nach der Übertragung korrigiert. Die damalige Übertragungsentscheidung bleibt nachvollziehbar erhalten.</p>}
+      <ReviewModuleDetails module={module} />
     </details>)}
+    </details>}
 
     {recommendation && report.state === 'completed' && !confirmed && <div className="review-recommendation">
       <h3>Für die folgende Woche</h3>
