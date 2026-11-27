@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
-import { listBrainItems, readMode } from '../brain-dump/client'
+import { listBrainItems } from '../brain-dump/client'
+import { readPresence } from '../device/presence'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { guestCheckIns, importGuestCheckIns, persistCheckIn, type SaveResult } from './actions'
-import { writeGuestCheckIns } from './guestStore'
-import { listCheckIns, saveCheckIn } from './client'
+import { flushAccountCheckIns, importGuestCheckIns, pendingGuestCount, persistCheckIn, visibleCheckIns, type SaveResult } from './actions'
+import { listCheckIns, saveCheckIn, savePhoneCheckIn } from './client'
 import InsightsPanel from './InsightsPanel'
 import {
   ENERGIES,
@@ -64,6 +64,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const saveToken = useRef(0)
   const importing = useRef(false)
+  const userIdRef = useRef<string | null>(null)
   const firstEnergy = useRef<HTMLInputElement>(null)
   const focusedOnce = useRef(false)
 
@@ -76,23 +77,35 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   useEffect(() => {
     let active = true
     void (async () => {
-      const nextMode = await readMode()
+      const presence = await readPresence(localStorage)
       if (!active) return
-      const local = guestCheckIns(localStorage)
-      let resolved: Mode = nextMode
+      userIdRef.current = presence.userId
+      const viewer = presence.mode === 'guest' ? 'guest' : presence.userId
+      const local = visibleCheckIns(localStorage, viewer)
+      let resolved: Mode = presence.mode
       let nextItems = local
       let problem = ''
       let guests = 0
-      if (nextMode === 'student') {
+      if (presence.mode === 'student' && presence.userId) {
+        await flushAccountCheckIns({
+          storage: localStorage,
+          userId: presence.userId,
+          now: Date.now(),
+          sentAt: () => new Date().toISOString(),
+          newId: () => crypto.randomUUID(),
+          post: savePhoneCheckIn,
+        })
+        if (!active) return
         const listed = await listCheckIns()
         if (!active) return
         if (listed.ok) {
           resolved = 'student'
           nextItems = listed.items
-          guests = local.length
+          guests = pendingGuestCount(localStorage, Date.now())
         } else if (listed.status === 401) {
           resolved = 'guest'
-          nextItems = local
+          userIdRef.current = null
+          nextItems = visibleCheckIns(localStorage, 'guest')
         } else {
           resolved = 'offline'
           nextItems = local
@@ -113,11 +126,11 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           setTasks(openTasks(listedTasks.items))
           setTasksNote('')
         } else {
-          setTasks(openTasks(guestItems(localStorage)))
+          setTasks(openTasks(guestItems(localStorage, userIdRef.current)))
           setTasksNote('Open tasks from your account could not be loaded. Any tasks saved on this device are shown instead.')
         }
       } else {
-        setTasks(openTasks(guestItems(localStorage)))
+        setTasks(openTasks(guestItems(localStorage, resolved === 'guest' ? 'guest' : userIdRef.current)))
         setTasksNote('')
       }
 
@@ -165,7 +178,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       setError('')
       setStatus(result.message)
       if (result.where === 'device' && modeRef.current === 'student') {
-        setGuestCount(guestCheckIns(localStorage).length)
+        setGuestCount(pendingGuestCount(localStorage, Date.now()))
       }
       return
     }
@@ -198,6 +211,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           items: itemsRef.current,
           checkIn: built.checkIn,
           storage: localStorage,
+          userId: userIdRef.current,
           save: saveCheckIn,
         })
         if (token !== saveToken.current) return false
@@ -265,15 +279,22 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     importing.current = true
     setError('')
     try {
-      const local = guestCheckIns(localStorage)
-      const result = await importGuestCheckIns(local, saveCheckIn)
-      const written = writeGuestCheckIns(localStorage, result.failed).ok
+      const userId = userIdRef.current
+      if (!userId) return
+      const result = await importGuestCheckIns({
+        storage: localStorage,
+        userId,
+        now: Date.now(),
+        sentAt: () => new Date().toISOString(),
+        newId: () => crypto.randomUUID(),
+        post: savePhoneCheckIn,
+      })
       const listed = await listCheckIns()
       if (listed.ok) setItems(listed.items)
-      setGuestCount(result.failed.length)
-      if (!written) {
+      setGuestCount(pendingGuestCount(localStorage, Date.now()))
+      if (!result.ok) {
         setError('Brought some check-ins into your account, but this browser could not update the on-device copy.')
-      } else if (result.failed.length > 0) {
+      } else if (result.remaining.length > 0) {
         setError('Some check-ins could not be brought in. They are still saved only on this device.')
       } else {
         setStatus('Those check-ins are now on your account.')

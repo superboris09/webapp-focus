@@ -3,17 +3,18 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
+import { ownerForSave, type CopyOwner } from '../device/owner'
+import { readPresence } from '../device/presence'
+import { guestCopies, guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
   listBrainItems,
-  readMode,
   updateBrainItem,
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
 } from './client'
-import { readDraft, writeDraft, writeGuestItems } from './guestStore'
+import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
   CAPTURE_KEPT,
@@ -54,26 +55,33 @@ export default function BrainDumpPage() {
   const fieldRef = useRef('')
   const saving = useRef(false)
   const importing = useRef(false)
+  const userIdRef = useRef<string | null>(null)
+  const ownerRef = useRef<CopyOwner | null>(null)
   const focusedOnce = useRef(false)
   fieldRef.current = field
 
   useEffect(() => {
-    setField(readDraft(sessionStorage))
+    setField('')
   }, [])
 
   useEffect(() => {
     let active = true
     void (async () => {
-      const nextMode = await readMode()
+      const presence = await readPresence(localStorage)
       if (!active) return
-      const local = guestItems(localStorage)
+      userIdRef.current = presence.userId
+      const nextMode = presence.mode
+      ownerRef.current = ownerForSave(nextMode, presence.userId)
+      setField(readDraft(sessionStorage, ownerRef.current))
+      const viewer = nextMode === 'guest' ? 'guest' : presence.userId
+      const local = guestItems(localStorage, viewer)
       if (nextMode === 'student') {
         const listed = await listBrainItems()
         if (!active) return
         if (listed.ok) {
           setMode('student')
           setItems(listed.items)
-          setGuestCount(local.length)
+          setGuestCount(guestCopies(localStorage).filter((copy) => copy.owner?.kind === 'guest').length)
           setLoadProblem('')
         } else if (listed.status === 401) {
           setMode('guest')
@@ -98,9 +106,9 @@ export default function BrainDumpPage() {
   }, [revision])
 
   useEffect(() => {
-    const onDraft = () => setField(readDraft(sessionStorage))
+    const onDraft = () => setField(readDraft(sessionStorage, ownerRef.current))
     const onChanged = () => {
-      setField(readDraft(sessionStorage))
+      setField(readDraft(sessionStorage, ownerRef.current))
       setRevision((value) => value + 1)
     }
     window.addEventListener(BRAIN_DUMP_DRAFT, onDraft)
@@ -131,7 +139,7 @@ export default function BrainDumpPage() {
   const onField = (value: string) => {
     fieldRef.current = value
     setField(value)
-    writeDraft(sessionStorage, value)
+    if (ownerRef.current) writeDraft(sessionStorage, value, ownerRef.current)
   }
 
   const lock = (id: string) => {
@@ -177,6 +185,7 @@ export default function BrainDumpPage() {
         now: nowIso,
         id,
         storage: localStorage,
+        userId: userIdRef.current,
         create: createBrainItem,
       })
       if (!result.ok) {
@@ -185,15 +194,15 @@ export default function BrainDumpPage() {
         fieldRef.current = recovered.field
         setField(recovered.field)
         setHeld(recovered.held)
-        writeDraft(sessionStorage, recovered.field)
+        if (ownerRef.current) writeDraft(sessionStorage, recovered.field, ownerRef.current)
         setError(result.message || CAPTURE_KEPT)
         setStatus('')
         inputRef.current?.focus()
         return
       }
       setItems(result.items)
-      const nextDraft = draftAfterSuccess(readDraft(sessionStorage), parsed.text)
-      writeDraft(sessionStorage, nextDraft)
+      const nextDraft = draftAfterSuccess(readDraft(sessionStorage, ownerRef.current), parsed.text)
+      if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       setField((current) => (current.trim().length === 0 ? nextDraft : current))
       setStatus('Saved to your inbox.')
       inputRef.current?.focus()
@@ -217,6 +226,7 @@ export default function BrainDumpPage() {
         bucket: nextBucket,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -255,6 +265,7 @@ export default function BrainDumpPage() {
         text: editingText,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -283,6 +294,7 @@ export default function BrainDumpPage() {
         done,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -306,6 +318,7 @@ export default function BrainDumpPage() {
         items,
         id,
         storage: localStorage,
+        userId: userIdRef.current,
         remove: deleteBrainItem,
       })
       if (!result.ok) {
@@ -327,9 +340,11 @@ export default function BrainDumpPage() {
     importing.current = true
     setError('')
     try {
-      const local = guestItems(localStorage)
+      const local = guestCopies(localStorage)
       const result = await importGuestItems(local, createBrainItem)
-      const written = writeGuestItems(localStorage, result.failed).ok
+      const failedIds = new Set(result.failed.map((item) => item.id))
+      const kept = local.filter((copy) => copy.owner?.kind !== 'guest' || failedIds.has(copy.item.id))
+      const written = writeAllOwnedItems(localStorage, kept).ok
       const listed = await listBrainItems()
       if (listed.ok) setItems(listed.items)
       setGuestCount(result.failed.length)

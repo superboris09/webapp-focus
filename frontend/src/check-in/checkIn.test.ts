@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { importGuestCheckIns, persistCheckIn, skipWithoutSaving, upsertCheckIn } from './actions'
+import { QUEUE_STORAGE_KEY, loadDeviceCopies } from './deviceQueue'
 import { memoryStorage, readGuestCheckIns, writeGuestCheckIns } from './guestStore'
 import {
   ACCOUNT_KEPT_ON_DEVICE,
@@ -217,28 +218,76 @@ describe('guest check-ins', () => {
     const item = checkIn({ id: 'pending', energy: 'low', createdAt: NOW })
     const saved = await persistCheckIn({
       mode: 'student',
+      userId: 'ada',
       items: [],
       checkIn: item,
       storage,
       save: async () => ({ ok: false, message: 'The server could not be reached. Nothing was lost.' }),
     })
     expect(saved).toMatchObject({ ok: true, where: 'device', message: ACCOUNT_KEPT_ON_DEVICE })
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([item])
+    const queued = loadDeviceCopies(storage, QUEUE_STORAGE_KEY)
+    expect(queued.map((copy) => copy.checkIn.id)).toEqual(['pending'])
+    expect(queued[0]?.owner).toEqual({ kind: 'account', id: 'ada' })
+    expect(queued[0]?.baseUpdatedAt).toBeNull()
+    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
   })
 
-  it('imports guest check-ins and leaves the ones that failed', async () => {
+  it('does not store an account save when it does not know who is signed in', async () => {
+    const storage = memoryStorage()
+    const item = checkIn({ id: 'unnamed', energy: 'low', createdAt: NOW })
+    const saved = await persistCheckIn({
+      mode: 'offline',
+      userId: null,
+      items: [],
+      checkIn: item,
+      storage,
+      save: async () => ({ ok: false, message: 'no' }),
+    })
+    expect(saved.ok).toBe(false)
+    expect(loadDeviceCopies(storage, QUEUE_STORAGE_KEY)).toEqual([])
+    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+  })
+
+  it('imports guest check-ins as phone copies and parks a refusal', async () => {
     const storage = memoryStorage()
     const good = checkIn({ id: 'good', energy: 'great', createdAt: LATER })
     const bad = checkIn({ id: 'bad', energy: 'low', createdAt: NOW })
-    writeGuestCheckIns(storage, [good, bad])
-    const result = await importGuestCheckIns([good, bad], async (item) => {
-      if (item.id === 'bad') return { ok: false, message: 'not now' }
-      return { ok: true, checkIn: item }
+    await persistCheckIn({
+      mode: 'guest',
+      items: [],
+      checkIn: good,
+      storage,
+      save: async () => ({ ok: false, message: 'no' }),
     })
+    await persistCheckIn({
+      mode: 'guest',
+      items: [good],
+      checkIn: bad,
+      storage,
+      save: async () => ({ ok: false, message: 'no' }),
+    })
+    const sent: unknown[] = []
+    const result = await importGuestCheckIns({
+      storage,
+      userId: 'ada',
+      now: Date.parse(NOW),
+      sentAt: () => '2026-11-18T18:00:00.000Z',
+      newId: () => 'fresh-id',
+      post: async (body) => {
+        sent.push(body)
+        if (body.id === 'bad') return { ok: false, status: 400, code: 'invalid_body', item: null }
+        return { ok: true, checkIn: { ...good, updatedAt: '2026-11-18T18:00:01.000Z' } }
+      },
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
     expect(result.importedIds).toEqual(['good'])
-    expect(result.failed.map((item) => item.id)).toEqual(['bad'])
-    writeGuestCheckIns(storage, result.failed)
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null).map((item) => item.id)).toEqual(['bad'])
+    expect(result.remaining.map((copy) => copy.checkIn.id)).toEqual(['bad'])
+    expect(result.remaining[0]?.park).toEqual({ reason: 'invalid' })
+    expect(sent).toEqual([
+      expect.objectContaining({ id: 'good', baseUpdatedAt: null, sentAt: '2026-11-18T18:00:00.000Z', updatedAt: '2026-11-18T18:00:00.000Z' }),
+      expect.objectContaining({ id: 'bad', baseUpdatedAt: null }),
+    ])
     expect(readGuestCheckIns('{')).toEqual([])
     expect(readGuestCheckIns(JSON.stringify([{ id: 'x', energy: 'nope', createdAt: NOW }]))).toEqual([])
     expect(upsertCheckIn([bad], good).map((item) => item.id)).toEqual(['good', 'bad'])

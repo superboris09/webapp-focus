@@ -1,4 +1,5 @@
-import { readGuestItems, writeGuestItems, type GuestStorage } from './guestStore'
+import { mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
+import { readOwnedItems, writeOwnedItems, type GuestStorage } from './guestStore'
 import {
   CAPTURE_KEPT,
   DEVICE_SAVE_FAILED,
@@ -44,13 +45,14 @@ export async function persistCapture(input: {
   now: string
   id: string
   storage: GuestStorage
+  userId?: string | null
   create: (body: CreateBody) => Promise<ItemResult>
 }): Promise<CaptureSuccess | CaptureFailure> {
   const captured = captureThought(input.items, input.text, input.now, input.id)
   if (!captured.ok) return captured
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, captured.items)
-    if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, captured.items)
+    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return captured
   }
   const saved = await input.create({ id: input.id, text: captured.item.text })
@@ -69,6 +71,7 @@ export async function persistSort(input: {
   bucket: Bucket
   now: string
   storage: GuestStorage
+  userId?: string | null
   update: (id: string, patch: PatchBody) => Promise<ItemResult>
 }): Promise<
   | { ok: true; items: BrainItem[]; item: BrainItem; previous: BrainItem }
@@ -77,8 +80,8 @@ export async function persistSort(input: {
   const sorted = sortThought(input.items, input.id, input.bucket, input.now)
   if (!sorted.ok) return sorted
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, sorted.items)
-    if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, sorted.items)
+    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return sorted
   }
   const saved = await input.update(input.id, { bucket: input.bucket })
@@ -98,13 +101,14 @@ export async function persistEdit(input: {
   text: string
   now: string
   storage: GuestStorage
+  userId?: string | null
   update: (id: string, patch: PatchBody) => Promise<ItemResult>
 }): Promise<CaptureSuccess | CaptureFailure> {
   const edited = editThought(input.items, input.id, input.text, input.now)
   if (!edited.ok) return edited
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, edited.items)
-    if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, edited.items)
+    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return edited
   }
   const saved = await input.update(input.id, { text: edited.item.text })
@@ -123,13 +127,14 @@ export async function persistDone(input: {
   done: boolean
   now: string
   storage: GuestStorage
+  userId?: string | null
   update: (id: string, patch: PatchBody) => Promise<ItemResult>
 }): Promise<CaptureSuccess | CaptureFailure> {
   const next = setTaskDone(input.items, input.id, input.done, input.now)
   if (!next.ok) return next
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, next.items)
-    if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, next.items)
+    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return next
   }
   const saved = await input.update(input.id, { done: input.done })
@@ -146,6 +151,7 @@ export async function persistDelete(input: {
   items: readonly BrainItem[]
   id: string
   storage: GuestStorage
+  userId?: string | null
   remove: (id: string) => Promise<{ ok: true } | { ok: false; message: string }>
 }): Promise<ListResult> {
   const next = removeThought(input.items, input.id)
@@ -153,8 +159,8 @@ export async function persistDelete(input: {
     return { ok: false, message: 'That thought is no longer in the list.', items: [...input.items] }
   }
   if (input.mode !== 'student') {
-    const written = writeGuestItems(input.storage, next)
-    if (!written.ok) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, next)
+    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return { ok: true, items: next }
   }
   const removed = await input.remove(input.id)
@@ -163,12 +169,18 @@ export async function persistDelete(input: {
 }
 
 export async function importGuestItems(
-  items: readonly BrainItem[],
+  copies: readonly OwnedImport[],
   create: (body: CreateBody) => Promise<ItemResult>,
-): Promise<{ importedIds: string[]; failed: BrainItem[] }> {
+): Promise<{ importedIds: string[]; failed: BrainItem[]; skipped: OwnedImport[] }> {
   const importedIds: string[] = []
   const failed: BrainItem[] = []
-  for (const item of items) {
+  const skipped: OwnedImport[] = []
+  for (const copy of copies) {
+    if (!mayExplicitlyImport(copy.owner)) {
+      skipped.push(copy)
+      continue
+    }
+    const item = copy.item
     const body: CreateBody = {
       id: item.id,
       text: item.text,
@@ -181,13 +193,36 @@ export async function importGuestItems(
     if (saved.ok) importedIds.push(item.id)
     else failed.push(item)
   }
-  return { importedIds, failed }
+  return { importedIds, failed, skipped }
 }
 
-export function guestItems(storage: GuestStorage): BrainItem[] {
+export type OwnedImport = { item: BrainItem; owner: CopyOwner | null }
+
+export function guestItems(storage: GuestStorage, viewer?: Viewer): BrainItem[] {
   try {
-    return readGuestItems(storage.getItem(GUEST_STORAGE_KEY))
+    const owned = readOwnedItems(storage.getItem(GUEST_STORAGE_KEY))
+    if (viewer === undefined) return owned.map((entry) => entry.item)
+    return owned.filter((entry) => visibleTo(entry.owner, viewer)).map((entry) => entry.item)
   } catch {
     return []
   }
+}
+
+export function guestCopies(storage: GuestStorage): OwnedImport[] {
+  try {
+    return readOwnedItems(storage.getItem(GUEST_STORAGE_KEY))
+  } catch {
+    return []
+  }
+}
+
+function storeOwnedItems(
+  storage: GuestStorage,
+  mode: Mode,
+  userId: string | null,
+  items: readonly BrainItem[],
+): boolean {
+  const owner = ownerForSave(mode, userId)
+  if (!owner) return false
+  return writeOwnedItems(storage, owner, items).ok
 }

@@ -1,3 +1,4 @@
+import { ownerField, ownerFromField, sameOwner, type CopyOwner } from '../device/owner'
 import {
   DRAFT_STORAGE_KEY,
   GUEST_STORAGE_KEY,
@@ -6,6 +7,11 @@ import {
   type BrainItem,
 } from './model'
 
+export type OwnedBrainItem = {
+  item: BrainItem
+  owner: CopyOwner | null
+}
+
 export type GuestStorage = {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
@@ -13,6 +19,10 @@ export type GuestStorage = {
 }
 
 export function readGuestItems(raw: string | null): BrainItem[] {
+  return readOwnedItems(raw).map((entry) => entry.item)
+}
+
+export function readOwnedItems(raw: string | null): OwnedBrainItem[] {
   if (!raw) return []
   let parsed: unknown
   try {
@@ -21,12 +31,45 @@ export function readGuestItems(raw: string | null): BrainItem[] {
     return []
   }
   if (!Array.isArray(parsed)) return []
-  const items: BrainItem[] = []
+  const items: OwnedBrainItem[] = []
   for (const entry of parsed) {
-    const item = parseStoredItem(entry)
-    if (item) items.push(item)
+    const owned = parseOwnedItem(entry)
+    if (owned) items.push(owned)
   }
   return items
+}
+
+/** Replaces this owner's thoughts and leaves every other owner's copies in place. */
+export function writeAllOwnedItems(
+  storage: GuestStorage,
+  entries: readonly OwnedBrainItem[],
+): { ok: true } | { ok: false } {
+  try {
+    if (entries.length === 0) storage.removeItem(GUEST_STORAGE_KEY)
+    else storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(entries.map(storedItem)))
+    return { ok: true }
+  } catch {
+    return { ok: false }
+  }
+}
+
+export function writeOwnedItems(
+  storage: GuestStorage,
+  owner: CopyOwner,
+  items: readonly BrainItem[],
+): { ok: true } | { ok: false } {
+  try {
+    const raw = storage.getItem(GUEST_STORAGE_KEY)
+    const kept = readOwnedItems(raw).filter((entry) => !sameOwner(entry.owner, owner))
+    const next = [
+      ...kept.map(storedItem),
+      ...items.map((item) => ({ ...item, deviceOwner: ownerField(owner) })),
+    ]
+    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
+    return { ok: true }
+  } catch {
+    return { ok: false }
+  }
 }
 
 export function writeGuestItems(
@@ -41,18 +84,34 @@ export function writeGuestItems(
   }
 }
 
-export function readDraft(storage: GuestStorage): string {
+export function readDraft(storage: GuestStorage, viewer?: CopyOwner | null): string {
   try {
-    return storage.getItem(DRAFT_STORAGE_KEY) ?? ''
+    const raw = storage.getItem(DRAFT_STORAGE_KEY)
+    if (!raw) return ''
+    if (viewer === undefined) return plainDraft(raw)
+    const owned = ownedDraft(raw)
+    if (!owned || !sameOwner(owned.owner, viewer)) return ''
+    return owned.text
   } catch {
     return ''
   }
 }
 
-export function writeDraft(storage: GuestStorage, value: string): void {
+export function writeDraft(storage: GuestStorage, value: string, owner?: CopyOwner | null): void {
   try {
-    if (value.length === 0) storage.removeItem(DRAFT_STORAGE_KEY)
-    else storage.setItem(DRAFT_STORAGE_KEY, value)
+    if (value.length === 0) {
+      if (owner) {
+        const current = ownedDraft(storage.getItem(DRAFT_STORAGE_KEY))
+        if (current && !sameOwner(current.owner, owner)) return
+      }
+      storage.removeItem(DRAFT_STORAGE_KEY)
+      return
+    }
+    if (!owner) {
+      storage.setItem(DRAFT_STORAGE_KEY, value)
+      return
+    }
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ deviceOwner: ownerField(owner), text: value }))
   } catch {
     // The field on screen still holds the words.
   }
@@ -71,6 +130,37 @@ export function memoryStorage(initial: Record<string, string> = {}): GuestStorag
     removeItem(key) {
       delete dump[key]
     },
+  }
+}
+
+function parseOwnedItem(value: unknown): OwnedBrainItem | null {
+  const item = parseStoredItem(value)
+  if (!item || !value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+  return { item, owner }
+}
+
+function storedItem(entry: OwnedBrainItem): BrainItem & { deviceOwner: string | null } {
+  return { ...entry.item, deviceOwner: entry.owner ? ownerField(entry.owner) : null }
+}
+
+function plainDraft(raw: string): string {
+  const owned = ownedDraft(raw)
+  if (owned) return ''
+  return raw
+}
+
+function ownedDraft(raw: string | null): { owner: CopyOwner | null; text: string } | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const record = parsed as Record<string, unknown>
+    if (typeof record.text !== 'string' || !Object.prototype.hasOwnProperty.call(record, 'deviceOwner')) return null
+    return { owner: ownerFromField(record.deviceOwner), text: record.text }
+  } catch {
+    return null
   }
 }
 

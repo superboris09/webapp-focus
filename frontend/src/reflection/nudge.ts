@@ -1,3 +1,4 @@
+import type { Viewer } from '../device/owner'
 import { currentWeekStart, zonedParts } from './week'
 import { readDismissedWeek, readGuestReflection, type ReflectionStorage } from './guestStore'
 
@@ -28,15 +29,22 @@ export async function loadReflectionNudge(input: {
   storage: ReflectionStorage
   readMode: () => Promise<'student' | 'guest' | 'offline'>
   savedOnAccount: (weekStart: string, timeZone: string) => Promise<boolean | null>
+  userId?: string | null
 }): Promise<NudgeDecision> {
   const weekStart = currentWeekStart(input.nowMs, input.timeZone)
   if (!weekStart) return { show: false, weekStart: '' }
   let saved: boolean | null = null
+  let viewer: Viewer = null
   try {
     const mode = await input.readMode()
     if (mode === 'offline') saved = null
-    else if (mode === 'guest') saved = readGuestReflection(input.storage, weekStart) !== null
-    else saved = await input.savedOnAccount(weekStart, input.timeZone)
+    else if (mode === 'guest') {
+      viewer = 'guest'
+      saved = readGuestReflection(input.storage, weekStart, 'guest') !== null
+    } else {
+      viewer = input.userId ?? null
+      saved = await input.savedOnAccount(weekStart, input.timeZone)
+    }
   } catch {
     saved = null
   }
@@ -44,6 +52,6 @@ export async function loadReflectionNudge(input: {
     nowMs: input.nowMs,
     timeZone: input.timeZone,
     saved,
-    dismissedWeek: readDismissedWeek(input.storage),
+    dismissedWeek: readDismissedWeek(input.storage, viewer),
   })
 }

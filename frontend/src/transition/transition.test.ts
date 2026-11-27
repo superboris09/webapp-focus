@@ -345,21 +345,25 @@ describe('transition settings', () => {
 
     const offline = await persistSettings({
       mode: 'student',
+      userId: 'ada',
       settings: { ...DEFAULT_SETTINGS, backgroundNotifications: true },
       storage,
       save: async () => ({ ok: false }),
     })
     expect(offline.label).toBe(OFFLINE_STORAGE_LABEL)
-    expect(readGuestSettings(storage)?.backgroundNotifications).toBe(true)
+    expect(readGuestSettings(storage, 'ada')?.backgroundNotifications).toBe(true)
+    expect(readGuestSettings(storage, 'grace')).toBeNull()
 
-    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, updatedAt: '2026-11-19T12:02:00.000Z' })
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, updatedAt: '2026-11-19T12:02:00.000Z' }, { kind: 'account', id: 'ada' })
     const account = await persistSettings({
       mode: 'student',
+      userId: 'ada',
       settings: { ...DEFAULT_SETTINGS, enabled: false, updatedAt: '2026-11-19T12:03:00.000Z' },
       storage,
       save: async (item) => ({ ok: true, settings: { ...item, stored: true } }),
     })
     expect(account.label).toContain('account')
-    expect(readGuestSettings(storage)).toBeNull()
+    expect(readGuestSettings(storage, 'ada')).toBeNull()
+    expect(readGuestSettings(storage, 'guest')?.sound).toBe(true)
   })
 })

@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { readMode } from '../brain-dump/client'
+import { readPresence } from '../device/presence'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { importGuestSettings, persistSettings } from './actions'
 import { fetchSettings, saveSettings } from './client'
-import { clearGuestSettings, readExtendRequest, readGuestSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
+import { clearGuestSettings, readExtendRequest, readGuestSettings, readOwnedSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
 import {
   ACCOUNT_STORAGE_LABEL,
   DEFAULT_SETTINGS,
@@ -60,6 +60,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   const settingsRef = useRef(settings)
   const timerRef = useRef(timer)
   const modeRef = useRef(mode)
+  const userIdRef = useRef<string | null>(null)
   const openRef = useRef(open)
   const ownerId = useMemo(readTabId, [])
   const seenExtend = useRef('')
@@ -77,10 +78,13 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     void (async () => {
-      const nextMode = await readMode()
+      const presence = await readPresence(localStorage)
       if (!active) return
-      const guest = readGuestSettings(localStorage)
-      if (nextMode !== 'student') {
+      userIdRef.current = presence.userId
+      const nextMode = presence.mode
+      const viewer = nextMode === 'guest' ? 'guest' : presence.userId
+      const guest = readGuestSettings(localStorage, viewer)
+      if (nextMode !== 'student' || !presence.userId) {
         if (modeRef.current === nextMode && readyRef.current) return
         setMode(nextMode)
         setSettings(guest ?? DEFAULT_SETTINGS)
@@ -100,13 +104,18 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
         setReady(true)
         return
       }
-      const imported = await importGuestSettings(guest, remote.settings, saveSettings)
+      const owned = readOwnedSettings(localStorage).find(
+        (copy) => copy.owner?.kind === 'account' && copy.owner.id === presence.userId,
+      )
+      const imported = owned
+        ? await importGuestSettings(owned.settings, remote.settings, saveSettings)
+        : { imported: false, settings: remote.settings, keepGuest: false }
       if (!active) return
       if (imported.keepGuest) {
         setMode('offline')
         setLabel(storageLabel('offline'))
       } else {
-        clearGuestSettings(localStorage)
+        if (owned?.owner && imported.imported) clearGuestSettings(localStorage, owned.owner)
         setMode('student')
         setLabel(storageLabel('student'))
       }
@@ -126,6 +135,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       mode: modeRef.current,
       settings: stamped,
       storage: localStorage,
+      userId: userIdRef.current,
       save: saveSettings,
     })
     setSettings(result.settings)

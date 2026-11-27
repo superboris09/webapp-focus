@@ -1,0 +1,32 @@
+/**
+ * The account id this browser last saw from a real sign-in response.
+ * It is used to label a copy made while the network is down.
+ * It is not proof of who is signed in, and a missing id is never filled from it.
+ */
+
+export const DEVICE_USER_KEY = 'focus.device.user'
+
+export type DeviceStorage = {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+}
+
+export function rememberDeviceUser(storage: DeviceStorage, userId: string): void {
+  if (!userId || userId === 'guest') return
+  try {
+    storage.setItem(DEVICE_USER_KEY, userId)
+  } catch {
+    /* the id from this response can still label the copy in memory */
+  }
+}
+
+export function rememberedDeviceUser(storage: DeviceStorage): string | null {
+  try {
+    const value = storage.getItem(DEVICE_USER_KEY)
+    if (!value || value === 'guest') return null
+    return value
+  } catch {
+    return null
+  }
+}

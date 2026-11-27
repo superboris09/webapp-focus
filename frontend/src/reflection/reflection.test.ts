@@ -174,6 +174,7 @@ describe('reflection form', () => {
     try {
       const saved = await persistReflection({
         mode: 'student',
+        userId: 'ada',
         weekStart: '2026-11-16',
         timeZone: 'UTC',
         form: { wentWell: 'Do not lose this', wasHard: 'Low energy', tryNext: '', focusTaskIds: [] },
@@ -231,6 +232,7 @@ describe('reflection nudge', () => {
         tryNext: '',
         focusTaskIds: [],
         updatedAt: '2026-11-20T10:00:00.000Z',
+        deviceOwner: 'guest',
       },
     ])
     const done = await loadReflectionNudge({
@@ -250,13 +252,14 @@ describe('reflection nudge', () => {
     })
     expect(offline.show).toBe(false)
     const fresh = memoryStorage()
-    expect(writeDismissedWeek(fresh, '2026-11-16').ok).toBe(true)
+    expect(writeDismissedWeek(fresh, '2026-11-16', { kind: 'account', id: 'ada' }).ok).toBe(true)
     const dismissed = await loadReflectionNudge({
       nowMs: friday,
       timeZone: 'UTC',
       storage: fresh,
       readMode: async () => 'student',
       savedOnAccount: async () => false,
+      userId: 'ada',
     })
     expect(dismissed.show).toBe(false)
   })

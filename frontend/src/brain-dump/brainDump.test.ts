@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { guestOwner } from '../device/owner'
 import { importGuestItems, persistCapture, persistDelete, persistSort } from './actions'
 import { memoryStorage, readDraft, readGuestItems, writeDraft, writeGuestItems } from './guestStore'
 import {
@@ -192,12 +193,24 @@ describe('brain dump sorting', () => {
       item({ id: 'keep', text: 'keep me', bucket: 'note' }),
       item({ id: 'skip', text: 'try again' }),
     ]
-    const result = await importGuestItems(guest, async (body) => {
-      if (body.id === 'skip') return { ok: false, message: 'nope' }
-      return { ok: true, item: { ...guest[0]!, text: body.text } }
-    })
+    const result = await importGuestItems(
+      guest.map((item) => ({ item, owner: guestOwner() })),
+      async (body) => {
+        if (body.id === 'skip') return { ok: false, message: 'nope' }
+        return { ok: true, item: { ...guest[0]!, text: body.text } }
+      },
+    )
     expect(result.importedIds).toEqual(['keep'])
     expect(result.failed.map((entry) => entry.id)).toEqual(['skip'])
+    const blocked = await importGuestItems(
+      [{ item: guest[0]!, owner: { kind: 'account', id: 'someone-else' } }, { item: guest[1]!, owner: null }],
+      async () => {
+        throw new Error('another account or an unknown owner is not imported')
+      },
+    )
+    expect(blocked.importedIds).toEqual([])
+    expect(blocked.failed).toEqual([])
+    expect(blocked.skipped).toHaveLength(2)
   })
 
   it('restores a deleted guest thought when the browser cannot write', async () => {
