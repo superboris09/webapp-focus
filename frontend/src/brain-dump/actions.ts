@@ -236,7 +236,7 @@ export type ThoughtPost =
   | { ok: false; status: number; code: string | null }
 
 /**
- * Sends this account's new thoughts only. An edit is not patched onto the account.
+ * Sends this account's new thoughts, and an edit only when the account still has the version it was based on.
  * If the account's copy has moved on, the edit is parked beside it and nothing is sent.
  * A bad request or a foreign id is parked. A network or server error waits.
  */
@@ -247,6 +247,7 @@ export async function syncAccountItems(input: {
   now: number
   newId: () => string
   create: (item: BrainItem) => Promise<ThoughtPost>
+  update: (item: BrainItem) => Promise<ThoughtPost>
 }): Promise<{ savedIds: string[]; pending: BrainItem[] }> {
   const mine = readOwnedItems(input.storage.getItem(GUEST_STORAGE_KEY)).filter((copy) => belongsToAccount(copy.owner, input.userId))
   const savedIds: string[] = []
@@ -273,11 +274,15 @@ export async function syncAccountItems(input: {
   return { savedIds, pending }
 }
 
+export function thoughtsNeedingChoice(copies: readonly OwnedBrainItem[]): number {
+  return copies.filter((copy) => copy.delivery.status === 'parked').length
+}
+
 function showWhileWaiting(copy: OwnedBrainItem, server: readonly BrainItem[]): boolean {
-  if (copy.delivery.status === 'parked' && copy.delivery.park?.reason === 'changed') return false
+  if (copy.delivery.status === 'parked') return true
   if (copy.delivery.kind === 'edit') {
     const current = server.find((item) => item.id === copy.item.id)
-    return current !== undefined && current.updatedAt === copy.delivery.baseUpdatedAt
+    return !current || current.updatedAt === copy.delivery.baseUpdatedAt
   }
   return !server.some((item) => item.id === copy.item.id)
 }
@@ -336,11 +341,20 @@ async function settleThought(
     now: number
     newId: () => string
     create: (item: BrainItem) => Promise<ThoughtPost>
+    update: (item: BrainItem) => Promise<ThoughtPost>
   },
 ): Promise<{ savedId: string | null; keep: OwnedBrainItem | null }> {
   if (copy.delivery.status === 'parked') return { savedId: null, keep: copy }
   if (!isDue(copy.delivery, input.now)) return { savedId: null, keep: copy }
-  if (copy.delivery.kind === 'edit') return { savedId: null, keep: parkEditIfMoved(copy, input.server) }
+  if (copy.delivery.kind === 'edit') {
+    const current = input.server.find((item) => item.id === copy.item.id)
+    if (!current || current.updatedAt !== copy.delivery.baseUpdatedAt) {
+      return { savedId: null, keep: parkEditIfMoved(copy, input.server) }
+    }
+    const updated = await input.update(copy.item)
+    if (updated.ok) return { savedId: copy.item.id, keep: null }
+    return { savedId: null, keep: parkPost(copy, updated, input.now) }
+  }
   const first = await input.create(copy.item)
   if (first.ok) return created(copy, first.item)
   if (first.status === 409 && first.code === 'conflict' && !copy.delivery.conflictRetried) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistSort, syncAccountItems } from './actions'
+import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
 import { memoryStorage, readDraft, readGuestItems, readOwnedItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
@@ -155,6 +155,9 @@ describe('brain dump capture', () => {
       now: Date.parse(NOW),
       newId: () => 'fresh',
       create: async (entry) => ({ ok: true, item: entry }),
+      update: async () => {
+        throw new Error('a new thought is not an edit')
+      },
     })
     expect(synced.savedIds).toEqual(['temp-1'])
     const left = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
@@ -184,6 +187,9 @@ describe('brain dump capture', () => {
       create: async (entry) => {
         sent.push(entry.id)
         return { ok: true, item: entry }
+      },
+      update: async () => {
+        throw new Error('a new thought is not an edit')
       },
     })
     expect(sent).toEqual([])
@@ -215,9 +221,13 @@ describe('brain dump capture', () => {
         calls.push(entry.id)
         return { ok: true, item: entry }
       },
+      update: async () => {
+        throw new Error('a newer account copy is not patched')
+      },
     })
     expect(calls).toEqual([])
-    expect(synced.pending).toEqual([])
+    expect(synced.pending.map((entry) => entry.id)).toEqual(['one'])
+    expect(thoughtsNeedingChoice(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null))).toBe(1)
     const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]
     expect(parked?.delivery.status).toBe('parked')
     expect(parked?.delivery.park).toEqual({
@@ -272,6 +282,9 @@ describe('brain dump capture', () => {
         if (entry.id === 'missing') return { ok: false, status: 404, code: 'not_found' }
         return { ok: false, status: 409, code: 'conflict' }
       },
+      update: async () => {
+        throw new Error('a new thought is not an edit')
+      },
     })
     expect(seen.sort()).toEqual(['bad', 'fresh-id', 'missing', 'taken'])
     const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
@@ -289,8 +302,119 @@ describe('brain dump capture', () => {
         again.push(entry.id)
         return { ok: true, item: entry }
       },
+      update: async () => {
+        throw new Error('a parked thought is not sent again')
+      },
     })
     expect(again).toEqual([])
+    expect(thoughtsNeedingChoice(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null))).toBe(3)
+  })
+
+  it('sends an edit once when the account still has the same version, then removes the copy', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    let updates = 0
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [server],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('an edit is not created again')
+      },
+      update: async (entry) => {
+        updates += 1
+        return { ok: true, item: { ...entry, updatedAt: LATER } }
+      },
+    })
+    expect(updates).toBe(1)
+    expect(synced.savedIds).toEqual(['one'])
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [{ ...server, bucket: 'note', updatedAt: LATER }],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('already saved')
+      },
+      update: async () => {
+        updates += 1
+        return { ok: true, item: server }
+      },
+    })
+    expect(updates).toBe(1)
+  })
+
+  it('keeps an edit and a parked copy when another thought is saved offline', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'edit-me', text: 'buy oat milk', updatedAt: NOW })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'edit-me',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'park me',
+      now: NOW,
+      id: 'parked',
+      storage,
+      create: async () => ({ ok: false, message: 'no' }),
+    })
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [server],
+      now: Date.parse(NOW),
+      newId: () => 'fresh',
+      create: async () => ({ ok: false, status: 400, code: 'invalid_body' }),
+      update: async () => ({ ok: false, status: 0, code: null }),
+    })
+    const before = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    const edit = before.find((entry) => entry.item.id === 'edit-me')
+    const parked = before.find((entry) => entry.item.id === 'parked')
+    expect(edit?.delivery.kind).toBe('edit')
+    expect(edit?.delivery.baseUpdatedAt).toBe(NOW)
+    expect(parked?.delivery.status).toBe('parked')
+    await persistCapture({
+      mode: 'offline',
+      userId: 'ada',
+      items: before.map((entry) => entry.item),
+      text: 'a new line',
+      now: LATER,
+      id: 'extra',
+      storage,
+      create: async () => {
+        throw new Error('offline')
+      },
+    })
+    const after = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(after.find((entry) => entry.item.id === 'edit-me')?.delivery).toMatchObject({
+      kind: 'edit',
+      baseUpdatedAt: NOW,
+    })
+    expect(after.find((entry) => entry.item.id === 'parked')?.delivery.status).toBe('parked')
+    expect(after.find((entry) => entry.item.id === 'extra')?.delivery.kind).toBe('create')
   })
 })
 

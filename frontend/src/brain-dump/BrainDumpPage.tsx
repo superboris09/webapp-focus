@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { mayExplicitlyImport, noteSignedOut, ownerForSave, readPresence, viewerFor, type CopyOwner } from '../device'
-import { guestCopies, guestItems, importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems } from './actions'
+import { mayExplicitlyImport, noteSignedOut, ownerForSave, readPresence, viewerFor, visibleTo, type CopyOwner, type Viewer } from '../device'
+import { guestCopies, guestItems, importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
   listBrainItems,
   postBrainCreate,
+  postBrainUpdate,
   updateBrainItem,
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
@@ -33,6 +34,10 @@ import {
 } from './model'
 import './brainDump.css'
 
+function choicesFor(viewer: Viewer): number {
+  return thoughtsNeedingChoice(guestCopies(localStorage).filter((copy) => visibleTo(copy.owner, viewer)))
+}
+
 export default function BrainDumpPage() {
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<Mode>('guest')
@@ -43,6 +48,7 @@ export default function BrainDumpPage() {
   const [status, setStatus] = useState('')
   const [held, setHeld] = useState<string | null>(null)
   const [guestCount, setGuestCount] = useState(0)
+  const [choiceCount, setChoiceCount] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -94,11 +100,13 @@ export default function BrainDumpPage() {
                 createdAt: item.createdAt,
                 ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
               }),
+            update: (item) => postBrainUpdate(item.id, { text: item.text, bucket: item.bucket, done: item.done }),
           })
           if (!active) return
           setMode('student')
           setItems(mergePendingItems(listed.items, synced.pending))
           setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
+          setChoiceCount(choicesFor(viewer))
           setLoadProblem('')
         } else if (listed.status === 401) {
           noteSignedOut(localStorage)
@@ -107,16 +115,19 @@ export default function BrainDumpPage() {
           setMode('guest')
           setItems(guestItems(localStorage, 'guest'))
           setGuestCount(0)
+          setChoiceCount(choicesFor('guest'))
         } else {
           setMode('offline')
           setItems(local)
           setGuestCount(0)
+          setChoiceCount(choicesFor(viewer))
           setLoadProblem(listed.message)
         }
       } else {
         setMode(nextMode)
         setItems(local)
         setGuestCount(0)
+        setChoiceCount(choicesFor(viewer))
       }
       if (active) setPhase('ready')
     })()
@@ -413,6 +424,11 @@ export default function BrainDumpPage() {
             {storageLabel(mode)} <Link to={signIn}>Sign in</Link> to keep thoughts with your account.
           </p>
         )}
+        {choiceCount > 0 ? (
+          <p className="brain-dump-note">
+            {choiceCount === 1 ? '1 thought needs a choice.' : `${choiceCount} thoughts need a choice.`}
+          </p>
+        ) : null}
         {mode === 'student' && guestCount > 0 ? (
           <div className="brain-dump-banner">
             <p>There are thoughts saved only on this device.</p>

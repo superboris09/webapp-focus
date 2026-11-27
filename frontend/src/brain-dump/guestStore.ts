@@ -85,9 +85,14 @@ export function writeOwnedItems(
       const replacement = items.find((item) => item.id === entry.item.id)
       return replacement ? { ...entry, item: replacement } : entry
     })
+    const ownedHere = new Map(
+      existing.filter((entry) => sameOwner(entry.owner, owner)).map((entry) => [entry.item.id, entry]),
+    )
     const next = [
       ...updatedLegacy.map(storedItem),
-      ...items.filter((item) => !legacyIds.has(item.id)).map((item) => ({ ...item, deviceOwner: ownerField(owner) })),
+      ...items
+        .filter((item) => !legacyIds.has(item.id))
+        .map((item) => storedItem({ item, owner, delivery: carryDelivery(ownedHere.get(item.id), item) })),
     ]
     storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
     return { ok: true }
@@ -185,6 +190,31 @@ function storedItem(entry: OwnedBrainItem): BrainItem & {
     attempts: entry.delivery.attempts,
     nextAttemptAt: entry.delivery.nextAttemptAt,
     conflictRetried: entry.delivery.conflictRetried,
+  }
+}
+
+/** Keeps a parked copy and an edit's account version. A brand-new row is a create. */
+function carryDelivery(prior: OwnedBrainItem | undefined, item: BrainItem): ThoughtDelivery {
+  if (!prior) return freshDelivery('create', null)
+  if (prior.delivery.status === 'parked') return prior.delivery
+  if (prior.delivery.kind === 'edit' || prior.delivery.baseUpdatedAt) {
+    const changed = prior.item.text !== item.text || prior.item.bucket !== item.bucket || prior.item.done !== item.done
+    if (changed || prior.delivery.kind === 'edit') {
+      return { ...prior.delivery, kind: 'edit', baseUpdatedAt: prior.delivery.baseUpdatedAt }
+    }
+  }
+  return prior.delivery
+}
+
+function freshDelivery(kind: 'create' | 'edit', baseUpdatedAt: string | null): ThoughtDelivery {
+  return {
+    kind,
+    baseUpdatedAt,
+    status: 'pending',
+    park: null,
+    attempts: 0,
+    nextAttemptAt: null,
+    conflictRetried: false,
   }
 }
 

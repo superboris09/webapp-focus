@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { readPresence, viewerFor } from '../device/presence'
+import { readPresence, viewerFor } from '../device'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { bringInSettings, importGuestSettings, loadSettingsForImport, persistSettings, settingsWaitingToImport } from './actions'

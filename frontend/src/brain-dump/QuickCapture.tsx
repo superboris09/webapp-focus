@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKey } from 'react'
 import { Link } from 'react-router-dom'
 import { ownerForSave, type CopyOwner } from '../device/owner'
-import { readPresence, viewerFor } from '../device/presence'
+import { readPresence, viewerFor } from '../device'
 import { guestItems, persistCapture } from './actions'
 import { createBrainItem, notifyBrainDumpChanged, notifyBrainDumpDraft } from './client'
 import { readDraft, writeDraft } from './guestStore'

@@ -52,10 +52,18 @@ export async function postBrainCreate(body: CreateBody): Promise<BrainPostResult
 }
 
 export async function updateBrainItem(id: string, patch: PatchBody): Promise<ItemResult> {
-  const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
+  const result = await postBrainUpdate(id, patch)
   if (!result.ok) return { ok: false, message: result.message || UPDATE_KEPT }
+  return { ok: true, item: result.item }
+}
+
+export async function postBrainUpdate(id: string, patch: PatchBody): Promise<BrainPostResult> {
+  const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
+  if (!result.ok) {
+    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || UPDATE_KEPT }
+  }
   const item = parseBrainItem(result.body)
-  if (!item) return { ok: false, message: UPDATE_KEPT }
+  if (!item) return { ok: false, status: result.status, code: null, message: UPDATE_KEPT }
   return { ok: true, item }
 }
 
