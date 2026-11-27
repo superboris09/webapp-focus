@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
+import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
 import { memoryStorage, readDraft, readGuestItems, readOwnedItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
@@ -401,6 +401,131 @@ describe('brain dump capture', () => {
     })
     expect(synced.pending).toEqual([])
     expect(mergePendingItems([current], synced.pending)).toEqual([current])
+  })
+
+  it('keeps an unsent text edit when a sort reaches the account, then sends the text once', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    const failed = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'buy oat milk and bread',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(failed.ok).toBe(true)
+    if (!failed.ok) return
+    const sorted = await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: failed.items,
+      id: 'one',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: true, item: { ...server, bucket: 'note', updatedAt: LATER } }),
+    })
+    expect(sorted.ok).toBe(true)
+    if (!sorted.ok) return
+    expect(sorted.item.text).toBe('buy oat milk and bread')
+    expect(sorted.item.bucket).toBe('note')
+    const waiting = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).find((entry) => entry.item.id === 'one')
+    expect(waiting?.delivery).toMatchObject({ kind: 'edit', status: 'pending', baseUpdatedAt: LATER })
+    expect(waiting?.item.text).toBe('buy oat milk and bread')
+    expect(waiting?.item.bucket).toBe('note')
+    const account = item({ id: 'one', text: 'buy oat milk', bucket: 'note', updatedAt: LATER })
+    let sent: BrainItem | null = null
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [account],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('the remaining edit is not a new thought')
+      },
+      update: async (entry) => {
+        sent = entry
+        return { ok: true, item: { ...entry, updatedAt: '2026-11-18T21:10:00.000Z' } }
+      },
+    })
+    expect(sent).toMatchObject({ text: 'buy oat milk and bread', bucket: 'note' })
+    expect(synced.savedIds).toEqual(['one'])
+    expect(synced.pending).toEqual([])
+    const savedOnAccount = item({ id: 'one', text: 'buy oat milk and bread', bucket: 'note', updatedAt: '2026-11-18T21:10:00.000Z' })
+    expect(mergePendingItems([savedOnAccount], synced.pending)).toEqual([savedOnAccount])
+    let again = 0
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [savedOnAccount],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('already saved')
+      },
+      update: async () => {
+        again += 1
+        return { ok: true, item: savedOnAccount }
+      },
+    })
+    expect(again).toBe(0)
+  })
+
+  it('keeps an unsent text edit when a done tick reaches the account, then sends the text once', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', bucket: 'task', done: false, updatedAt: NOW })
+    const failed = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'buy oat milk and bread',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(failed.ok).toBe(true)
+    if (!failed.ok) return
+    const ticked = await persistDone({
+      mode: 'student',
+      userId: 'ada',
+      items: failed.items,
+      id: 'one',
+      done: true,
+      now: LATER,
+      storage,
+      update: async () => ({ ok: true, item: { ...server, done: true, updatedAt: LATER } }),
+    })
+    expect(ticked.ok).toBe(true)
+    if (!ticked.ok) return
+    expect(ticked.item.text).toBe('buy oat milk and bread')
+    expect(ticked.item.done).toBe(true)
+    const waiting = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).find((entry) => entry.item.id === 'one')
+    expect(waiting?.delivery).toMatchObject({ kind: 'edit', status: 'pending', baseUpdatedAt: LATER })
+    expect(waiting?.item).toMatchObject({ text: 'buy oat milk and bread', done: true, bucket: 'task' })
+    let sent: BrainItem | null = null
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [{ ...server, done: true, updatedAt: LATER }],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('the remaining edit is not a new thought')
+      },
+      update: async (entry) => {
+        sent = entry
+        return { ok: true, item: { ...entry, updatedAt: '2026-11-18T21:10:00.000Z' } }
+      },
+    })
+    expect(sent).toMatchObject({ text: 'buy oat milk and bread', done: true, bucket: 'task' })
+    expect(synced.savedIds).toEqual(['one'])
+    expect(synced.pending).toEqual([])
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
   })
 
   it('drops the device copy after a later delete reaches the account', async () => {

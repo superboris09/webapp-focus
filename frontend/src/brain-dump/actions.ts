@@ -90,6 +90,7 @@ export async function persistSort(input: {
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return sorted
   }
+  const seen = accountCopy(input.storage, input.userId ?? null, input.id)
   const saved = await input.update(input.id, { bucket: input.bucket })
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
@@ -98,12 +99,12 @@ export async function persistSort(input: {
     }
     return sorted
   }
-  forgetAccountItem(input.storage, input.userId ?? null, input.id)
+  const shown = settlePartialSave(input.storage, input.userId ?? null, saved.item, 'bucket', seen, sorted.previous.bucket)
   return {
     ok: true,
-    item: saved.item,
+    item: shown,
     previous: sorted.previous,
-    items: sorted.items.map((item) => (item.id === input.id ? saved.item : item)),
+    items: sorted.items.map((item) => (item.id === input.id ? shown : item)),
   }
 }
 
@@ -124,6 +125,7 @@ export async function persistEdit(input: {
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return edited
   }
+  const seen = accountCopy(input.storage, input.userId ?? null, input.id)
   const saved = await input.update(input.id, { text: edited.item.text })
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
@@ -132,11 +134,18 @@ export async function persistEdit(input: {
     }
     return edited
   }
-  forgetAccountItem(input.storage, input.userId ?? null, input.id)
+  const shown = settlePartialSave(
+    input.storage,
+    input.userId ?? null,
+    saved.item,
+    'text',
+    seen,
+    input.items.find((entry) => entry.id === input.id)?.text ?? edited.item.text,
+  )
   return {
     ok: true,
-    item: saved.item,
-    items: edited.items.map((item) => (item.id === input.id ? saved.item : item)),
+    item: shown,
+    items: edited.items.map((item) => (item.id === input.id ? shown : item)),
   }
 }
 
@@ -157,6 +166,7 @@ export async function persistDone(input: {
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
     return next
   }
+  const seen = accountCopy(input.storage, input.userId ?? null, input.id)
   const saved = await input.update(input.id, { done: input.done })
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
@@ -165,11 +175,18 @@ export async function persistDone(input: {
     }
     return next
   }
-  forgetAccountItem(input.storage, input.userId ?? null, input.id)
+  const shown = settlePartialSave(
+    input.storage,
+    input.userId ?? null,
+    saved.item,
+    'done',
+    seen,
+    input.items.find((entry) => entry.id === input.id)?.done ?? input.done,
+  )
   return {
     ok: true,
-    item: saved.item,
-    items: next.items.map((item) => (item.id === input.id ? saved.item : item)),
+    item: shown,
+    items: next.items.map((item) => (item.id === input.id ? shown : item)),
   }
 }
 
@@ -337,6 +354,80 @@ function rememberAccountItem(
       }
   const others = existing.filter((copy) => !(copy.item.id === item.id && belongsToAccount(copy.owner, userId)))
   return writeAllOwnedItems(storage, [...others, { item, owner, delivery }]).ok
+}
+
+type SentField = 'text' | 'bucket' | 'done'
+
+/**
+ * A one-field save reached the account. Drop this account's device copy only when
+ * nothing else is still unsent. Otherwise keep those fields as a pending edit based
+ * on the version the account just saved, and keep showing them.
+ * A copy another tab wrote while this request was in flight is left in place.
+ */
+function settlePartialSave(
+  storage: GuestStorage,
+  userId: string | null,
+  saved: BrainItem,
+  sent: SentField,
+  seen: OwnedBrainItem | null,
+  priorField: string | boolean,
+): BrainItem {
+  if (!accountOwner(userId)) return saved
+  const current = accountCopy(storage, userId, saved.id)
+  if (!current) return saved
+  const fieldMoved = seen ? current.item[sent] !== seen.item[sent] : current.item[sent] !== priorField
+  const kept = mergeUnsent(current.item, saved, fieldMoved ? null : sent)
+  if (sameContent(current.item, saved) || (!fieldMoved && sameContent(kept, saved))) {
+    forgetAccountItem(storage, userId, saved.id)
+    return saved
+  }
+  const owner = accountOwner(userId)
+  if (!owner) return kept
+  const others = readStored(storage).filter((copy) => !(copy.item.id === saved.id && belongsToAccount(copy.owner, userId)))
+  const delivery: ThoughtDelivery = {
+    kind: 'edit',
+    baseUpdatedAt: saved.updatedAt,
+    status: 'pending',
+    park: null,
+    attempts: 0,
+    nextAttemptAt: null,
+    conflictRetried: false,
+  }
+  writeAllOwnedItems(storage, [...others, { item: kept, owner, delivery }])
+  return kept
+}
+
+function mergeUnsent(copy: BrainItem, saved: BrainItem, sent: SentField | null): BrainItem {
+  const next: BrainItem = { ...saved, text: copy.text, bucket: copy.bucket, done: copy.done }
+  if (sent === 'text') next.text = saved.text
+  if (sent === 'done') next.done = saved.done
+  if (sent === 'bucket') {
+    next.bucket = saved.bucket
+    next.discardedFrom = saved.discardedFrom
+    next.noteDocumentId = saved.noteDocumentId
+    if (saved.bucket !== 'task') next.done = saved.done
+  } else {
+    next.discardedFrom = copy.discardedFrom
+    next.noteDocumentId = copy.noteDocumentId
+  }
+  return next
+}
+
+function sameContent(left: BrainItem, right: BrainItem): boolean {
+  return left.text === right.text && left.bucket === right.bucket && left.done === right.done
+}
+
+function accountCopy(storage: GuestStorage, userId: string | null, id: string): OwnedBrainItem | null {
+  if (!accountOwner(userId)) return null
+  return readStored(storage).find((copy) => copy.item.id === id && belongsToAccount(copy.owner, userId)) ?? null
+}
+
+function readStored(storage: GuestStorage): OwnedBrainItem[] {
+  try {
+    return readOwnedItems(storage.getItem(GUEST_STORAGE_KEY))
+  } catch {
+    return []
+  }
 }
 
 /** A later save reached the account, so this account's older copy of that thought is no longer waiting. */
