@@ -301,7 +301,7 @@ export function thoughtsNeedingChoice(copies: readonly OwnedBrainItem[]): number
 }
 
 function showWhileWaiting(copy: OwnedBrainItem, server: readonly BrainItem[]): boolean {
-  if (copy.delivery.status === 'parked') return true
+  if (copy.delivery.status === 'parked') return false
   if (copy.delivery.kind === 'edit') {
     const current = server.find((item) => item.id === copy.item.id)
     return !current || current.updatedAt === copy.delivery.baseUpdatedAt
@@ -341,6 +341,7 @@ function rememberAccountItem(
   }
   const existing = readOwnedItems(raw)
   const prior = existing.find((copy) => copy.item.id === item.id && belongsToAccount(copy.owner, userId))
+  if (prior?.delivery.status === 'parked') return false
   const delivery: ThoughtDelivery = prior?.delivery.kind === 'create'
     ? { ...prior.delivery, status: 'pending', park: null, nextAttemptAt: null }
     : {
@@ -375,6 +376,8 @@ function settlePartialSave(
   if (!accountOwner(userId)) return saved
   const current = accountCopy(storage, userId, saved.id)
   if (!current) return saved
+  // A parked copy is waiting for a choice. This edit keeps the account's version and must not fold the parked words back in.
+  if (current.delivery.status === 'parked' || seen?.delivery.status === 'parked') return saved
   const fieldMoved = seen ? current.item[sent] !== seen.item[sent] : current.item[sent] !== priorField
   const kept = mergeUnsent(current.item, saved, fieldMoved ? null : sent)
   if (sameContent(current.item, saved) || (!fieldMoved && sameContent(kept, saved))) {

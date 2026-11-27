@@ -226,7 +226,9 @@ describe('brain dump capture', () => {
       },
     })
     expect(calls).toEqual([])
-    expect(synced.pending.map((entry) => entry.id)).toEqual(['one'])
+    const account = { ...server, text: 'account words', updatedAt: '2026-11-18T22:00:00.000Z' }
+    expect(synced.pending).toEqual([])
+    expect(mergePendingItems([account], synced.pending)).toEqual([account])
     expect(thoughtsNeedingChoice(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null))).toBe(1)
     const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]
     expect(parked?.delivery.status).toBe('parked')
@@ -235,6 +237,79 @@ describe('brain dump capture', () => {
       item: { ...server, text: 'account words', updatedAt: '2026-11-18T22:00:00.000Z' },
     })
     expect(parked?.item.bucket).toBe('note')
+  })
+
+  it('shows the account text for a parked conflict and keeps that copy when the account is edited', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    const accountAt = '2026-11-18T22:00:00.000Z'
+    const account = item({ id: 'one', text: 'account words', bucket: 'task', done: true, updatedAt: accountAt })
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [account],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('a parked edit is not created')
+      },
+      update: async () => {
+        throw new Error('a newer account copy is not patched')
+      },
+    })
+    const view = mergePendingItems([account], synced.pending)
+    expect(view).toEqual([account])
+    expect(view[0]?.updatedAt).toBe(accountAt)
+    const savedAt = '2026-11-18T22:05:00.000Z'
+    let patch: { text?: string; bucket?: string; done?: boolean } | null = null
+    const saved = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: view,
+      id: 'one',
+      text: 'account words, revised',
+      now: savedAt,
+      storage,
+      update: async (_id, body) => {
+        patch = body
+        return { ok: true, item: { ...account, text: 'account words, revised', updatedAt: savedAt } }
+      },
+    })
+    expect(patch).toEqual({ text: 'account words, revised' })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    expect(saved.item).toMatchObject({ text: 'account words, revised', bucket: 'task', done: true, updatedAt: savedAt })
+    const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).find((entry) => entry.item.id === 'one')
+    expect(parked?.delivery.status).toBe('parked')
+    expect(parked?.delivery.park?.reason).toBe('changed')
+    expect(parked?.item).toMatchObject({ text: 'buy oat milk', bucket: 'note' })
+    const sent: string[] = []
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [saved.item],
+      now: Date.parse(savedAt),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('the parked copy is not created')
+      },
+      update: async (entry) => {
+        sent.push(`${entry.bucket}:${entry.done}:${entry.text}`)
+        return { ok: true, item: entry }
+      },
+    })
+    expect(sent).toEqual([])
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).find((entry) => entry.item.id === 'one')?.delivery.status).toBe('parked')
   })
 
   it('parks a bad create, a missing one, and a foreign id after one new-id retry', async () => {
@@ -606,7 +681,8 @@ describe('brain dump capture', () => {
         return { ok: false, status: 404, code: 'not_found' }
       },
     })
-    expect(synced.pending.map((entry) => entry.id).sort()).toEqual(['bad', 'missing'])
+    expect(synced.pending).toEqual([])
+    expect(mergePendingItems([refused, missing], synced.pending)).toEqual([refused, missing])
     const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
     expect(parked.find((entry) => entry.item.id === 'bad')?.delivery).toMatchObject({
       status: 'parked',
