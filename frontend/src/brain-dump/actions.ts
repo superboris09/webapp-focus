@@ -1,5 +1,5 @@
-import { mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
-import { readOwnedItems, writeOwnedItems, type GuestStorage } from './guestStore'
+import { accountOwner, belongsToAccount, mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
+import { readOwnedItems, writeAllOwnedItems, writeOwnedItems, type GuestStorage } from './guestStore'
 import {
   CAPTURE_KEPT,
   DEVICE_SAVE_FAILED,
@@ -56,7 +56,12 @@ export async function persistCapture(input: {
     return captured
   }
   const saved = await input.create({ id: input.id, text: captured.item.text })
-  if (!saved.ok) return { ok: false, message: saved.message || CAPTURE_KEPT, items: [...input.items] }
+  if (!saved.ok) {
+    if (!rememberAccountItem(input.storage, input.userId ?? null, captured.item)) {
+      return { ok: false, message: saved.message || CAPTURE_KEPT, items: [...input.items] }
+    }
+    return captured
+  }
   return {
     ok: true,
     item: saved.item,
@@ -85,7 +90,12 @@ export async function persistSort(input: {
     return sorted
   }
   const saved = await input.update(input.id, { bucket: input.bucket })
-  if (!saved.ok) return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+  if (!saved.ok) {
+    if (!rememberAccountItem(input.storage, input.userId ?? null, sorted.item)) {
+      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+    }
+    return sorted
+  }
   return {
     ok: true,
     item: saved.item,
@@ -112,7 +122,12 @@ export async function persistEdit(input: {
     return edited
   }
   const saved = await input.update(input.id, { text: edited.item.text })
-  if (!saved.ok) return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+  if (!saved.ok) {
+    if (!rememberAccountItem(input.storage, input.userId ?? null, edited.item)) {
+      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+    }
+    return edited
+  }
   return {
     ok: true,
     item: saved.item,
@@ -138,7 +153,12 @@ export async function persistDone(input: {
     return next
   }
   const saved = await input.update(input.id, { done: input.done })
-  if (!saved.ok) return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+  if (!saved.ok) {
+    if (!rememberAccountItem(input.storage, input.userId ?? null, next.item)) {
+      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+    }
+    return next
+  }
   return {
     ok: true,
     item: saved.item,
@@ -208,12 +228,49 @@ export function guestItems(storage: GuestStorage, viewer?: Viewer): BrainItem[] 
   }
 }
 
+/**
+ * Sends only this account's on-device thoughts. A saved one is removed.
+ * Guest copies and another account's copies stay where they are.
+ */
+export async function syncAccountItems(
+  storage: GuestStorage,
+  userId: string,
+  save: (item: BrainItem) => Promise<ItemResult>,
+): Promise<{ savedIds: string[]; pending: BrainItem[] }> {
+  const copies = guestCopies(storage).filter((copy) => belongsToAccount(copy.owner, userId))
+  const savedIds: string[] = []
+  const pending: BrainItem[] = []
+  for (const copy of copies) {
+    const saved = await save(copy.item)
+    if (saved.ok) savedIds.push(copy.item.id)
+    else pending.push(copy.item)
+  }
+  const saved = new Set(savedIds)
+  const kept = guestCopies(storage).filter((copy) => !(belongsToAccount(copy.owner, userId) && saved.has(copy.item.id)))
+  writeAllOwnedItems(storage, kept)
+  return { savedIds, pending }
+}
+
+export function mergePendingItems(server: readonly BrainItem[], pending: readonly BrainItem[]): BrainItem[] {
+  const pendingIds = new Set(pending.map((item) => item.id))
+  return [...server.filter((item) => !pendingIds.has(item.id)), ...pending]
+}
+
 export function guestCopies(storage: GuestStorage): OwnedImport[] {
   try {
     return readOwnedItems(storage.getItem(GUEST_STORAGE_KEY))
   } catch {
     return []
   }
+}
+
+function rememberAccountItem(storage: GuestStorage, userId: string | null, item: BrainItem): boolean {
+  const owner = accountOwner(userId)
+  if (!owner) return false
+  const current = guestCopies(storage)
+    .filter((copy) => belongsToAccount(copy.owner, userId))
+    .map((copy) => copy.item)
+  return writeOwnedItems(storage, owner, [...current.filter((entry) => entry.id !== item.id), item]).ok
 }
 
 function storeOwnedItems(

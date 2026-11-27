@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { importGuestSettings, persistSettings } from './actions'
+import { bringInSettings, importGuestSettings, persistSettings, settingsWaitingToImport } from './actions'
 import { memoryStorage, readGuestSettings, writeGuestSettings } from './guestStore'
 import {
   DEFAULT_SETTINGS,
@@ -365,5 +365,30 @@ describe('transition settings', () => {
     expect(account.label).toContain('account')
     expect(readGuestSettings(storage, 'ada')).toBeNull()
     expect(readGuestSettings(storage, 'guest')?.sound).toBe(true)
+  })
+
+  it('brings unlabeled heads-up settings in only when asked', async () => {
+    const storage = memoryStorage()
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T12:00:00.000Z' })
+    expect(settingsWaitingToImport(storage)).toBe(true)
+    const kept = await bringInSettings(
+      storage,
+      { ...DEFAULT_SETTINGS, sound: false, stored: true, updatedAt: '2026-11-19T13:00:00.000Z' },
+      async () => {
+        throw new Error('an older device copy stays put')
+      },
+    )
+    expect(kept.imported).toBe(false)
+    expect(settingsWaitingToImport(storage)).toBe(true)
+
+    const brought = await bringInSettings(
+      storage,
+      { ...DEFAULT_SETTINGS, stored: false, updatedAt: null },
+      async (item) => ({ ok: true, settings: { ...item, stored: true, updatedAt: '2026-11-19T14:00:00.000Z' } }),
+    )
+    expect(brought.imported).toBe(true)
+    expect(brought.settings.sound).toBe(true)
+    expect(brought.waiting).toBe(false)
+    expect(readGuestSettings(storage, 'guest')).toBeNull()
   })
 })

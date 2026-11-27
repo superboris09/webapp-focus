@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { readPresence } from '../device/presence'
+import { readPresence, viewerFor } from '../device/presence'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
-import { importGuestSettings, persistSettings } from './actions'
+import { bringInSettings, importGuestSettings, persistSettings, settingsWaitingToImport } from './actions'
 import { fetchSettings, saveSettings } from './client'
 import { clearGuestSettings, readExtendRequest, readGuestSettings, readOwnedSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
 import {
@@ -56,6 +56,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [settingsWaiting, setSettingsWaiting] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const settingsRef = useRef(settings)
   const timerRef = useRef(timer)
@@ -82,7 +83,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       if (!active) return
       userIdRef.current = presence.userId
       const nextMode = presence.mode
-      const viewer = nextMode === 'guest' ? 'guest' : presence.userId
+      const viewer = viewerFor(presence)
       const guest = readGuestSettings(localStorage, viewer)
       if (nextMode !== 'student' || !presence.userId) {
         if (modeRef.current === nextMode && readyRef.current) return
@@ -120,6 +121,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
         setLabel(storageLabel('student'))
       }
       setSettings(imported.settings)
+      setSettingsWaiting(settingsWaitingToImport(localStorage))
       readyRef.current = true
       setReady(true)
     })()
@@ -341,6 +343,20 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
           onBackground={(on) => {
             void onBackground(on)
           }}
+          onImport={
+            settingsWaiting
+              ? () => {
+                  void (async () => {
+                    const remote = await fetchSettings()
+                    if (!remote.ok) return
+                    const brought = await bringInSettings(localStorage, remote.settings, saveSettings)
+                    setSettings(brought.settings)
+                    setSettingsWaiting(brought.waiting)
+                    if (brought.imported) setLabel(storageLabel('student'))
+                  })()
+                }
+              : undefined
+          }
         />
       ) : null}
     </TransitionUiContext.Provider>

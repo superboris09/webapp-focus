@@ -68,6 +68,27 @@ export async function persistReflection(input: {
   return { ok: true, where: 'device', message: OFFLINE_STORAGE_LABEL, reflection: local }
 }
 
+export function importableReflections(storage: ReflectionStorage): StoredReflection[] {
+  return readOwned(storage)
+    .filter((entry) => mayExplicitlyImport(entry.owner))
+    .map((entry) => entry.item)
+}
+
+/** Guest and unlabeled reflections join an account only from this call. */
+export async function bringInReflections(
+  storage: ReflectionStorage,
+  save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,
+): Promise<{ imported: string[]; failed: StoredReflection[] }> {
+  const result = await importGuestReflections(importableReflections(storage), save)
+  const failedWeeks = new Set(result.failed.map((item) => item.weekStart))
+  const next = readOwned(storage).filter((entry) => {
+    if (!mayExplicitlyImport(entry.owner)) return true
+    return failedWeeks.has(entry.item.weekStart)
+  })
+  writeOwned(storage, next)
+  return result
+}
+
 export async function importGuestReflections(
   items: readonly StoredReflection[],
   save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,

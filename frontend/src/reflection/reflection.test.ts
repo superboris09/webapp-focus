@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, importGuestReflections, persistReflection } from './actions'
+import { accountSaveBody, bringInReflections, importGuestReflections, persistReflection } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -162,6 +162,38 @@ describe('reflection form', () => {
       '2026-11-02',
     ])
     expect(accountSaveBody(saved.reflection, 'UTC').keepNewer).toBe(true)
+  })
+
+  it('brings an unlabeled reflection in only when asked, and keeps one the account refused', async () => {
+    const storage = memoryStorage()
+    writeGuestReflections(storage, [
+      {
+        weekStart: '2026-11-16',
+        wentWell: 'old week',
+        wasHard: '',
+        tryNext: '',
+        focusTaskIds: [],
+        updatedAt: '2026-11-20T10:00:00.000Z',
+      },
+    ])
+    const offline = await persistReflection({
+      mode: 'offline',
+      userId: null,
+      weekStart: '2026-11-09',
+      timeZone: 'UTC',
+      form: { wentWell: 'while signed out', wasHard: '', tryNext: '', focusTaskIds: [] },
+      storage,
+      nowIso: '2026-11-20T11:00:00.000Z',
+    })
+    expect(offline.ok).toBe(true)
+    const seen: string[] = []
+    const brought = await bringInReflections(storage, async (item) => {
+      seen.push(item.weekStart)
+      return item.weekStart === '2026-11-16' ? { ok: true } : { ok: false }
+    })
+    expect(seen.sort()).toEqual(['2026-11-09', '2026-11-16'])
+    expect(brought.imported).toEqual(['2026-11-16'])
+    expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null).map((item) => item.weekStart)).toEqual(['2026-11-09'])
   })
 
   it('keeps the typed reflection when the account cannot be reached', async () => {

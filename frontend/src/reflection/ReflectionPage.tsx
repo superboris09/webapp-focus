@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
 import { visibleCheckIns } from '../check-in'
-import { ownerForSave, readPresence, type Viewer } from '../device'
+import { ownerForSave, readPresence, viewerFor, type Viewer } from '../device'
+import { forgetDeviceUser } from '../device/session'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, persistReflection, syncAccountReflections } from './actions'
+import { accountSaveBody, bringInReflections, importableReflections, persistReflection, syncAccountReflections } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -72,6 +73,8 @@ export default function ReflectionPage() {
   const [status, setStatus] = useState('')
   const [draftProblem, setDraftProblem] = useState('')
   const [importNote, setImportNote] = useState('')
+  const [guestCount, setGuestCount] = useState(0)
+  const importingGuest = useRef(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -98,7 +101,7 @@ export default function ReflectionPage() {
       if (!active || token !== generation.current) return
       const nextMode = presence.mode
       userIdRef.current = presence.userId
-      const viewer: Viewer = nextMode === 'guest' ? 'guest' : presence.userId
+      const viewer: Viewer = viewerFor(presence)
       const notesReason = nextMode === 'guest' ? 'guest' : 'unavailable'
       const local = buildLocal(weekStart, timeZone, notesReason, focus, viewer)
       if (nextMode !== 'student' || !presence.userId) {
@@ -117,11 +120,13 @@ export default function ReflectionPage() {
       const note = await ensureImported(timeZone, presence.userId)
       if (!active || token !== generation.current) return
       if (note) setImportNote(note)
+      setGuestCount(importableReflections(localStorage).length)
       const loaded = await fetchWeek(weekStart, timeZone)
       if (!active || token !== generation.current) return
       let shown = viewer
       if (!loaded.ok) {
         if (loaded.status === 401) {
+          forgetDeviceUser(localStorage)
           shown = 'guest'
           setMode('guest')
           userIdRef.current = null
@@ -218,6 +223,27 @@ export default function ReflectionPage() {
     )
   }
 
+  const onImportReflections = async () => {
+    if (importingGuest.current) return
+    importingGuest.current = true
+    setProblem('')
+    try {
+      const result = await bringInReflections(localStorage, async (item) => {
+        const saved = await saveReflection(accountSaveBody(item, timeZone))
+        return saved.ok ? { ok: true } : { ok: false }
+      })
+      setGuestCount(result.failed.length)
+      if (result.failed.length > 0) {
+        setProblem('Some reflections could not be brought in. They are still saved only on this device.')
+      } else {
+        setImportNote('')
+        setStatus('Those reflections are now on your account.')
+      }
+    } finally {
+      importingGuest.current = false
+    }
+  }
+
   const tasks = taskChoices(summary, form.focusTaskIds)
   const storageLabel = mode === 'student' ? ACCOUNT_STORAGE_LABEL : mode === 'offline' ? 'Saved only on this device.' : GUEST_STORAGE_LABEL
   const signIn = `/login${returnQuery(`/reflection?week=${weekStart}`)}`
@@ -253,6 +279,14 @@ export default function ReflectionPage() {
           </p>
         ) : null}
         {importNote ? <p className="reflection-note">{importNote}</p> : null}
+        {mode === 'student' && guestCount > 0 ? (
+          <div className="reflection-note">
+            <p>There are reflections saved only on this device.</p>
+            <button type="button" className="button button-solid" onClick={() => void onImportReflections()}>
+              Bring them into my account
+            </button>
+          </div>
+        ) : null}
         {phase === 'loading' && !summary ? <p aria-live="polite">Loading this week.</p> : null}
         {summary ? <WeekSections summary={summary} /> : null}
         <PerformanceBlock />
@@ -678,7 +712,10 @@ const importing = new Map<string, Promise<string>>()
 function ensureImported(timeZone: string, userId: string): Promise<string> {
   const existing = importing.get(userId)
   if (existing) return existing
-  const run = runImport(timeZone, userId)
+  const run = runImport(timeZone, userId).then((note) => {
+    if (note) importing.delete(userId)
+    return note
+  })
   importing.set(userId, run)
   return run
 }

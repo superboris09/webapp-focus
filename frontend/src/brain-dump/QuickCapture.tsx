@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKey } from 'react'
 import { Link } from 'react-router-dom'
 import { ownerForSave, type CopyOwner } from '../device/owner'
-import { readPresence } from '../device/presence'
+import { readPresence, viewerFor } from '../device/presence'
 import { guestItems, persistCapture } from './actions'
 import { createBrainItem, notifyBrainDumpChanged, notifyBrainDumpDraft } from './client'
 import { readDraft, writeDraft } from './guestStore'
@@ -117,7 +117,7 @@ export default function QuickCapture() {
       }
       const currentMode = presence.mode
       setMode(currentMode)
-      const viewer = currentMode === 'guest' ? 'guest' : userIdRef.current
+      const viewer = viewerFor({ userId: userIdRef.current })
       const existing = currentMode === 'student' ? [] : guestItems(localStorage, viewer)
       const result = await persistCapture({
         mode: currentMode,

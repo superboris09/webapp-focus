@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { importGuestItems, persistCapture, persistDelete, persistSort } from './actions'
-import { memoryStorage, readDraft, readGuestItems, writeDraft, writeGuestItems } from './guestStore'
+import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistSort, syncAccountItems } from './actions'
+import { memoryStorage, readDraft, readGuestItems, readOwnedItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
   GUEST_STORAGE_KEY,
@@ -118,6 +118,62 @@ describe('brain dump capture', () => {
     expect(storageLabel('student')).toBe('Kept with your account.')
     const stored = readGuestItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
     expect(stored.map((entry) => entry.text)).toEqual(['remember the quote'])
+  })
+
+  it('keeps a signed-in thought that could not reach the account, then sends only that account’s copy', async () => {
+    const storage = memoryStorage()
+    const saved = await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'hold this',
+      now: NOW,
+      id: 'temp-1',
+      storage,
+      create: async () => ({ ok: false, message: CAPTURE_KEPT }),
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    expect(saved.items.map((entry) => entry.text)).toEqual(['hold this'])
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]?.owner).toEqual({ kind: 'account', id: 'ada' })
+
+    await persistCapture({
+      mode: 'guest',
+      items: [],
+      text: 'leave me',
+      now: LATER,
+      id: 'guest-keep',
+      storage,
+      create: async () => {
+        throw new Error('guest')
+      },
+    })
+    const synced = await syncAccountItems(storage, 'ada', async (entry) => ({ ok: true, item: entry }))
+    expect(synced.savedIds).toEqual(['temp-1'])
+    const left = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(left.map((entry) => entry.item.id)).toEqual(['guest-keep'])
+    expect(mergePendingItems([item({ id: 'server', text: 'already there' })], synced.pending)).toEqual([
+      item({ id: 'server', text: 'already there' }),
+    ])
+
+    const graces = await persistCapture({
+      mode: 'student',
+      userId: 'grace',
+      items: [],
+      text: 'grace only',
+      now: LATER,
+      id: 'grace-1',
+      storage,
+      create: async () => ({ ok: false, message: CAPTURE_KEPT }),
+    })
+    expect(graces.ok).toBe(true)
+    const sent: string[] = []
+    await syncAccountItems(storage, 'ada', async (entry) => {
+      sent.push(entry.id)
+      return { ok: true, item: entry }
+    })
+    expect(sent).toEqual([])
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).some((entry) => entry.item.id === 'grace-1')).toBe(true)
   })
 })
 

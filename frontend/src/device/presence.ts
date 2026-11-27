@@ -1,4 +1,5 @@
-import { readAccountSession } from '../identity/accountClient'
+import { readAccountSession, type AccountSession, type Student } from '../identity/accountClient'
+import type { Viewer } from './owner'
 import { forgetDeviceUser, rememberedDeviceUser, rememberDeviceUser, type DeviceStorage } from './session'
 
 export type Presence =
@@ -13,6 +14,26 @@ export type Presence =
  * If the account cannot be reached, the last signed-in id can label a local copy.
  * A response that does not name an account does not borrow that id.
  */
+/** The person whose on-device copies this screen may show. Nobody remembered means the guest view. */
+export function viewerFor(presence: { userId: string | null }): Viewer {
+  return presence.userId ?? 'guest'
+}
+
+/** A 401 from the account check means this browser is signed out. */
+export function applyHeaderSession(storage: DeviceStorage, session: AccountSession): Student | null {
+  if (session.state === 'out') {
+    forgetDeviceUser(storage)
+    return null
+  }
+  if (session.state === 'in') return session.student
+  return null
+}
+
+/** A logout that the account accepted. The remembered id is cleared here, not on a later page load. */
+export function completeLogout(storage: DeviceStorage): void {
+  forgetDeviceUser(storage)
+}
+
 export async function readPresence(storage: DeviceStorage): Promise<Presence> {
   const session = await readAccountSession()
   if (session.state === 'out') {

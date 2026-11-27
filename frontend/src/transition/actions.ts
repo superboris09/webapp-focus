@@ -1,5 +1,5 @@
-import { ownerForSave } from '../device/owner'
-import { clearGuestSettings, writeGuestSettings, type SettingsStorage } from './guestStore'
+import { mayExplicitlyImport, ownerForSave } from '../device/owner'
+import { clearGuestSettings, readOwnedSettings, writeGuestSettings, type SettingsStorage } from './guestStore'
 import {
   DEVICE_SAVE_FAILED,
   guestShouldReplace,
@@ -32,6 +32,29 @@ export async function persistSettings(input: {
   const written = writeGuestSettings(input.storage, stamped, owner)
   if (!written.ok) return { ok: false, settings: input.settings, label: DEVICE_SAVE_FAILED }
   return { ok: true, settings: stamped, label: storageLabel(input.mode) }
+}
+
+export function settingsWaitingToImport(storage: SettingsStorage): boolean {
+  return readOwnedSettings(storage).some((copy) => mayExplicitlyImport(copy.owner))
+}
+
+/** Guest and unlabeled heads-up settings join an account only from this call. */
+export async function bringInSettings(
+  storage: SettingsStorage,
+  server: StoredSettings,
+  save: (settings: Settings) => Promise<{ ok: true; settings: StoredSettings } | { ok: false }>,
+): Promise<{ imported: boolean; settings: Settings; waiting: boolean }> {
+  let current = server
+  let imported = false
+  for (const copy of readOwnedSettings(storage)) {
+    if (!mayExplicitlyImport(copy.owner) || !copy.owner) continue
+    const result = await importGuestSettings(copy.settings, current, save)
+    if (!result.imported) continue
+    clearGuestSettings(storage, copy.owner)
+    current = { ...result.settings, stored: true }
+    imported = true
+  }
+  return { imported, settings: current, waiting: settingsWaitingToImport(storage) }
 }
 
 export async function importGuestSettings(

@@ -5,7 +5,7 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { mayExplicitlyImport, ownerForSave, type CopyOwner } from '../device/owner'
 import { readPresence } from '../device/presence'
-import { guestCopies, guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
+import { guestCopies, guestItems, importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
@@ -14,6 +14,8 @@ import {
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
 } from './client'
+import { viewerFor } from '../device/presence'
+import { forgetDeviceUser } from '../device/session'
 import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
@@ -73,19 +75,35 @@ export default function BrainDumpPage() {
       const nextMode = presence.mode
       ownerRef.current = ownerForSave(nextMode, presence.userId)
       setField(readDraft(sessionStorage, ownerRef.current))
-      const viewer = nextMode === 'guest' ? 'guest' : presence.userId
+      const viewer = viewerFor(presence)
       const local = guestItems(localStorage, viewer)
-      if (nextMode === 'student') {
+      if (nextMode === 'student' && presence.userId) {
+        const synced = await syncAccountItems(localStorage, presence.userId, async (item) => {
+          const created = await createBrainItem({
+            id: item.id,
+            text: item.text,
+            bucket: item.bucket,
+            done: item.bucket === 'task' && item.done,
+            createdAt: item.createdAt,
+            ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
+          })
+          if (created.ok) return created
+          return updateBrainItem(item.id, { text: item.text, bucket: item.bucket, done: item.done })
+        })
+        if (!active) return
         const listed = await listBrainItems()
         if (!active) return
         if (listed.ok) {
           setMode('student')
-          setItems(listed.items)
+          setItems(mergePendingItems(listed.items, synced.pending))
           setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
           setLoadProblem('')
         } else if (listed.status === 401) {
+          forgetDeviceUser(localStorage)
+          userIdRef.current = null
+          ownerRef.current = ownerForSave('guest', null)
           setMode('guest')
-          setItems(local)
+          setItems(guestItems(localStorage, 'guest'))
           setGuestCount(0)
         } else {
           setMode('offline')

@@ -13,7 +13,7 @@ export {
   visibleTo,
 } from './owner'
 export type { CopyOwner, Viewer } from './owner'
-export { readPresence } from './presence'
+export { applyHeaderSession, completeLogout, readPresence, viewerFor } from './presence'
 export type { Presence } from './presence'
 export {
   DEVICE_USER_KEY,

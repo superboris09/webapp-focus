@@ -10,6 +10,7 @@ export function SettingsPanel({
   onLead,
   onSound,
   onBackground,
+  onImport,
 }: {
   settings: Settings
   label: string
@@ -19,6 +20,7 @@ export function SettingsPanel({
   onLead: (lead: LeadMinute, on: boolean) => void
   onSound: (sound: boolean) => void
   onBackground: (on: boolean) => void
+  onImport?: () => void
 }) {
   const frame = useRef<HTMLDivElement>(null)
 
@@ -102,6 +104,14 @@ export function SettingsPanel({
         Background notification
       </button>
       <p className="transition-panel-note">Asked only when you turn this on. Nothing is requested when a page opens.</p>
+      {onImport ? (
+        <div className="transition-panel-note">
+          <p>There are heads-up settings saved only on this device.</p>
+          <button type="button" className="button button-solid" onClick={onImport}>
+            Bring them into my account
+          </button>
+        </div>
+      ) : null}
       <p className="transition-storage">{label}</p>
       {notice ? <p className="transition-notice">{notice}</p> : null}
     </div>

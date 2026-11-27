@@ -232,7 +232,7 @@ describe('guest check-ins', () => {
     expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
   })
 
-  it('does not store an account save when it does not know who is signed in', async () => {
+  it('keeps an offline check-in as a guest copy when nobody is signed in', async () => {
     const storage = memoryStorage()
     const item = checkIn({ id: 'unnamed', energy: 'low', createdAt: NOW })
     const saved = await persistCheckIn({
@@ -243,9 +243,11 @@ describe('guest check-ins', () => {
       storage,
       save: async () => ({ ok: false, message: 'no' }),
     })
-    expect(saved.ok).toBe(false)
+    expect(saved.ok).toBe(true)
     expect(loadDeviceCopies(storage, QUEUE_STORAGE_KEY)).toEqual([])
-    expect(readGuestCheckIns(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+    const waiting = loadDeviceCopies(storage, GUEST_STORAGE_KEY)
+    expect(waiting.map((copy) => copy.checkIn.id)).toEqual(['unnamed'])
+    expect(waiting[0]?.owner).toEqual({ kind: 'guest' })
   })
 
   it('imports guest check-ins as phone copies and parks a refusal', async () => {

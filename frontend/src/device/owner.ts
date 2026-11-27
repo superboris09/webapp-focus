@@ -27,11 +27,12 @@ export function accountOwner(id: string | null | undefined): CopyOwner | null {
 }
 
 /**
- * Guest mode is the only time a new copy is tagged as a guest.
- * Student and offline saves need a real account id. A blank id is not filled in.
+ * Guest mode is a guest copy. Offline with no remembered account is also a guest
+ * copy, waiting for the import choice. A signed-in or remembered account labels
+ * its own copy. A blank id is never filled in with a guess.
  */
 export function ownerForSave(mode: 'student' | 'guest' | 'offline', userId: string | null): CopyOwner | null {
-  if (mode === 'guest') return guestOwner()
+  if (mode === 'guest' || (mode === 'offline' && !userId)) return guestOwner()
   return accountOwner(userId)
 }
 

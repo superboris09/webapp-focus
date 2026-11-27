@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { applyHeaderSession, completeLogout } from './presence'
 import { flushAccountCheckIns, persistCheckIn } from '../check-in/actions'
 import { QUEUE_STORAGE_KEY, loadDeviceCopies } from '../check-in/deviceQueue'
 import { GUEST_STORAGE_KEY } from '../check-in/model'
@@ -76,7 +77,7 @@ describe('device owner', () => {
     expect(mayFlushTo(guest, ADA)).toBe(false)
     expect(visibleTo(guest, 'guest')).toBe(true)
     expect(visibleTo(guest, ADA)).toBe(false)
-    expect(ownerForSave('offline', null)).toBeNull()
+    expect(ownerForSave('offline', null)).toEqual({ kind: 'guest' })
     expect(ownerForSave('student', null)).toBeNull()
     expect(ownerForSave('offline', ADA)).toEqual({ kind: 'account', id: ADA })
   })
@@ -151,8 +152,9 @@ describe('who is signed in', () => {
       storage: box,
       save: async () => ({ ok: false, message: 'offline' }),
     })
-    expect(offline.ok).toBe(false)
+    expect(offline.ok).toBe(true)
     expect(loadDeviceCopies(box, QUEUE_STORAGE_KEY)).toEqual([])
+    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)[0]?.owner).toEqual({ kind: 'guest' })
 
     const saved = await persistCheckIn({
       mode: 'guest',
@@ -180,6 +182,47 @@ describe('who is signed in', () => {
       },
     })
     expect(posted).toEqual([])
-    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)).toHaveLength(1)
+    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)).toHaveLength(2)
+  })
+
+  it('forgets the account on logout and when the header hears that nobody is signed in', async () => {
+    const box = storage()
+    rememberDeviceUser(box, ADA)
+    expect(applyHeaderSession(box, { state: 'in', student: { id: ADA, username: 'ada', email: 'a@example.com' } })?.id).toBe(ADA)
+    expect(rememberedDeviceUser(box)).toBe(ADA)
+
+    expect(applyHeaderSession(box, { state: 'down' })).toBeNull()
+    expect(rememberedDeviceUser(box)).toBe(ADA)
+
+    expect(applyHeaderSession(box, { state: 'out' })).toBeNull()
+    expect(rememberedDeviceUser(box)).toBeNull()
+
+    rememberDeviceUser(box, ADA)
+    completeLogout(box)
+    expect(rememberedDeviceUser(box)).toBeNull()
+
+    const saved = await persistCheckIn({
+      mode: 'offline',
+      userId: rememberedDeviceUser(box),
+      items: [],
+      checkIn: { id: 'after-logout', energy: 'okay', mood: null, note: 'guest now', createdAt: '2026-11-18T12:00:00.000Z' },
+      storage: box,
+      save: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(saved.ok).toBe(true)
+    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)[0]?.owner).toEqual({ kind: 'guest' })
+    const posted: string[] = []
+    await flushAccountCheckIns({
+      storage: box,
+      userId: ADA,
+      now: Date.parse('2026-11-18T15:00:00.000Z'),
+      sentAt: () => '2026-11-18T15:00:00.000Z',
+      newId: () => 'unused',
+      post: async (body) => {
+        posted.push(body.id)
+        return { ok: true, checkIn: { id: body.id, energy: 'okay', mood: null, note: null, createdAt: '2026-11-18T12:00:00.000Z' } }
+      },
+    })
+    expect(posted).toEqual([])
   })
 })
