@@ -85,7 +85,7 @@ Distro packages sometimes backport those fixes and keep an older version number,
 
 ## Local preview tools
 
-Node `>= 22.5` (see the repo `.nvmrc` and `engines` in `package.json`). Poppler and LibreOffice are optional at runtime. Tests do not need them.
+Node `>=24.22.3` (see the repo `.nvmrc` and `engines` in `package.json`). Poppler and LibreOffice are optional at runtime. Tests do not need them.
 
 Debian or Ubuntu:
 

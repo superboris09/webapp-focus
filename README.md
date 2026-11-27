@@ -6,7 +6,9 @@ A focus timer with student accounts. The frontend is a Vite app. The backend is 
 
 `.nvmrc` is `26.13.1`. This repo already targets the 26.x line, and [v26.13.1](https://nodejs.org/dist/v26.13.1/) (2026-11-10, codename Lithium, marked `security` in [the Node distribution index](https://nodejs.org/dist/index.json)) is the newest patched 26.x build. It is the 26.x package from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases).
 
-`backend/package.json` requires Node `>=24`. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
+`backend/package.json` requires Node `>=24.22.3`. That is the 24.x build from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases), which updates the bundled SQLite to 3.54.1. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
+
+`backend/.npmrc` and `frontend/.npmrc` set `min-release-age=7`. npm 11.10 and newer then install a version only when it has been published for more than 7 days.
 
 ## Checks
 
@@ -17,7 +19,7 @@ On a pull request, each row is one check. Green means it passed. Red means it fa
 | Check | How to read it |
 | --- | --- |
 | Backend: build and tests (Node from .nvmrc) | Installs the backend with the Node version in `.nvmrc`, checks the types, builds, and runs the tests. It then starts the built server on a temporary database, waits until `GET /api/health` returns `{"status":"ok"}`, stops the server, and checks that every migration file was applied to that new database. |
-| Backend: build and tests (Node 24) | The same backend checks on Node 24, the oldest version the backend allows. |
+| Backend: build and tests (Node 24) | The same backend checks on Node `24.x`. That selects the newest 24.x release, which is 24.22.3 or newer and meets the backend minimum of `>=24.22.3`. |
 | Frontend: build and tests (Node from .nvmrc) | Installs the frontend with the Node version in `.nvmrc`, checks the types, runs the tests, and builds the site. The frontend has no typecheck script, so this step runs `tsc --noEmit` on `tsconfig.app.json` and `tsconfig.node.json`. |
 | Frontend: build and tests (Node 24) | The same frontend checks on Node 24. |
 | Dependency advisories | Runs `npm audit --audit-level=high` in `backend/` and `frontend/`. Moderate advisories are printed and do not fail the check. A high or critical advisory fails this check. |
