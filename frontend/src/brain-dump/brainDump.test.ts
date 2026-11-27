@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
+import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
 import { memoryStorage, readDraft, readGuestItems, readOwnedItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
@@ -356,6 +356,157 @@ describe('brain dump capture', () => {
       },
     })
     expect(updates).toBe(1)
+  })
+
+  it('drops the device copy after a later edit reaches the account', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    const failed = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'old words',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(failed.ok).toBe(true)
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).map((entry) => entry.item.text)).toEqual(['old words'])
+    const saved = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'new words',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: true, item: { ...server, text: 'new words', updatedAt: LATER } }),
+    })
+    expect(saved.ok).toBe(true)
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+    const current = item({ id: 'one', text: 'new words', updatedAt: LATER })
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [current],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('the saved edit is already on the account')
+      },
+      update: async () => {
+        throw new Error('the saved edit is already on the account')
+      },
+    })
+    expect(synced.pending).toEqual([])
+    expect(mergePendingItems([current], synced.pending)).toEqual([current])
+  })
+
+  it('drops the device copy after a later delete reaches the account', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'old words',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    const removed = await persistDelete({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      storage,
+      remove: async () => ({ ok: true }),
+    })
+    expect(removed.ok).toBe(true)
+    expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)).toEqual([])
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('a deleted thought is not created again')
+      },
+      update: async () => {
+        throw new Error('a deleted thought is not sent again')
+      },
+    })
+    expect(synced.pending).toEqual([])
+    expect(mergePendingItems([], synced.pending)).toEqual([])
+  })
+
+  it('parks an edit the account refuses or can no longer find', async () => {
+    const storage = memoryStorage()
+    const refused = item({ id: 'bad', text: 'one', updatedAt: NOW })
+    const missing = item({ id: 'missing', text: 'two', updatedAt: NOW })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [refused],
+      id: 'bad',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [missing],
+      id: 'missing',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [refused, missing],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('an edit is not created again')
+      },
+      update: async (entry) => {
+        if (entry.id === 'bad') return { ok: false, status: 400, code: 'invalid_body' }
+        return { ok: false, status: 404, code: 'not_found' }
+      },
+    })
+    expect(synced.pending.map((entry) => entry.id).sort()).toEqual(['bad', 'missing'])
+    const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(parked.find((entry) => entry.item.id === 'bad')?.delivery).toMatchObject({
+      status: 'parked',
+      park: { reason: 'invalid' },
+    })
+    expect(parked.find((entry) => entry.item.id === 'missing')?.delivery).toMatchObject({
+      status: 'parked',
+      park: { reason: 'invalid' },
+    })
+    const again: string[] = []
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [refused, missing],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('a parked edit is not created')
+      },
+      update: async (entry) => {
+        again.push(entry.id)
+        return { ok: true, item: entry }
+      },
+    })
+    expect(again).toEqual([])
   })
 
   it('keeps an edit and a parked copy when another thought is saved offline', async () => {

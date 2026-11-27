@@ -1,4 +1,4 @@
-import { accountOwner, belongsToAccount, mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
+import { accountOwner, belongsToAccount, mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device'
 import { readOwnedItems, writeAllOwnedItems, writeOwnedItems, type GuestStorage, type OwnedBrainItem, type ThoughtDelivery } from './guestStore'
 import {
   CAPTURE_KEPT,
@@ -62,6 +62,7 @@ export async function persistCapture(input: {
     }
     return captured
   }
+  forgetAccountItem(input.storage, input.userId ?? null, input.id)
   return {
     ok: true,
     item: saved.item,
@@ -97,6 +98,7 @@ export async function persistSort(input: {
     }
     return sorted
   }
+  forgetAccountItem(input.storage, input.userId ?? null, input.id)
   return {
     ok: true,
     item: saved.item,
@@ -130,6 +132,7 @@ export async function persistEdit(input: {
     }
     return edited
   }
+  forgetAccountItem(input.storage, input.userId ?? null, input.id)
   return {
     ok: true,
     item: saved.item,
@@ -162,6 +165,7 @@ export async function persistDone(input: {
     }
     return next
   }
+  forgetAccountItem(input.storage, input.userId ?? null, input.id)
   return {
     ok: true,
     item: saved.item,
@@ -188,6 +192,7 @@ export async function persistDelete(input: {
   }
   const removed = await input.remove(input.id)
   if (!removed.ok) return { ok: false, message: removed.message || UPDATE_KEPT, items: [...input.items] }
+  forgetAccountItem(input.storage, input.userId ?? null, input.id)
   return { ok: true, items: next }
 }
 
@@ -332,6 +337,21 @@ function rememberAccountItem(
       }
   const others = existing.filter((copy) => !(copy.item.id === item.id && belongsToAccount(copy.owner, userId)))
   return writeAllOwnedItems(storage, [...others, { item, owner, delivery }]).ok
+}
+
+/** A later save reached the account, so this account's older copy of that thought is no longer waiting. */
+function forgetAccountItem(storage: GuestStorage, userId: string | null, id: string): boolean {
+  if (!accountOwner(userId)) return false
+  let raw: string | null = null
+  try {
+    raw = storage.getItem(GUEST_STORAGE_KEY)
+  } catch {
+    return false
+  }
+  const existing = readOwnedItems(raw)
+  const others = existing.filter((copy) => !(copy.item.id === id && belongsToAccount(copy.owner, userId)))
+  if (others.length === existing.length) return true
+  return writeAllOwnedItems(storage, others).ok
 }
 
 async function settleThought(
