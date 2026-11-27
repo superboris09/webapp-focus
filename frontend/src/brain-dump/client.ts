@@ -5,7 +5,6 @@ import {
   isBucket,
   isLiveBucket,
   type BrainItem,
-  type Mode,
 } from './model'
 
 const TIMEOUT_MS = 20_000
@@ -19,22 +18,6 @@ export function notifyBrainDumpChanged(): void {
 
 export function notifyBrainDumpDraft(): void {
   window.dispatchEvent(new Event(BRAIN_DUMP_DRAFT))
-}
-
-export async function readMode(): Promise<Mode> {
-  try {
-    const response = await fetch('/api/me', {
-      method: 'GET',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    if (response.ok) return 'student'
-    if (response.status === 401) return 'guest'
-    return 'offline'
-  } catch {
-    return 'offline'
-  }
 }
 
 export async function listBrainItems(): Promise<

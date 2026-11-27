@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { ownerForSave, type CopyOwner } from '../device/owner'
+import { mayExplicitlyImport, ownerForSave, type CopyOwner } from '../device/owner'
 import { readPresence } from '../device/presence'
 import { guestCopies, guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
 import {
@@ -81,7 +81,7 @@ export default function BrainDumpPage() {
         if (listed.ok) {
           setMode('student')
           setItems(listed.items)
-          setGuestCount(guestCopies(localStorage).filter((copy) => copy.owner?.kind === 'guest').length)
+          setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
           setLoadProblem('')
         } else if (listed.status === 401) {
           setMode('guest')
@@ -343,7 +343,7 @@ export default function BrainDumpPage() {
       const local = guestCopies(localStorage)
       const result = await importGuestItems(local, createBrainItem)
       const failedIds = new Set(result.failed.map((item) => item.id))
-      const kept = local.filter((copy) => copy.owner?.kind !== 'guest' || failedIds.has(copy.item.id))
+      const kept = local.filter((copy) => !mayExplicitlyImport(copy.owner) || failedIds.has(copy.item.id))
       const written = writeAllOwnedItems(localStorage, kept).ok
       const listed = await listBrainItems()
       if (listed.ok) setItems(listed.items)

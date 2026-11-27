@@ -80,7 +80,14 @@ export function requestSignup(input: AccountInput): Promise<AccountResult> {
   )
 }
 
-export async function readCurrentStudent(): Promise<Student | null> {
+export type AccountSession =
+  | { state: 'in'; student: Student }
+  | { state: 'out' }
+  | { state: 'down' }
+  | { state: 'blank' }
+
+/** The signed-in person, a signed-out answer, a response that names nobody, or no answer. */
+export async function readAccountSession(): Promise<AccountSession> {
   try {
     const response = await fetch('/api/me', {
       method: 'GET',
@@ -88,11 +95,19 @@ export async function readCurrentStudent(): Promise<Student | null> {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
     })
-    if (!response.ok) return null
-    return await readStudent(response)
+    if (response.status === 401) return { state: 'out' }
+    if (!response.ok) return { state: 'down' }
+    const student = await readStudent(response)
+    if (!student) return { state: 'blank' }
+    return { state: 'in', student }
   } catch {
-    return null
+    return { state: 'down' }
   }
+}
+
+export async function readCurrentStudent(): Promise<Student | null> {
+  const session = await readAccountSession()
+  return session.state === 'in' ? session.student : null
 }
 
 export async function requestLogout(): Promise<boolean> {

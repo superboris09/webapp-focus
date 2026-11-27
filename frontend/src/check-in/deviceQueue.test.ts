@@ -39,13 +39,24 @@ function accountCopy(id: string, userId: string, note = 'from the phone'): Devic
 
 describe('phone copy body', () => {
   it('names a version on every device save, null when the check-in is new', () => {
-    const created = phoneCopyBody(checkIn({ id: 'new' }), null, '2026-11-18T15:00:00.000Z')
+    const created = phoneCopyBody(
+      checkIn({ id: 'new', updatedAt: VERSION }),
+      null,
+      '2026-11-18T15:00:00.000Z',
+      '2026-11-18T14:00:00.000Z',
+    )
     expect(created.baseUpdatedAt).toBeNull()
-    expect(created.updatedAt).toBe('2026-11-18T15:00:00.000Z')
+    expect(created.updatedAt).toBe('2026-11-18T14:00:00.000Z')
     expect(created.sentAt).toBe('2026-11-18T15:00:00.000Z')
 
-    const edited = phoneCopyBody(checkIn({ id: 'old', updatedAt: VERSION }), VERSION, '2026-11-18T17:00:00.000Z')
+    const edited = phoneCopyBody(
+      checkIn({ id: 'old', updatedAt: VERSION }),
+      VERSION,
+      '2026-11-18T17:00:00.000Z',
+      '2026-11-18T16:30:00.000Z',
+    )
     expect(edited.baseUpdatedAt).toBe(VERSION)
+    expect(edited.updatedAt).toBe('2026-11-18T16:30:00.000Z')
     expect(edited.sentAt).toBe('2026-11-18T17:00:00.000Z')
   })
 })
@@ -288,6 +299,40 @@ describe('check-in device queue', () => {
     expect(loadDeviceCopies(storage, GUEST_STORAGE_KEY)).toEqual([])
   })
 
+  it('parks a refusal it does not understand instead of retrying it', async () => {
+    const storage = memoryStorage()
+    writeDeviceCopies(storage, QUEUE_STORAGE_KEY, [accountCopy('odd', ADA)])
+    let calls = 0
+    await flushAccountCheckIns({
+      storage,
+      userId: ADA,
+      now: NOW,
+      sentAt: () => '2026-11-18T15:00:00.000Z',
+      newId: () => 'unused',
+      post: async () => {
+        calls += 1
+        return { ok: false, status: 409, code: 'something-else', item: null }
+      },
+    })
+    expect(calls).toBe(1)
+    const parked = loadDeviceCopies(storage, QUEUE_STORAGE_KEY)
+    expect(parked[0]?.status).toBe('parked')
+    expect(parked[0]?.park).toEqual({ reason: 'invalid' })
+    await flushAccountCheckIns({
+      storage,
+      userId: ADA,
+      now: NOW + 60_000,
+      sentAt: () => '2026-11-18T16:00:00.000Z',
+      newId: () => 'unused',
+      post: async () => {
+        calls += 1
+        return { ok: true, checkIn: checkIn({ id: 'odd', updatedAt: VERSION }) }
+      },
+    })
+    expect(calls).toBe(1)
+    expect(loadDeviceCopies(storage, QUEUE_STORAGE_KEY)[0]?.checkIn.note).toBe('from the phone')
+  })
+
   it('never treats a copy with no owner as the current account', async () => {
     const storage = memoryStorage()
     storage.setItem(
@@ -298,7 +343,10 @@ describe('check-in device queue', () => {
       GUEST_STORAGE_KEY,
       JSON.stringify([{ ...checkIn({ id: 'also-loose' }), deviceOwner: '' }]),
     )
-    expect(copiesToFlush(readDeviceCopies(storage.dump[QUEUE_STORAGE_KEY] ?? null), ADA, NOW)).toEqual([])
+    const unlabeled = readDeviceCopies(storage.dump[QUEUE_STORAGE_KEY] ?? null)
+    expect(unlabeled[0]?.owner).toEqual({ kind: 'legacy' })
+    expect(copiesToFlush(unlabeled, ADA, NOW)).toEqual([])
+    expect(copiesToImport(unlabeled, NOW).map((copy) => copy.checkIn.id)).toEqual(['loose'])
     expect(copiesToImport(readDeviceCopies(storage.dump[GUEST_STORAGE_KEY] ?? null), NOW)).toEqual([])
     const posted: string[] = []
     await flushAccountCheckIns({

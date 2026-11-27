@@ -46,12 +46,12 @@ export async function persistCheckIn(input: {
 
   if (input.mode !== 'student') {
     const known = knownBase(input.items, input.checkIn)
-    const stored = storeCopy(input.storage, deviceKey(input.mode), newDeviceCopy(input.checkIn, owner, known))
+    const stored = storeCopy(input.storage, deviceKey(input.mode), newDeviceCopy(input.checkIn, owner, known, new Date().toISOString()))
     if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
     return {
       ok: true,
       items: upsertCheckIn(
-        visibleCheckIns(input.storage, owner.kind === 'guest' ? 'guest' : owner.id),
+        visibleCheckIns(input.storage, owner.kind === 'account' ? owner.id : 'guest'),
         input.checkIn,
       ),
       where: 'device',
@@ -72,7 +72,7 @@ export async function persistCheckIn(input: {
   }
 
   const known = knownBase(input.items, input.checkIn)
-  const stored = storeCopy(input.storage, QUEUE_STORAGE_KEY, newDeviceCopy(input.checkIn, owner, known))
+  const stored = storeCopy(input.storage, QUEUE_STORAGE_KEY, newDeviceCopy(input.checkIn, owner, known, new Date().toISOString()))
   if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: ACCOUNT_SAVE_FAILED }
   return {
     ok: true,

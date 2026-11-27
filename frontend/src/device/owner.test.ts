@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { flushAccountCheckIns, persistCheckIn } from '../check-in/actions'
+import { QUEUE_STORAGE_KEY, loadDeviceCopies } from '../check-in/deviceQueue'
+import { GUEST_STORAGE_KEY } from '../check-in/model'
 import {
   accountOwner,
   belongsToAccount,
+  legacyOwner,
   mayExplicitlyImport,
   mayFlushTo,
   ownerForSave,
   ownerFromField,
+  ownerOnRecord,
   visibleTo,
 } from './owner'
 import { readPresence } from './presence'
@@ -42,8 +47,15 @@ describe('device owner', () => {
     expect(mayExplicitlyImport(null)).toBe(false)
     expect(visibleTo(null, ADA)).toBe(false)
     expect(visibleTo(null, 'guest')).toBe(false)
+    expect(ownerOnRecord({})).toEqual(legacyOwner())
+    expect(ownerOnRecord({ deviceOwner: '' })).toBeNull()
+    expect(visibleTo(legacyOwner(), 'guest')).toBe(true)
+    expect(visibleTo(legacyOwner(), ADA)).toBe(false)
+    expect(mayExplicitlyImport(legacyOwner())).toBe(true)
+    expect(mayFlushTo(legacyOwner(), ADA)).toBe(false)
     expect(accountOwner(null)).toBeNull()
     expect(accountOwner('guest')).toBeNull()
+    expect(accountOwner('legacy')).toBeNull()
   })
 
   it('shows and sends an account copy only to that account', () => {
@@ -93,7 +105,7 @@ describe('who is signed in', () => {
     globalThis.fetch = (async () => new Response(null, { status: 401 })) as typeof fetch
     try {
       await expect(readPresence(box)).resolves.toEqual({ mode: 'guest', userId: null })
-      expect(rememberedDeviceUser(box)).toBe(GRACE)
+      expect(rememberedDeviceUser(box)).toBeNull()
     } finally {
       globalThis.fetch = previous
     }
@@ -102,9 +114,72 @@ describe('who is signed in', () => {
       throw new Error('offline')
     }) as typeof fetch
     try {
-      await expect(readPresence(box)).resolves.toEqual({ mode: 'offline', userId: GRACE })
+      await expect(readPresence(box)).resolves.toEqual({ mode: 'offline', userId: null })
     } finally {
       globalThis.fetch = previous
     }
+  })
+
+  it('does not label a guest check-in with an account after sign-out, or send it when that account returns', async () => {
+    const box = storage()
+    rememberDeviceUser(box, ADA)
+    const previous = globalThis.fetch
+    globalThis.fetch = (async () => new Response(null, { status: 401 })) as typeof fetch
+    try {
+      await expect(readPresence(box)).resolves.toEqual({ mode: 'guest', userId: null })
+      expect(rememberedDeviceUser(box)).toBeNull()
+    } finally {
+      globalThis.fetch = previous
+    }
+
+    globalThis.fetch = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    let dropped: { mode: string; userId: string | null }
+    try {
+      dropped = await readPresence(box)
+    } finally {
+      globalThis.fetch = previous
+    }
+    expect(dropped).toEqual({ mode: 'offline', userId: null })
+
+    const offline = await persistCheckIn({
+      mode: 'offline',
+      userId: dropped.userId,
+      items: [],
+      checkIn: { id: 'offline-after', energy: 'low', mood: null, note: 'not Ada', createdAt: '2026-11-18T12:00:00.000Z' },
+      storage: box,
+      save: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(offline.ok).toBe(false)
+    expect(loadDeviceCopies(box, QUEUE_STORAGE_KEY)).toEqual([])
+
+    const saved = await persistCheckIn({
+      mode: 'guest',
+      userId: dropped.userId,
+      items: [],
+      checkIn: { id: 'guest-after', energy: 'okay', mood: null, note: 'still here', createdAt: '2026-11-18T12:05:00.000Z' },
+      storage: box,
+      save: async () => {
+        throw new Error('guests do not call the account')
+      },
+    })
+    expect(saved.ok).toBe(true)
+    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)[0]?.owner).toEqual({ kind: 'guest' })
+
+    const posted: string[] = []
+    await flushAccountCheckIns({
+      storage: box,
+      userId: ADA,
+      now: Date.parse('2026-11-18T15:00:00.000Z'),
+      sentAt: () => '2026-11-18T15:00:00.000Z',
+      newId: () => 'unused',
+      post: async (body) => {
+        posted.push(body.id)
+        return { ok: true, checkIn: { id: body.id, energy: 'okay', mood: null, note: null, createdAt: '2026-11-18T12:05:00.000Z' } }
+      },
+    })
+    expect(posted).toEqual([])
+    expect(loadDeviceCopies(box, GUEST_STORAGE_KEY)).toHaveLength(1)
   })
 })

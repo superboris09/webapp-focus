@@ -1,4 +1,4 @@
-import { ownerField, ownerFromField, sameOwner, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
+import { ownerField, ownerOnRecord, sameOwner, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
 import { GUEST_STORAGE_KEY, parseSettings, type Settings } from './model'
 import { parseClock, type RunClock } from './schedule'
 
@@ -54,7 +54,14 @@ export function writeGuestSettings(storage: SettingsStorage, settings: Settings,
       storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(settings))
       return { ok: true }
     }
-    const kept = readOwnedSettings(storage).filter((copy) => !sameOwner(copy.owner, owner))
+    const existing = readOwnedSettings(storage)
+    if (owner.kind === 'guest' && existing.some((copy) => copy.owner?.kind === 'legacy')) {
+      const kept = existing.filter((copy) => copy.owner?.kind !== 'legacy' && !sameOwner(copy.owner, owner))
+      const next = [...kept.map(storedSettings), { ...settings, deviceOwner: 'legacy' }]
+      storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
+      return { ok: true }
+    }
+    const kept = existing.filter((copy) => !sameOwner(copy.owner, owner))
     const next = [...kept.map(storedSettings), { ...settings, deviceOwner: ownerField(owner) }]
     storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
     return { ok: true }
@@ -147,7 +154,7 @@ function parseSettingsCopies(value: unknown): OwnedSettings[] {
       const settings = parseSettings(entry)
       if (!settings || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
       const record = entry as Record<string, unknown>
-      const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+      const owner = ownerOnRecord(record)
       copies.push({ settings, owner })
     }
     return copies
@@ -155,7 +162,7 @@ function parseSettingsCopies(value: unknown): OwnedSettings[] {
   const settings = parseSettings(value)
   if (!settings || !value || typeof value !== 'object' || Array.isArray(value)) return []
   const record = value as Record<string, unknown>
-  const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+  const owner = ownerOnRecord(record)
   return [{ settings, owner }]
 }
 

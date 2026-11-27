@@ -1,4 +1,4 @@
-import { mayExplicitlyImport, ownerField, ownerForSave, ownerFromField, sameOwner, type CopyOwner } from '../device/owner'
+import { mayExplicitlyImport, ownerField, ownerForSave, ownerOnRecord, sameOwner, type CopyOwner } from '../device/owner'
 import { saveReflection } from './client'
 import {
   readGuestReflection,
@@ -75,7 +75,7 @@ export async function importGuestReflections(
   const imported: string[] = []
   const failed: StoredReflection[] = []
   for (const item of items) {
-    const owner = Object.prototype.hasOwnProperty.call(item, 'deviceOwner') ? ownerFromField(item.deviceOwner) : null
+    const owner = ownerOnRecord(item)
     if (!mayExplicitlyImport(owner)) continue
     const saved = await save(item)
     if (saved.ok) imported.push(item.weekStart)
@@ -133,7 +133,15 @@ export function accountSaveBody(item: StoredReflection, timeZone: string) {
 }
 
 function upsertGuest(storage: ReflectionStorage, item: StoredReflection, owner: CopyOwner): boolean {
-  const kept = readOwned(storage).filter((entry) => !(entry.item.weekStart === item.weekStart && sameOwner(entry.owner, owner)))
+  const all = readOwned(storage)
+  const legacy = owner.kind === 'guest'
+    ? all.find((entry) => entry.owner?.kind === 'legacy' && entry.item.weekStart === item.weekStart)
+    : undefined
+  if (legacy) {
+    const kept = all.filter((entry) => entry !== legacy)
+    return writeOwned(storage, [...kept, { item, owner: legacy.owner }])
+  }
+  const kept = all.filter((entry) => !(entry.item.weekStart === item.weekStart && sameOwner(entry.owner, owner)))
   return writeOwned(storage, [...kept, { item, owner }])
 }
 

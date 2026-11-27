@@ -1,4 +1,4 @@
-import { ownerField, ownerFromField, sameOwner, type CopyOwner } from '../device/owner'
+import { ownerField, ownerFromField, ownerOnRecord, sameOwner, type CopyOwner } from '../device/owner'
 import {
   DRAFT_STORAGE_KEY,
   GUEST_STORAGE_KEY,
@@ -60,10 +60,17 @@ export function writeOwnedItems(
 ): { ok: true } | { ok: false } {
   try {
     const raw = storage.getItem(GUEST_STORAGE_KEY)
-    const kept = readOwnedItems(raw).filter((entry) => !sameOwner(entry.owner, owner))
+    const existing = readOwnedItems(raw)
+    const legacyIds = new Set(existing.filter((entry) => entry.owner?.kind === 'legacy').map((entry) => entry.item.id))
+    const kept = existing.filter((entry) => !sameOwner(entry.owner, owner))
+    const updatedLegacy = kept.map((entry) => {
+      if (entry.owner?.kind !== 'legacy' || owner.kind !== 'guest') return entry
+      const replacement = items.find((item) => item.id === entry.item.id)
+      return replacement ? { ...entry, item: replacement } : entry
+    })
     const next = [
-      ...kept.map(storedItem),
-      ...items.map((item) => ({ ...item, deviceOwner: ownerField(owner) })),
+      ...updatedLegacy.map(storedItem),
+      ...items.filter((item) => !legacyIds.has(item.id)).map((item) => ({ ...item, deviceOwner: ownerField(owner) })),
     ]
     storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
     return { ok: true }
@@ -137,7 +144,7 @@ function parseOwnedItem(value: unknown): OwnedBrainItem | null {
   const item = parseStoredItem(value)
   if (!item || !value || typeof value !== 'object' || Array.isArray(value)) return null
   const record = value as Record<string, unknown>
-  const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+  const owner = ownerOnRecord(record)
   return { item, owner }
 }
 

@@ -2,7 +2,7 @@ import {
   mayExplicitlyImport,
   mayFlushTo,
   ownerField,
-  ownerFromField,
+  ownerOnRecord,
   sameOwner,
   type CopyOwner,
 } from '../device/owner'
@@ -33,6 +33,8 @@ export type DeviceCopy = {
   checkIn: CheckIn
   owner: CopyOwner | null
   baseUpdatedAt: string | null
+  /** When this device last changed the words. This is not the account version. */
+  editedAt: string | null
   status: 'pending' | 'parked'
   park: ParkedCopy | null
   attempts: number
@@ -55,14 +57,19 @@ export type QueueStorage = {
  * It always names the account version it was based on. A create has no version yet, so that field is null.
  * sentAt is the time of this attempt, passed in by the caller so each try can read a fresh clock.
  */
-export function phoneCopyBody(checkIn: CheckIn, baseUpdatedAt: string | null, sentAt: string): PhoneCheckInBody {
+export function phoneCopyBody(
+  checkIn: CheckIn,
+  baseUpdatedAt: string | null,
+  sentAt: string,
+  editedAt: string | null,
+): PhoneCheckInBody {
   return {
     id: checkIn.id,
     energy: checkIn.energy,
     mood: checkIn.mood,
     note: checkIn.note,
     createdAt: checkIn.createdAt,
-    updatedAt: realTime(checkIn.updatedAt) ?? sentAt,
+    updatedAt: realTime(editedAt) ?? realTime(checkIn.createdAt) ?? sentAt,
     sentAt,
     baseUpdatedAt,
   }
@@ -191,11 +198,17 @@ export function upsertDeviceCopy(copies: readonly DeviceCopy[], next: DeviceCopy
   return [...copies.filter((copy) => !sameCopy(copy, next)), next]
 }
 
-export function newDeviceCopy(checkIn: CheckIn, owner: CopyOwner, baseUpdatedAt: string | null): DeviceCopy {
+export function newDeviceCopy(
+  checkIn: CheckIn,
+  owner: CopyOwner,
+  baseUpdatedAt: string | null,
+  editedAt: string | null = null,
+): DeviceCopy {
   return {
     checkIn,
     owner,
     baseUpdatedAt,
+    editedAt: realTime(editedAt) ?? realTime(checkIn.createdAt),
     status: 'pending',
     park: null,
     attempts: 0,
@@ -247,7 +260,7 @@ async function sendOne(
     post: (body: PhoneCheckInBody) => Promise<PhonePostResult>
   },
 ): Promise<{ saved: CheckIn | null; keep: DeviceCopy | null }> {
-  const first = await input.post(phoneCopyBody(copy.checkIn, copy.baseUpdatedAt, input.sentAt()))
+  const first = await input.post(phoneCopyBody(copy.checkIn, baseFor(copy), input.sentAt(), copy.editedAt))
   if (first.ok) return { saved: rememberBase(first.checkIn), keep: null }
   if (first.status === 409 && first.code === 'conflict' && !copy.conflictRetried) {
     const reissued: DeviceCopy = {
@@ -256,7 +269,7 @@ async function sendOne(
       baseUpdatedAt: null,
       conflictRetried: true,
     }
-    const second = await input.post(phoneCopyBody(reissued.checkIn, null, input.sentAt()))
+    const second = await input.post(phoneCopyBody(reissued.checkIn, null, input.sentAt(), reissued.editedAt))
     if (second.ok) return { saved: rememberBase(second.checkIn), keep: null }
     return { saved: null, keep: settleFailure(reissued, second, input.now) }
   }
@@ -271,7 +284,10 @@ function settleFailure(copy: DeviceCopy, result: Exclude<PhonePostResult, { ok: 
   if (result.status === 409 && result.code === 'conflict') {
     return { ...copy, status: 'parked', park: { reason: 'conflict' }, nextAttemptAt: null }
   }
-  if (result.status === 400 || (result.status >= 400 && result.status < 500 && result.status !== 401 && result.status !== 409)) {
+  if (result.status === 409) {
+    return { ...copy, status: 'parked', park: { reason: 'invalid' }, nextAttemptAt: null }
+  }
+  if (result.status === 400 || (result.status >= 400 && result.status < 500 && result.status !== 401)) {
     return { ...copy, status: 'parked', park: { reason: 'invalid' }, nextAttemptAt: null }
   }
   const attempts = copy.attempts + 1
@@ -289,7 +305,7 @@ function parseDeviceCopy(value: unknown): DeviceCopy | null {
   const record = value as Record<string, unknown>
   const checkIn = parseStoredCheckIn(record)
   if (!checkIn) return null
-  const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+  const owner = ownerOnRecord(record)
   const park = parsePark(record.park)
   const status = record.delivery === 'parked' || park ? 'parked' : 'pending'
   const attempts = typeof record.attempts === 'number' && Number.isFinite(record.attempts) && record.attempts > 0 ? Math.floor(record.attempts) : 0
@@ -298,6 +314,7 @@ function parseDeviceCopy(value: unknown): DeviceCopy | null {
     checkIn,
     owner,
     baseUpdatedAt: realTime(record.baseUpdatedAt),
+    editedAt: realTime(record.editedAt),
     status: status === 'parked' && !park ? 'parked' : status,
     park: park ?? (status === 'parked' ? { reason: 'invalid' } : null),
     attempts,
@@ -339,11 +356,17 @@ function parseStoredCheckIn(value: unknown): CheckIn | null {
   }
 }
 
+function baseFor(copy: DeviceCopy): string | null {
+  if (copy.owner?.kind === 'legacy') return null
+  return copy.baseUpdatedAt
+}
+
 function toStored(copy: DeviceCopy): Record<string, unknown> {
   return {
     ...copy.checkIn,
     deviceOwner: copy.owner ? ownerField(copy.owner) : null,
     baseUpdatedAt: copy.baseUpdatedAt,
+    editedAt: copy.editedAt,
     delivery: copy.status,
     park: copy.park,
     attempts: copy.attempts,

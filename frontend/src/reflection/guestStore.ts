@@ -1,4 +1,4 @@
-import { ownerField, ownerFromField, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
+import { ownerField, ownerFromField, ownerOnRecord, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
 import {
   DRAFT_STORAGE_KEY,
   GUEST_STORAGE_KEY,
@@ -44,7 +44,7 @@ export function readOwnedReflections(raw: string | null): OwnedReflection[] {
     const item = parseStored(entry)
     if (!item || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
     const record = entry as Record<string, unknown>
-    const owner = Object.prototype.hasOwnProperty.call(record, 'deviceOwner') ? ownerFromField(record.deviceOwner) : null
+    const owner = ownerOnRecord(record)
     items.push({ item, owner })
   }
   return items
@@ -103,7 +103,7 @@ export function writeDraft(
 ): { ok: true } | { ok: false } {
   try {
     const current = readDraftMap(storage)
-    const key = owner ? draftKey(owner.kind === 'guest' ? 'guest' : owner.id, weekStart) : weekStart
+    const key = owner ? draftKey(owner.kind === 'account' ? owner.id : owner.kind, weekStart) : weekStart
     current[key] = {
       wentWell: form.wentWell,
       wasHard: form.wasHard,
@@ -122,7 +122,7 @@ export function clearDraft(storage: ReflectionStorage, weekStart: string, owner?
   try {
     const current = readDraftMap(storage)
     delete current[weekStart]
-    if (owner) delete current[draftKey(owner.kind === 'guest' ? 'guest' : owner.id, weekStart)]
+    if (owner) delete current[draftKey(owner.kind === 'account' ? owner.id : owner.kind, weekStart)]
     if (Object.keys(current).length === 0) storage.removeItem(DRAFT_STORAGE_KEY)
     else storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(current))
     return { ok: true }

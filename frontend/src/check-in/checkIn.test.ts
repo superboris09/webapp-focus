@@ -285,9 +285,11 @@ describe('guest check-ins', () => {
     expect(result.remaining.map((copy) => copy.checkIn.id)).toEqual(['bad'])
     expect(result.remaining[0]?.park).toEqual({ reason: 'invalid' })
     expect(sent).toEqual([
-      expect.objectContaining({ id: 'good', baseUpdatedAt: null, sentAt: '2026-11-18T18:00:00.000Z', updatedAt: '2026-11-18T18:00:00.000Z' }),
+      expect.objectContaining({ id: 'good', baseUpdatedAt: null, sentAt: '2026-11-18T18:00:00.000Z' }),
       expect.objectContaining({ id: 'bad', baseUpdatedAt: null }),
     ])
+    const goodBody = sent[0] as { updatedAt: string }
+    expect(goodBody.updatedAt).not.toBe('2026-11-18T18:00:00.000Z')
     expect(readGuestCheckIns('{')).toEqual([])
     expect(readGuestCheckIns(JSON.stringify([{ id: 'x', energy: 'nope', createdAt: NOW }]))).toEqual([])
     expect(upsertCheckIn([bad], good).map((item) => item.id)).toEqual(['good', 'bad'])

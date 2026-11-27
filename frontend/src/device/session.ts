@@ -21,6 +21,14 @@ export function rememberDeviceUser(storage: DeviceStorage, userId: string): void
   }
 }
 
+export function forgetDeviceUser(storage: DeviceStorage): void {
+  try {
+    storage.removeItem(DEVICE_USER_KEY)
+  } catch {
+    /* a later read treats a missing key as nobody remembered */
+  }
+}
+
 export function rememberedDeviceUser(storage: DeviceStorage): string | null {
   try {
     const value = storage.getItem(DEVICE_USER_KEY)
