@@ -19,6 +19,7 @@ type CheckIn = {
   mood: string | null
   note: string | null
   createdAt: string
+  updatedAt: string
 }
 
 const directory = mkdtempSync(join(tmpdir(), 'webapp-check-in-'))
@@ -63,6 +64,8 @@ function checkIn(body: unknown): CheckIn {
   assert.equal(typeof item.id, 'string')
   assert.equal(typeof item.energy, 'string')
   assert.equal(typeof item.createdAt, 'string')
+  assert.equal(typeof item.updatedAt, 'string')
+  assert.equal(item.updatedAt.length > 0, true)
   return item as CheckIn
 }
 
@@ -181,6 +184,136 @@ describe('check-in http', { concurrency: false }, () => {
     const adaItems = itemsOf((await api('/api/check-ins', { cookie: ada })).body)
     assert.equal(adaItems.find((item) => item.id === id)?.note, 'ada only')
     assert.equal(adaItems.find((item) => item.id === id)?.energy, 'low')
+  })
+
+  it('returns the account copy when a phone edit is based on an older version', async () => {
+    const ada = await signup('check_changed', 'check-changed@example.com')
+    const id = '00000000-0000-4000-8000-00000000c301'
+    const created = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'first' }),
+    })
+    assert.equal(created.status, 201)
+    const first = checkIn(created.body)
+    const edited = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'okay', note: 'second' }),
+    })
+    assert.equal(edited.status, 200)
+    const second = checkIn(edited.body)
+
+    const stale = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'great', note: 'old phone', baseUpdatedAt: first.updatedAt }),
+    })
+    assert.equal(stale.status, 409)
+    assert.ok(stale.body && typeof stale.body === 'object')
+    const body = stale.body as { error?: unknown; message?: unknown; item?: unknown }
+    assert.equal(body.error, 'changed')
+    assert.equal(typeof body.message, 'string')
+    const item = checkIn(body.item)
+    assert.equal(item.note, 'second')
+    assert.equal(item.updatedAt, second.updatedAt)
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'second')
+
+    const missing = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'great', note: 'no version', baseUpdatedAt: null }),
+    })
+    assert.equal(missing.status, 409)
+    assert.ok(missing.body && typeof missing.body === 'object')
+    const missingBody = missing.body as { error?: unknown; item?: unknown }
+    assert.equal(missingBody.error, 'changed')
+    const missingItem = checkIn(missingBody.item)
+    assert.equal(missingItem.note, 'second')
+    assert.equal(missingItem.updatedAt, second.updatedAt)
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'second')
+
+    const invalid = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'great', note: 'bad version', baseUpdatedAt: 'yesterday' }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.deepEqual(invalid.body, { error: 'invalid_body', message: 'That check-in could not be saved.' })
+
+    const sameWords = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'okay', note: 'second', updatedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() }),
+    })
+    assert.equal(sameWords.status, 200)
+    assert.equal(checkIn(sameWords.body).note, 'second')
+    assert.equal(checkIn(sameWords.body).updatedAt, second.updatedAt)
+
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const byUpdatedAt = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'older text', updatedAt: hourAgo }),
+    })
+    assert.equal(byUpdatedAt.status, 409)
+    assert.equal((byUpdatedAt.body as { error?: unknown }).error, 'changed')
+    assert.equal(checkIn((byUpdatedAt.body as { item?: unknown }).item).note, 'second')
+
+    const bySentAt = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'sent only', sentAt: hourAgo }),
+    })
+    assert.equal(bySentAt.status, 409)
+    assert.equal((bySentAt.body as { error?: unknown }).error, 'changed')
+    assert.equal(checkIn((bySentAt.body as { item?: unknown }).item).note, 'second')
+
+    const badTime = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'bad stamp', updatedAt: 'not a time' }),
+    })
+    assert.equal(badTime.status, 400)
+    assert.deepEqual(badTime.body, { error: 'invalid_body', message: 'That check-in could not be saved.' })
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'second')
+
+    const freshId = '00000000-0000-4000-8000-00000000c303'
+    const createdFromPhone = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id: freshId, energy: 'great', note: 'new phone', updatedAt: hourAgo }),
+    })
+    assert.equal(createdFromPhone.status, 201)
+    assert.equal(checkIn(createdFromPhone.body).note, 'new phone')
+  })
+
+  it('does not reveal a check-in when a phone copy uses someone else’s id', async () => {
+    const ada = await signup('check_phone_owner', 'check-phone-owner@example.com')
+    const grace = await signup('check_phone_other', 'check-phone-other@example.com')
+    const id = '00000000-0000-4000-8000-00000000c302'
+    const created = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: ada,
+      body: JSON.stringify({ id, energy: 'low', note: 'ada only' }),
+    })
+    assert.equal(created.status, 201)
+    const stolen = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: grace,
+      body: JSON.stringify({
+        id,
+        energy: 'great',
+        note: 'mine',
+        baseUpdatedAt: checkIn(created.body).updatedAt,
+      }),
+    })
+    assert.equal(stolen.status, 409)
+    assert.deepEqual(stolen.body, {
+      error: 'conflict',
+      message: 'That check-in could not be saved. It is still here.',
+    })
+    assert.equal(itemsOf((await api('/api/check-ins', { cookie: ada })).body).find((row) => row.id === id)?.note, 'ada only')
   })
 
   it('rejects a missing energy, a mood off the list, a long note, and the wrong method', async () => {

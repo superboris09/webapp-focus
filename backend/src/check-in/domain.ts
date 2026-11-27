@@ -20,7 +20,6 @@ export type Mood = (typeof MOODS)[number]
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 const EARLIEST_MS = Date.parse('2000-01-01T00:00:00.000Z')
-const FUTURE_SKEW_MS = 5 * 60 * 1000
 
 export type SaveInput = {
   id: string | null
@@ -28,6 +27,17 @@ export type SaveInput = {
   mood: Mood | null
   note: string | null
   createdAt: string | null
+  /**
+   * True when the body includes baseUpdatedAt, including an explicit null.
+   * That marks a phone copy. A live save from the current app omits the field.
+   */
+  phoneCopy: boolean
+  /**
+   * The server updated_at this phone copy was based on.
+   * Null when the field was omitted, or when a phone copy has no version yet.
+   * A phone copy is applied only when this still matches the row.
+   */
+  baseUpdatedAt: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -52,17 +62,24 @@ export function parseNote(value: unknown): { ok: true; note: string | null } | {
   return { ok: true, note }
 }
 
-export function parseTimestamp(value: string, nowMs: number): string | null {
+/** A UTC timestamp in the form the server stores. A future value is still a valid time. */
+export function parseTimestamp(value: string): string | null {
   if (!TIMESTAMP_RE.test(value)) return null
   const parsed = Date.parse(value)
-  if (Number.isNaN(parsed) || parsed < EARLIEST_MS || parsed > nowMs + FUTURE_SKEW_MS) return null
+  if (Number.isNaN(parsed) || parsed < EARLIEST_MS) return null
   return new Date(parsed).toISOString()
 }
 
-export function parseSave(
-  body: unknown,
-  nowMs: number,
-): { ok: true; value: SaveInput } | { ok: false; message: string } {
+/**
+ * Cap a created time at the server clock.
+ * The result is normalised ISO-8601 UTC, so two values can be compared as text.
+ */
+export function clampToServerNow(ms: number, nowMs: number): string {
+  if (!Number.isFinite(ms) || ms > nowMs) return new Date(nowMs).toISOString()
+  return new Date(ms).toISOString()
+}
+
+export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok: false; message: string } {
   if (!isRecord(body)) return { ok: false, message: CHECK_IN_INVALID }
   if (!Object.hasOwn(body, 'energy') || !isEnergy(body.energy)) {
     return { ok: false, message: ENERGY_REQUIRED }
@@ -86,11 +103,53 @@ export function parseSave(
   let createdAt: string | null = null
   if (Object.hasOwn(body, 'createdAt') && body.createdAt !== null) {
     if (typeof body.createdAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
-    createdAt = parseTimestamp(body.createdAt, nowMs)
+    createdAt = parseTimestamp(body.createdAt)
     if (createdAt === null) return { ok: false, message: CHECK_IN_INVALID }
   }
 
-  return { ok: true, value: { id, energy: body.energy, mood, note: note.note, createdAt } }
+  const updatedAt = readCarriedTimestamp(body, 'updatedAt')
+  if (!updatedAt.ok) return updatedAt
+  const sentAt = readCarriedTimestamp(body, 'sentAt')
+  if (!sentAt.ok) return sentAt
+  const base = readBaseUpdatedAt(body)
+  if (!base.ok) return base
+
+  return {
+    ok: true,
+    value: {
+      id,
+      energy: body.energy,
+      mood,
+      note: note.note,
+      createdAt,
+      phoneCopy: base.phoneCopy || updatedAt.present || sentAt.present,
+      baseUpdatedAt: base.baseUpdatedAt,
+    },
+  }
+}
+
+/** A phone time marks a phone copy. A value that is not a real time is refused. */
+function readCarriedTimestamp(
+  body: Record<string, unknown>,
+  key: 'updatedAt' | 'sentAt',
+): { ok: true; present: boolean } | { ok: false; message: string } {
+  if (!Object.hasOwn(body, key)) return { ok: true, present: false }
+  if (body[key] === null) return { ok: true, present: true }
+  if (typeof body[key] !== 'string' || parseTimestamp(body[key]) === null) {
+    return { ok: false, message: CHECK_IN_INVALID }
+  }
+  return { ok: true, present: true }
+}
+
+function readBaseUpdatedAt(
+  body: Record<string, unknown>,
+): { ok: true; phoneCopy: boolean; baseUpdatedAt: string | null } | { ok: false; message: string } {
+  if (!Object.hasOwn(body, 'baseUpdatedAt')) return { ok: true, phoneCopy: false, baseUpdatedAt: null }
+  if (body.baseUpdatedAt === null) return { ok: true, phoneCopy: true, baseUpdatedAt: null }
+  if (typeof body.baseUpdatedAt !== 'string') return { ok: false, message: CHECK_IN_INVALID }
+  const parsed = parseTimestamp(body.baseUpdatedAt)
+  if (parsed === null) return { ok: false, message: CHECK_IN_INVALID }
+  return { ok: true, phoneCopy: true, baseUpdatedAt: parsed }
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
