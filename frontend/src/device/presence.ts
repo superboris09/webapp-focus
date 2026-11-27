@@ -34,6 +34,11 @@ export function completeLogout(storage: DeviceStorage): void {
   forgetDeviceUser(storage)
 }
 
+/** A page heard 401. The remembered account is cleared the same way on every screen. */
+export function noteSignedOut(storage: DeviceStorage): void {
+  forgetDeviceUser(storage)
+}
+
 export async function readPresence(storage: DeviceStorage): Promise<Presence> {
   const session = await readAccountSession()
   if (session.state === 'out') {

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { readPresence, viewerFor } from '../device/presence'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
-import { bringInSettings, importGuestSettings, persistSettings, settingsWaitingToImport } from './actions'
+import { bringInSettings, importGuestSettings, loadSettingsForImport, persistSettings, settingsWaitingToImport } from './actions'
 import { fetchSettings, saveSettings } from './client'
 import { clearGuestSettings, readExtendRequest, readGuestSettings, readOwnedSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
 import {
@@ -347,8 +347,12 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
             settingsWaiting
               ? () => {
                   void (async () => {
-                    const remote = await fetchSettings()
-                    if (!remote.ok) return
+                    const remote = await loadSettingsForImport(fetchSettings)
+                    if (!remote.ok) {
+                      setNotice('Those settings could not be brought in. They are still saved only on this device.')
+                      setSettingsWaiting(true)
+                      return
+                    }
                     const brought = await bringInSettings(localStorage, remote.settings, saveSettings)
                     setSettings(brought.settings)
                     setSettingsWaiting(brought.waiting)

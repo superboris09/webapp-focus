@@ -89,6 +89,25 @@ export async function bringInReflections(
   return result
 }
 
+/**
+ * Runs an import once per account. A failure is dropped from the cache so the next open can try again.
+ * A success stays cached so the same page does not send it twice.
+ */
+export function cachedImport(
+  cache: Map<string, Promise<string>>,
+  userId: string,
+  run: () => Promise<string>,
+): Promise<string> {
+  const existing = cache.get(userId)
+  if (existing) return existing
+  const promise = run().then((note) => {
+    if (note) cache.delete(userId)
+    return note
+  })
+  cache.set(userId, promise)
+  return promise
+}
+
 export async function importGuestReflections(
   items: readonly StoredReflection[],
   save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,

@@ -7,9 +7,26 @@ import {
   type BrainItem,
 } from './model'
 
+export type ThoughtPark =
+  | { reason: 'changed'; item: BrainItem }
+  | { reason: 'invalid' }
+  | { reason: 'conflict' }
+
+/** How an account copy saved on this device should be sent later. Edits remember the server time they were based on. */
+export type ThoughtDelivery = {
+  kind: 'create' | 'edit'
+  baseUpdatedAt: string | null
+  status: 'pending' | 'parked'
+  park: ThoughtPark | null
+  attempts: number
+  nextAttemptAt: string | null
+  conflictRetried: boolean
+}
+
 export type OwnedBrainItem = {
   item: BrainItem
   owner: CopyOwner | null
+  delivery: ThoughtDelivery
 }
 
 export type GuestStorage = {
@@ -145,11 +162,58 @@ function parseOwnedItem(value: unknown): OwnedBrainItem | null {
   if (!item || !value || typeof value !== 'object' || Array.isArray(value)) return null
   const record = value as Record<string, unknown>
   const owner = ownerOnRecord(record)
-  return { item, owner }
+  return { item, owner, delivery: deliveryFrom(record) }
 }
 
-function storedItem(entry: OwnedBrainItem): BrainItem & { deviceOwner: string | null } {
-  return { ...entry.item, deviceOwner: entry.owner ? ownerField(entry.owner) : null }
+function storedItem(entry: OwnedBrainItem): BrainItem & {
+  deviceOwner: string | null
+  syncKind: ThoughtDelivery['kind']
+  baseUpdatedAt: string | null
+  delivery: ThoughtDelivery['status']
+  park: ThoughtPark | null
+  attempts: number
+  nextAttemptAt: string | null
+  conflictRetried: boolean
+} {
+  return {
+    ...entry.item,
+    deviceOwner: entry.owner ? ownerField(entry.owner) : null,
+    syncKind: entry.delivery.kind,
+    baseUpdatedAt: entry.delivery.baseUpdatedAt,
+    delivery: entry.delivery.status,
+    park: entry.delivery.park,
+    attempts: entry.delivery.attempts,
+    nextAttemptAt: entry.delivery.nextAttemptAt,
+    conflictRetried: entry.delivery.conflictRetried,
+  }
+}
+
+function deliveryFrom(record: Record<string, unknown>): ThoughtDelivery {
+  const park = parsePark(record.park)
+  const status = record.delivery === 'parked' || park ? 'parked' : 'pending'
+  const attempts = typeof record.attempts === 'number' && record.attempts > 0 ? Math.floor(record.attempts) : 0
+  return {
+    kind: record.syncKind === 'edit' ? 'edit' : 'create',
+    baseUpdatedAt: typeof record.baseUpdatedAt === 'string' && record.baseUpdatedAt.length > 0 ? record.baseUpdatedAt : null,
+    status,
+    park: park ?? (status === 'parked' ? { reason: 'invalid' } : null),
+    attempts,
+    nextAttemptAt: typeof record.nextAttemptAt === 'string' && record.nextAttemptAt.length > 0 ? record.nextAttemptAt : null,
+    conflictRetried: record.conflictRetried === true,
+  }
+}
+
+function parsePark(value: unknown): ThoughtPark | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  if (record.reason === 'changed') {
+    const item = parseStoredItem(record.item)
+    if (!item) return null
+    return { reason: 'changed', item }
+  }
+  if (record.reason === 'conflict') return { reason: 'conflict' }
+  if (record.reason === 'invalid') return { reason: 'invalid' }
+  return null
 }
 
 function plainDraft(raw: string): string {

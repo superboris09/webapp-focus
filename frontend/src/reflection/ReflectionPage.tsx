@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
 import { visibleCheckIns } from '../check-in'
-import { ownerForSave, readPresence, viewerFor, type Viewer } from '../device'
-import { forgetDeviceUser } from '../device/session'
+import { noteSignedOut, ownerForSave, readPresence, viewerFor, type Viewer } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, bringInReflections, importableReflections, persistReflection, syncAccountReflections } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, syncAccountReflections } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -126,7 +125,7 @@ export default function ReflectionPage() {
       let shown = viewer
       if (!loaded.ok) {
         if (loaded.status === 401) {
-          forgetDeviceUser(localStorage)
+          noteSignedOut(localStorage)
           shown = 'guest'
           setMode('guest')
           userIdRef.current = null
@@ -710,14 +709,7 @@ function checkInsFromDevice(viewer: Viewer): CheckInFact[] {
 const importing = new Map<string, Promise<string>>()
 
 function ensureImported(timeZone: string, userId: string): Promise<string> {
-  const existing = importing.get(userId)
-  if (existing) return existing
-  const run = runImport(timeZone, userId).then((note) => {
-    if (note) importing.delete(userId)
-    return note
-  })
-  importing.set(userId, run)
-  return run
+  return cachedImport(importing, userId, () => runImport(timeZone, userId))
 }
 
 async function runImport(timeZone: string, userId: string): Promise<string> {

@@ -3,19 +3,17 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { mayExplicitlyImport, ownerForSave, type CopyOwner } from '../device/owner'
-import { readPresence } from '../device/presence'
+import { mayExplicitlyImport, noteSignedOut, ownerForSave, readPresence, viewerFor, type CopyOwner } from '../device'
 import { guestCopies, guestItems, importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
   listBrainItems,
+  postBrainCreate,
   updateBrainItem,
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
 } from './client'
-import { viewerFor } from '../device/presence'
-import { forgetDeviceUser } from '../device/session'
 import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
@@ -78,28 +76,32 @@ export default function BrainDumpPage() {
       const viewer = viewerFor(presence)
       const local = guestItems(localStorage, viewer)
       if (nextMode === 'student' && presence.userId) {
-        const synced = await syncAccountItems(localStorage, presence.userId, async (item) => {
-          const created = await createBrainItem({
-            id: item.id,
-            text: item.text,
-            bucket: item.bucket,
-            done: item.bucket === 'task' && item.done,
-            createdAt: item.createdAt,
-            ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
-          })
-          if (created.ok) return created
-          return updateBrainItem(item.id, { text: item.text, bucket: item.bucket, done: item.done })
-        })
-        if (!active) return
         const listed = await listBrainItems()
         if (!active) return
         if (listed.ok) {
+          const synced = await syncAccountItems({
+            storage: localStorage,
+            userId: presence.userId,
+            server: listed.items,
+            now: Date.now(),
+            newId: () => crypto.randomUUID(),
+            create: (item) =>
+              postBrainCreate({
+                id: item.id,
+                text: item.text,
+                bucket: item.bucket,
+                done: item.bucket === 'task' && item.done,
+                createdAt: item.createdAt,
+                ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
+              }),
+          })
+          if (!active) return
           setMode('student')
           setItems(mergePendingItems(listed.items, synced.pending))
           setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
           setLoadProblem('')
         } else if (listed.status === 401) {
-          forgetDeviceUser(localStorage)
+          noteSignedOut(localStorage)
           userIdRef.current = null
           ownerRef.current = ownerForSave('guest', null)
           setMode('guest')

@@ -148,7 +148,14 @@ describe('brain dump capture', () => {
         throw new Error('guest')
       },
     })
-    const synced = await syncAccountItems(storage, 'ada', async (entry) => ({ ok: true, item: entry }))
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(NOW),
+      newId: () => 'fresh',
+      create: async (entry) => ({ ok: true, item: entry }),
+    })
     expect(synced.savedIds).toEqual(['temp-1'])
     const left = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
     expect(left.map((entry) => entry.item.id)).toEqual(['guest-keep'])
@@ -168,12 +175,122 @@ describe('brain dump capture', () => {
     })
     expect(graces.ok).toBe(true)
     const sent: string[] = []
-    await syncAccountItems(storage, 'ada', async (entry) => {
-      sent.push(entry.id)
-      return { ok: true, item: entry }
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(NOW),
+      newId: () => 'fresh',
+      create: async (entry) => {
+        sent.push(entry.id)
+        return { ok: true, item: entry }
+      },
     })
     expect(sent).toEqual([])
     expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).some((entry) => entry.item.id === 'grace-1')).toBe(true)
+  })
+
+  it('parks a phone edit when the account already has a newer one, and does not send it', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    const edited = await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    expect(edited.ok).toBe(true)
+    const calls: string[] = []
+    const synced = await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [{ ...server, text: 'account words', updatedAt: '2026-11-18T22:00:00.000Z' }],
+      now: Date.parse(LATER),
+      newId: () => 'should-not-run',
+      create: async (entry) => {
+        calls.push(entry.id)
+        return { ok: true, item: entry }
+      },
+    })
+    expect(calls).toEqual([])
+    expect(synced.pending).toEqual([])
+    const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)[0]
+    expect(parked?.delivery.status).toBe('parked')
+    expect(parked?.delivery.park).toEqual({
+      reason: 'changed',
+      item: { ...server, text: 'account words', updatedAt: '2026-11-18T22:00:00.000Z' },
+    })
+    expect(parked?.item.bucket).toBe('note')
+  })
+
+  it('parks a bad create, a missing one, and a foreign id after one new-id retry', async () => {
+    const storage = memoryStorage()
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'bad',
+      now: NOW,
+      id: 'bad',
+      storage,
+      create: async () => ({ ok: false, message: 'no' }),
+    })
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'missing',
+      now: NOW,
+      id: 'missing',
+      storage,
+      create: async () => ({ ok: false, message: 'no' }),
+    })
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'taken',
+      now: NOW,
+      id: 'taken',
+      storage,
+      create: async () => ({ ok: false, message: 'no' }),
+    })
+    const seen: string[] = []
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(NOW),
+      newId: () => 'fresh-id',
+      create: async (entry) => {
+        seen.push(entry.id)
+        if (entry.id === 'bad') return { ok: false, status: 400, code: 'invalid_body' }
+        if (entry.id === 'missing') return { ok: false, status: 404, code: 'not_found' }
+        return { ok: false, status: 409, code: 'conflict' }
+      },
+    })
+    expect(seen.sort()).toEqual(['bad', 'fresh-id', 'missing', 'taken'])
+    const parked = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(parked.find((entry) => entry.item.text === 'bad')?.delivery.park).toEqual({ reason: 'invalid' })
+    expect(parked.find((entry) => entry.item.text === 'missing')?.delivery.park).toEqual({ reason: 'invalid' })
+    expect(parked.find((entry) => entry.item.id === 'fresh-id')?.delivery.park).toEqual({ reason: 'conflict' })
+    const again: string[] = []
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(LATER),
+      newId: () => 'again',
+      create: async (entry) => {
+        again.push(entry.id)
+        return { ok: true, item: entry }
+      },
+    })
+    expect(again).toEqual([])
   })
 })
 

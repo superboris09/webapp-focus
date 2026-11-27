@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { bringInSettings, importGuestSettings, persistSettings, settingsWaitingToImport } from './actions'
+import { bringInSettings, importGuestSettings, loadSettingsForImport, persistSettings, settingsWaitingToImport } from './actions'
 import { memoryStorage, readGuestSettings, writeGuestSettings } from './guestStore'
 import {
   DEFAULT_SETTINGS,
@@ -390,5 +390,19 @@ describe('transition settings', () => {
     expect(brought.settings.sound).toBe(true)
     expect(brought.waiting).toBe(false)
     expect(readGuestSettings(storage, 'guest')).toBeNull()
+  })
+
+  it('tries the account again when the first read fails, and keeps the copy when both fail', async () => {
+    let calls = 0
+    const recovered = await loadSettingsForImport(async () => {
+      calls += 1
+      if (calls === 1) return { ok: false as const }
+      return { ok: true as const, settings: DEFAULT_SETTINGS }
+    })
+    expect(recovered.ok).toBe(true)
+    expect(calls).toBe(2)
+
+    const down = await loadSettingsForImport(async () => ({ ok: false as const }))
+    expect(down.ok).toBe(false)
   })
 })

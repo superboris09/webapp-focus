@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
-import { applyHeaderSession, completeLogout } from '../device/presence'
+import { applyHeaderSession, completeLogout } from '../device'
 import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 

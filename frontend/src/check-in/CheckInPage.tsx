@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
 import { listBrainItems } from '../brain-dump/client'
-import { forgetDeviceUser } from '../device/session'
-import { readPresence, viewerFor } from '../device/presence'
+import { noteSignedOut, readPresence, viewerFor } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
@@ -104,7 +103,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           nextItems = listed.items
           guests = pendingGuestCount(localStorage, Date.now())
         } else if (listed.status === 401) {
-          forgetDeviceUser(localStorage)
+          noteSignedOut(localStorage)
           resolved = 'guest'
           userIdRef.current = null
           nextItems = visibleCheckIns(localStorage, 'guest')

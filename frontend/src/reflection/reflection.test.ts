@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, bringInReflections, importGuestReflections, persistReflection } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importGuestReflections, persistReflection } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -194,6 +194,28 @@ describe('reflection form', () => {
     expect(seen.sort()).toEqual(['2026-11-09', '2026-11-16'])
     expect(brought.imported).toEqual(['2026-11-16'])
     expect(readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null).map((item) => item.weekStart)).toEqual(['2026-11-09'])
+  })
+
+  it('drops a failed reflection import from the cache so the next open can try again', async () => {
+    const cache = new Map<string, Promise<string>>()
+    let calls = 0
+    const failed = await cachedImport(cache, 'ada', async () => {
+      calls += 1
+      return 'Some reflections saved on this device are still waiting to join your account.'
+    })
+    expect(failed.length).toBeGreaterThan(0)
+    expect(cache.has('ada')).toBe(false)
+    await cachedImport(cache, 'ada', async () => {
+      calls += 1
+      return ''
+    })
+    const again = cachedImport(cache, 'ada', async () => {
+      calls += 1
+      return ''
+    })
+    await again
+    expect(calls).toBe(2)
+    expect(cache.has('ada')).toBe(true)
   })
 
   it('keeps the typed reflection when the account cannot be reached', async () => {

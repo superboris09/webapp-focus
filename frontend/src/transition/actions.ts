@@ -34,6 +34,15 @@ export async function persistSettings(input: {
   return { ok: true, settings: stamped, label: storageLabel(input.mode) }
 }
 
+/** Tries the account once, and once more if that try does not answer. The waiting copy stays either way. */
+export async function loadSettingsForImport<T extends { ok: boolean }>(
+  read: () => Promise<T>,
+): Promise<T> {
+  const first = await read()
+  if (first.ok) return first
+  return read()
+}
+
 export function settingsWaitingToImport(storage: SettingsStorage): boolean {
   return readOwnedSettings(storage).some((copy) => mayExplicitlyImport(copy.owner))
 }
