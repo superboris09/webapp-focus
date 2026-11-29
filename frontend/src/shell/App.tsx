@@ -21,6 +21,7 @@ import TodayPage from '../timetable/TodayPage'
 import ProgressPage from '../timetable/ProgressPage'
 import TimetableWorkspace from '../timetable/planning/TimetableWorkspace'
 import PlanningSettingsPage from '../timetable/planning/PlanningSettingsPage'
+import StudyPage from '../study/StudyPage'
 
 // Load the presentation page and its animation dependencies only on the home route.
 const IntroPage = lazy(() => import('../public/IntroPage'))
@@ -48,6 +49,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/study" element={<StudyPage />} />
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
         <Route path="/signup" element={<SignupPage />} />

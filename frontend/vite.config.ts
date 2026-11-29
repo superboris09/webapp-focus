@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { ocrAssets } from './ocrAssets'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), ocrAssets()],
   build: {
     manifest: true,
     rollupOptions: {

@@ -16,13 +16,16 @@
     "@fontsource/source-sans-3": "^5.2.5",
     "@react-three/fiber": "^9.8.2",
     "@shadergradient/react": "^2.4.20",
+    "@tesseract.js-data/deu": "1.0.0",
     "framer-motion": "^14.7.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.2",
+    "tesseract.js": "7.0.0",
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@types/node": "22.15.21",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@types/three": "^0.186.0",

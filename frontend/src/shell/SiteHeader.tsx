@@ -111,6 +111,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
           Timetable
         </Link>
+        <Link className="text-link" to="/study" aria-current={pathname === '/study' ? 'page' : undefined}>
+          Studium
+        </Link>
         {student ? (
           <>
             <span className="header-student">
