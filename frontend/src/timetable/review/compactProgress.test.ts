@@ -32,6 +32,9 @@ describe('Integrierte kompakte Fortschrittsansicht', () => {
         expect(html).toContain('review-module-browser')
         expect(html).not.toContain('review-module-details')
         expect(html).not.toContain('review-missing')
+        expect(html).toContain('<details><summary>Ausführliche Statistik:')
+        expect(html).not.toContain('<details open')
+        expect(html.indexOf('progress-summary')).toBeLessThan(html.indexOf('review-module-browser'))
       }
       expect(c.data).toEqual(before); expect(c.storage.setItem).not.toHaveBeenCalled()
     } finally { vi.useRealTimers() }

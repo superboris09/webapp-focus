@@ -29,6 +29,11 @@ describe('Einzelrückmeldungen über den unveränderten Session-Service', () => 
     expect(html.match(/type="radio"/g)).toHaveLength(4)
     for (const text of ['Einheit 1 von 3', 'Überspringen', 'Zurück', 'Speichern und weiter', 'Geplant:', '09:00–10:00']) expect(html).toContain(text)
     expect(html).not.toContain('Ursprünglich geplant:')
+    const actions = html.match(/<div class="session-save-actions"[\s\S]*?<\/div>/)?.[0] ?? ''
+    for (const label of ['Zurück', 'Überspringen', 'Speichern und weiter']) expect(actions).toContain(label)
+    expect(actions).toContain('type="submit"')
+    expect(actions).toContain('type="button"')
+    expect(html.match(/>Überspringen<\/button>/g)).toHaveLength(1)
     expect(c.data).toEqual(before); expect(c.storage.setItem).not.toHaveBeenCalled()
   })
   it.each(['completed', 'partial', 'skipped', 'changed'] as const)('speichert nur die bestätigte Einheit mit %s und erhält V3 und Historie', async outcome => {

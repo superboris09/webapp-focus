@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useModules } from '../../modules/useModules'
 import type { LearningBlock } from '../learning-blocks/types'
 import { ActivityRevisionConflictError } from '../learning-activity/errors'
@@ -12,9 +12,9 @@ import { dateInZone } from './time'
 import './sessions.css'
 import { displayDate } from '../learning-blocks/calendar'
 
-export default function SessionForm({ block, existing, timeZone = browserTimeZone(), onSaved, onCancel, focused = false, active = true, submitLabel, showCancel = true }: {
+export default function SessionForm({ block, existing, timeZone = browserTimeZone(), onSaved, onCancel, focused = false, active = true, submitLabel, showCancel = true, navigation }: {
   block?: LearningBlock; existing?: StudySession; timeZone?: string; onSaved: () => void; onCancel: () => void
-  focused?: boolean; active?: boolean; submitLabel?: string; showCancel?: boolean
+  focused?: boolean; active?: boolean; submitLabel?: string; showCancel?: boolean; navigation?: ReactNode
 }) {
   const { modules, hasLoaded: modulesLoaded, isLoading: modulesLoading, error: moduleError } = useModules()
   const activity = useSessionActivities()
@@ -73,7 +73,7 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
     while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement }
     input?.focus()
   }
-  return <section className="learning-block-panel session-editor" aria-labelledby={`${prefix}-title`}>
+  return <section className={`learning-block-panel session-editor${focused ? ' session-editor-focused' : ''}`} aria-labelledby={`${prefix}-title`}>
     <h3 id={`${prefix}-title`} ref={heading} tabIndex={-1}>{base ? 'Rückmeldung korrigieren' : planned ? 'Lerneinheit rückmelden' : 'Spontanes Lernen erfassen'}</h3>
     {planned && !focused && <PlannedSummary planned={planned} modules={modules} />}
     {!focused && <p>Trage nur tatsächlich geleistete Lernzeit ein. Eine Rückmeldung verändert weder das Wochenziel noch den geschätzten Modulfortschritt.</p>}
@@ -134,8 +134,11 @@ export default function SessionForm({ block, existing, timeZone = browserTimeZon
           <label htmlFor={`${prefix}-note`}>{planned ? 'Kurze Notiz' : 'Lernziel oder Notiz'} (optional, höchstens 1000 Zeichen)</label>
           <textarea id={`${prefix}-note`} rows={3} maxLength={1000} value={draft.note} onChange={event => change({ note: event.target.value })} />
         </details>
-        <button type="submit" disabled={!!planned && !draft.outcome || conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : submitLabel ?? (base ? 'Korrektur speichern' : 'Rückmeldung speichern')}</button>
       </fieldset>
+      <div className={focused ? 'session-save-actions' : 'module-actions'} aria-label="Rückmeldung abschließen">
+        {navigation}
+        <button type="submit" disabled={busy || !!planned && !draft.outcome || conflict || (review && !reviewed) || !activity.hasLoaded || !modulesLoaded || modulesLoading || !!moduleError}>{busy ? 'Wird gespeichert …' : submitLabel ?? (base ? 'Korrektur speichern' : 'Rückmeldung speichern')}</button>
+      </div>
       {showCancel && <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>}
     </form>
   </section>

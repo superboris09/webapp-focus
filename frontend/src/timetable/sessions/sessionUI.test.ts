@@ -183,6 +183,22 @@ describe('Session entry view models and persistence workflow', () => {
 })
 
 describe('Session rendering in timetable, history and entry form', () => {
+  it('keeps the selected history summary concise and all original versions closed', async () => {
+    const { render, modules } = await setup()
+    const original = session(), corrected = { ...original, revision: 2, allocations: [allocation(1, { minutes: 25 })] }
+    const history = [{ session: original, documentRevision: 1 }, { session: corrected, documentRevision: 2 }]
+    const before = JSON.stringify(history)
+    const html = render(createElement(SessionHistoryDetails, { session: corrected, history, modules: modules.getSnapshot().modules, onClose() {} }))
+    const summary = html.slice(0, html.indexOf('<h4>'))
+    expect(summary).toContain('25 Minuten')
+    expect(summary).not.toContain('Ursprünglich geplant:')
+    expect(summary).not.toContain('Keine Einschätzung')
+    expect(html).toContain('40 → 25')
+    expect(html.match(/<details>/g)).toHaveLength(2)
+    expect(html).not.toMatch(/<details[^>]*\sopen/)
+    expect(html).toContain('documentRevision')
+    expect(JSON.stringify(history)).toBe(before)
+  })
   it('zeigt eine begrenzte, eingeklappte Historie und behält alle gespeicherten Einheiten und Fassungen', async () => {
     const { service, store, render, data } = await setup()
     for (let index = 0; index < 7; index++) {

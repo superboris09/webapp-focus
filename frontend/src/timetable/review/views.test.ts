@@ -26,8 +26,9 @@ describe('Inline weekly review', () => {
     const { props, render } = setup(), input = reportInput(); input.document.weeklyGoalSnapshots = []
     props.report = weeklyReport(input); props.recommendation = recommendCarryover({ report: input, nextWeek: nextInput() })
     const html = render()
-    expect(html).toContain('Referenzziel unbekannt')
-    expect(html).not.toContain('% des Zeitreferenzziels')
+    expect(html).toContain('Für diese Woche wurde kein Ziel festgehalten')
+    expect(html).not.toContain('Referenzziel unbekannt')
+    expect(html).not.toContain('% des dokumentierten Zeitziels')
     expect(html).not.toContain('Wochenziele ab jetzt festhalten')
     expect(html).not.toContain('Vorschlag für nächste Woche ansehen')
   })

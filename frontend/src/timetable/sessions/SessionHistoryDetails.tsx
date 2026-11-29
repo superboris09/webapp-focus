@@ -13,7 +13,7 @@ export default function SessionHistoryDetails({ session, history, modules, timeZ
   const revisions = history.filter(entry => entry.session.id === session.id).sort((a, b) => a.session.revision - b.session.revision)
   return <section className="history-record-details" aria-label="Details und Korrekturhistorie">
     <h3 ref={heading} tabIndex={-1}>Details zur Lerneinheit</h3>
-    <SessionSummary session={session} modules={modules} />
+    <SessionSummary session={session} modules={modules} concise />
     <h4>Korrekturhistorie · {session.revision} {session.revision === 1 ? 'Fassung' : 'Fassungen'}</h4>
     <p>Frühere Fassungen zählen nicht zusätzlich zur Lernzeit.</p>
     <ol className="revision-changes">{revisions.map((entry, index) => <li key={entry.session.revision}>

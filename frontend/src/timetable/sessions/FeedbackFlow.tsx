@@ -23,7 +23,15 @@ export default function FeedbackFlow({ blocks, onClose }: { blocks: readonly Que
   const sources = [...(activity.document?.blocks ?? []), ...(activity.document?.archivedBlocks.map(entry => entry.block) ?? [])]
   const existing = records.find(session => session.kind === 'planned' && session.planned.blockId === currentId)
   const completed = state.ids.filter(id => records.some(session => session.kind === 'planned' && session.planned.blockId === id)).length
-  useEffect(() => { heading.current?.focus() }, [state.index])
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => { heading.current?.focus(); heading.current?.scrollIntoView?.({ block: 'start' }) })
+    return () => cancelAnimationFrame(frame)
+  }, [state.index])
+  const navigation = <>
+    <button type="button" className="planning-secondary" disabled={busy || state.index === 0} onClick={() => { setSuccess(''); dispatch({ type: 'back' }) }}>Zurück</button>
+    {current && <button type="button" className="planning-secondary" disabled={busy} onClick={() => { setSuccess(''); dispatch({ type: existing ? 'next' : 'skip' }) }}>{existing ? 'Weiter' : 'Überspringen'}</button>}
+  </>
+  const editing = !!current && (sources.some(block => block.id === currentId) || !!existing) && (!state.savedIds.includes(currentId) || correcting.includes(currentId))
   return <section className="feedback-flow" aria-label="Rückmeldungen einzeln bearbeiten">
     {success && <FeedbackMessage kind="success">{success}</FeedbackMessage>}
     {activity.error && <FeedbackMessage kind="error">{activity.error.message}</FeedbackMessage>}
@@ -45,15 +53,14 @@ export default function FeedbackFlow({ blocks, onClose }: { blocks: readonly Que
       if ((!block && !saved) || state.savedIds.includes(id) && !correcting.includes(id)) return null
       return <div key={id} hidden={id !== currentId}>
         <SessionForm key={`${id}/${state.savedIds.includes(id) ? 'correction' : 'initial'}`} focused active={id === currentId}
-          block={block} existing={saved} timeZone={entry.timeZone ?? browserTimeZone()} showCancel={false}
+          block={block} existing={saved} timeZone={entry.timeZone ?? browserTimeZone()} showCancel={false} navigation={id === currentId ? navigation : undefined}
           submitLabel={state.index === state.ids.length - 1 ? 'Rückmeldung speichern' : 'Speichern und weiter'} onCancel={onClose} onSaved={() => {
             setCorrecting(value => value.filter(value => value !== id)); setSuccess('Rückmeldung gespeichert.'); dispatch({ type: 'saved', id })
           }} />
       </div>
     })}
     <div className="module-actions">
-      <button type="button" disabled={busy || state.index === 0} onClick={() => { setSuccess(''); dispatch({ type: 'back' }) }}>Zurück</button>
-      {current && <button type="button" disabled={busy} onClick={() => { setSuccess(''); dispatch({ type: existing ? 'next' : 'skip' }) }}>{existing ? 'Weiter' : 'Überspringen'}</button>}
+      {!editing && navigation}
       <button type="button" className="planning-secondary" disabled={busy} onClick={onClose}>Zur Übersicht</button>
     </div>
     {current && <p className="session-hint">Überspringen lässt die Rückmeldung offen. Es bedeutet nicht „Nicht gelernt“.</p>}

@@ -39,8 +39,8 @@ export default function WeeklyReviewPanel({ report, recommendation, preview, bus
     {report.state === 'current' && <button type="button" disabled={busy} onClick={onPrevious}>Letzte Woche auswerten</button>}
     <details className="review-explanation"><summary>Wie diese Auswertung entsteht</summary>
       <p>Geleistete Minuten bestätigen nicht automatisch fachliche Zielerreichung. Fehlende Rückmeldungen gelten weder als erledigt noch als ausgefallen.</p>
-      {!report.snapshot ? <p><strong>Referenzziel unbekannt.</strong> Heutige Ziele werden nicht rückwirkend als historische Ziele verwendet.</p>
-        : <p>Zielreferenz festgehalten am {new Date(report.snapshot.createdAt).toLocaleString('de-DE', { timeZone: report.timeZone })}{report.referenceCapturedDuringWeek ? ' – während dieser Woche, nicht rückwirkend zum Wochenbeginn.' : '.'}</p>}
+      {!report.snapshot ? <p>Für diese Woche wurde kein Ziel festgehalten. Ein Zielvergleich ist deshalb nicht möglich.</p>
+        : <p>Wochenziel festgehalten am {new Date(report.snapshot.createdAt).toLocaleString('de-DE', { timeZone: report.timeZone })}{report.referenceCapturedDuringWeek ? ' – während dieser Woche, nicht rückwirkend zum Wochenbeginn.' : '.'}</p>}
       {[...new Set(report.warnings)].filter(warning => report.snapshot || !warning.startsWith('Referenzziel unbekannt.')).map((warning, index) => <p key={index} className="session-hint">{warning}</p>)}
     </details>
     {focused && report.missingFeedbackCount > 0 && <p><Link to="/timetable/progress?view=feedback">Offene Rückmeldungen bearbeiten ({report.missingFeedbackCount} in dieser Woche)</Link></p>}
@@ -55,7 +55,7 @@ export default function WeeklyReviewPanel({ report, recommendation, preview, bus
     </details>)}
     </details>}
 
-    {recommendation && report.state === 'completed' && !confirmed && <div className="review-recommendation">
+    {recommendation && report.snapshot && report.state === 'completed' && !confirmed && <div className="review-recommendation">
       <h3>Für die folgende Woche</h3>
       {!preview && recommendation.targets.length > 0 && <><strong className="focus-badge">Empfehlung · noch nicht bestätigt</strong><p>Du kannst einen Teil des Rückstands als zusätzliches Wochenziel prüfen. Dein Kalender bleibt dabei unverändert.</p>
         <button type="button" disabled={busy || !ready} onClick={onOpen}>Vorschlag für nächste Woche ansehen</button></>}
