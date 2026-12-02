@@ -379,8 +379,10 @@ describe('transition settings', () => {
       },
     )
     expect(kept.imported).toBe(false)
-    expect(settingsWaitingToImport(storage)).toBe(true)
+    expect(kept.waiting).toBe(false)
+    expect(readGuestSettings(storage, 'guest')).toBeNull()
 
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T12:00:00.000Z' })
     const brought = await bringInSettings(
       storage,
       { ...DEFAULT_SETTINGS, stored: false, updatedAt: null },
@@ -390,6 +392,12 @@ describe('transition settings', () => {
     expect(brought.settings.sound).toBe(true)
     expect(brought.waiting).toBe(false)
     expect(readGuestSettings(storage, 'guest')).toBeNull()
+
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T15:00:00.000Z' })
+    const refused = await bringInSettings(storage, { ...DEFAULT_SETTINGS, stored: false, updatedAt: null }, async () => ({ ok: false }))
+    expect(refused.imported).toBe(false)
+    expect(refused.waiting).toBe(true)
+    expect(readGuestSettings(storage, 'guest')?.sound).toBe(true)
   })
 
   it('tries the account again when the first read fails, and keeps the copy when both fail', async () => {

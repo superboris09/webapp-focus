@@ -58,8 +58,8 @@ export async function bringInSettings(
   for (const copy of readOwnedSettings(storage)) {
     if (!mayExplicitlyImport(copy.owner) || !copy.owner) continue
     const result = await importGuestSettings(copy.settings, current, save)
+    if (!result.keepGuest) clearGuestSettings(storage, copy.owner)
     if (!result.imported) continue
-    clearGuestSettings(storage, copy.owner)
     current = { ...result.settings, stored: true }
     imported = true
   }

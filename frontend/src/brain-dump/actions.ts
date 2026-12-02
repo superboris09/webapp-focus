@@ -9,6 +9,7 @@ import {
   editThought,
   removeThought,
   setTaskDone,
+  parseThoughtText,
   sortThought,
   type BrainItem,
   type Bucket,
@@ -62,7 +63,7 @@ export async function persistCapture(input: {
     }
     return captured
   }
-  forgetAccountItem(input.storage, input.userId ?? null, input.id)
+  forgetAccountItem(input.storage, input.userId ?? null, input.id, true)
   return {
     ok: true,
     item: saved.item,
@@ -95,16 +96,19 @@ export async function persistSort(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, sorted.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
     }
     return sorted
   }
   const shown = settlePartialSave(input.storage, input.userId ?? null, saved.item, 'bucket', seen, sorted.previous.bucket)
+  if (!shown.ok) {
+    return { ok: false, message: DEVICE_SAVE_FAILED, items: input.items.map((item) => (item.id === input.id ? shown.item : item)) }
+  }
   return {
     ok: true,
-    item: shown,
+    item: shown.item,
     previous: sorted.previous,
-    items: sorted.items.map((item) => (item.id === input.id ? shown : item)),
+    items: sorted.items.map((item) => (item.id === input.id ? shown.item : item)),
   }
 }
 
@@ -130,7 +134,7 @@ export async function persistEdit(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, edited.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
     }
     return edited
   }
@@ -142,10 +146,13 @@ export async function persistEdit(input: {
     seen,
     input.items.find((entry) => entry.id === input.id)?.text ?? edited.item.text,
   )
+  if (!shown.ok) {
+    return { ok: false, message: DEVICE_SAVE_FAILED, items: edited.items.map((item) => (item.id === input.id ? shown.item : item)) }
+  }
   return {
     ok: true,
-    item: shown,
-    items: edited.items.map((item) => (item.id === input.id ? shown : item)),
+    item: shown.item,
+    items: edited.items.map((item) => (item.id === input.id ? shown.item : item)),
   }
 }
 
@@ -171,7 +178,7 @@ export async function persistDone(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, next.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
     }
     return next
   }
@@ -183,10 +190,13 @@ export async function persistDone(input: {
     seen,
     input.items.find((entry) => entry.id === input.id)?.done ?? input.done,
   )
+  if (!shown.ok) {
+    return { ok: false, message: DEVICE_SAVE_FAILED, items: next.items.map((item) => (item.id === input.id ? shown.item : item)) }
+  }
   return {
     ok: true,
-    item: shown,
-    items: next.items.map((item) => (item.id === input.id ? shown : item)),
+    item: shown.item,
+    items: next.items.map((item) => (item.id === input.id ? shown.item : item)),
   }
 }
 
@@ -209,7 +219,7 @@ export async function persistDelete(input: {
   }
   const removed = await input.remove(input.id)
   if (!removed.ok) return { ok: false, message: removed.message || UPDATE_KEPT, items: [...input.items] }
-  forgetAccountItem(input.storage, input.userId ?? null, input.id)
+  forgetAccountItem(input.storage, input.userId ?? null, input.id, true)
   return { ok: true, items: next }
 }
 
@@ -273,31 +283,61 @@ export async function syncAccountItems(input: {
 }): Promise<{ savedIds: string[]; pending: BrainItem[] }> {
   const mine = readOwnedItems(input.storage.getItem(GUEST_STORAGE_KEY)).filter((copy) => belongsToAccount(copy.owner, input.userId))
   const savedIds: string[] = []
-  const removed = new Set<string>()
   const pending: BrainItem[] = []
-  const settled = new Map<string, OwnedBrainItem>()
+  const settled = new Map<string, { drop: boolean; keep: OwnedBrainItem | null }>()
   for (const copy of mine) {
     const outcome = await settleThought(copy, input)
-    if (outcome.savedId) {
-      savedIds.push(outcome.savedId)
-      removed.add(copy.item.id)
-    }
-    if (outcome.keep) {
-      settled.set(copy.item.id, outcome.keep)
-      if (showWhileWaiting(outcome.keep, input.server)) pending.push(outcome.keep.item)
-    }
+    settled.set(copyKey(copy), { drop: Boolean(outcome.savedId), keep: outcome.keep })
+    if (outcome.savedId) savedIds.push(outcome.savedId)
+    if (outcome.keep && showWhileWaiting(outcome.keep, input.server)) pending.push(outcome.keep.item)
   }
   const kept = readOwnedItems(input.storage.getItem(GUEST_STORAGE_KEY)).flatMap((copy) => {
     if (!belongsToAccount(copy.owner, input.userId)) return [copy]
-    if (removed.has(copy.item.id)) return []
-    return [settled.get(copy.item.id) ?? copy]
+    const outcome = settled.get(copyKey(copy))
+    if (!outcome) return [copy]
+    if (outcome.drop) return []
+    return [outcome.keep ?? copy]
   })
   writeAllOwnedItems(input.storage, kept)
   return { savedIds, pending }
 }
 
+/** The list from before a sync is stale once a copy was saved. Read the account again. */
+export async function itemsAfterSync(
+  listed: readonly BrainItem[],
+  savedIds: readonly string[],
+  refetch: () => Promise<{ ok: true; items: BrainItem[] } | { ok: false }>,
+): Promise<BrainItem[]> {
+  if (savedIds.length === 0) return [...listed]
+  const again = await refetch()
+  return again.ok ? again.items : [...listed]
+}
+
 export function thoughtsNeedingChoice(copies: readonly OwnedBrainItem[]): number {
   return copies.filter((copy) => copy.delivery.status === 'parked').length
+}
+
+export function parkedCopies(storage: GuestStorage, viewer: Viewer): OwnedBrainItem[] {
+  return guestCopies(storage).filter((copy) => visibleTo(copy.owner, viewer) && copy.delivery.status === 'parked')
+}
+
+/** What to show for a parked copy. A conflict keeps the account words beside the device words. */
+export function parkedRows(copies: readonly OwnedBrainItem[]): ParkedRow[] {
+  return copies
+    .filter((copy) => copy.delivery.status === 'parked')
+    .map((copy) => ({
+      id: copy.item.id,
+      deviceText: copy.item.text,
+      accountText: copy.delivery.park?.reason === 'changed' ? copy.delivery.park.item.text : null,
+      canRetry: copy.delivery.kind === 'create',
+    }))
+}
+
+export type ParkedRow = {
+  id: string
+  deviceText: string
+  accountText: string | null
+  canRetry: boolean
 }
 
 function showWhileWaiting(copy: OwnedBrainItem, server: readonly BrainItem[]): boolean {
@@ -340,21 +380,33 @@ function rememberAccountItem(
     return false
   }
   const existing = readOwnedItems(raw)
-  const prior = existing.find((copy) => copy.item.id === item.id && belongsToAccount(copy.owner, userId))
-  if (prior?.delivery.status === 'parked') return false
+  const mine = existing.filter((copy) => copy.item.id === item.id && belongsToAccount(copy.owner, userId))
+  const prior = mine.find((copy) => copy.delivery.status !== 'parked')
+  const base = baseUpdatedAt ?? serverVersionSeen(mine)
   const delivery: ThoughtDelivery = prior?.delivery.kind === 'create'
     ? { ...prior.delivery, status: 'pending', park: null, nextAttemptAt: null }
     : {
         kind,
-        baseUpdatedAt: kind === 'edit' ? baseUpdatedAt : null,
+        baseUpdatedAt: kind === 'edit' ? base : null,
         status: 'pending',
         park: null,
         attempts: 0,
         nextAttemptAt: null,
         conflictRetried: false,
       }
-  const others = existing.filter((copy) => !(copy.item.id === item.id && belongsToAccount(copy.owner, userId)))
+  const others = existing.filter((copy) => {
+    if (!(copy.item.id === item.id && belongsToAccount(copy.owner, userId))) return true
+    return copy.delivery.status === 'parked'
+  })
   return writeAllOwnedItems(storage, [...others, { item, owner, delivery }]).ok
+}
+
+function serverVersionSeen(copies: readonly OwnedBrainItem[]): string | null {
+  for (const copy of copies) {
+    const park = copy.delivery.park
+    if (park?.reason === 'changed') return park.item.updatedAt
+  }
+  return null
 }
 
 type SentField = 'text' | 'bucket' | 'done'
@@ -372,21 +424,24 @@ function settlePartialSave(
   sent: SentField,
   seen: OwnedBrainItem | null,
   priorField: string | boolean,
-): BrainItem {
-  if (!accountOwner(userId)) return saved
+): { ok: true; item: BrainItem } | { ok: false; item: BrainItem } {
+  if (!accountOwner(userId)) return { ok: true, item: saved }
   const current = accountCopy(storage, userId, saved.id)
-  if (!current) return saved
+  if (!current) return { ok: true, item: saved }
   // A parked copy is waiting for a choice. This edit keeps the account's version and must not fold the parked words back in.
-  if (current.delivery.status === 'parked' || seen?.delivery.status === 'parked') return saved
+  if (current.delivery.status === 'parked' || seen?.delivery.status === 'parked') return { ok: true, item: saved }
   const fieldMoved = seen ? current.item[sent] !== seen.item[sent] : current.item[sent] !== priorField
   const kept = mergeUnsent(current.item, saved, fieldMoved ? null : sent)
   if (sameContent(current.item, saved) || (!fieldMoved && sameContent(kept, saved))) {
-    forgetAccountItem(storage, userId, saved.id)
-    return saved
+    if (!forgetAccountItem(storage, userId, saved.id, false)) return { ok: false, item: saved }
+    return { ok: true, item: saved }
   }
   const owner = accountOwner(userId)
-  if (!owner) return kept
-  const others = readStored(storage).filter((copy) => !(copy.item.id === saved.id && belongsToAccount(copy.owner, userId)))
+  if (!owner) return { ok: false, item: saved }
+  const others = readStored(storage).filter((copy) => {
+    if (!(copy.item.id === saved.id && belongsToAccount(copy.owner, userId))) return true
+    return copy.delivery.status === 'parked'
+  })
   const delivery: ThoughtDelivery = {
     kind: 'edit',
     baseUpdatedAt: saved.updatedAt,
@@ -396,8 +451,8 @@ function settlePartialSave(
     nextAttemptAt: null,
     conflictRetried: false,
   }
-  writeAllOwnedItems(storage, [...others, { item: kept, owner, delivery }])
-  return kept
+  if (!writeAllOwnedItems(storage, [...others, { item: kept, owner, delivery }]).ok) return { ok: false, item: saved }
+  return { ok: true, item: kept }
 }
 
 function mergeUnsent(copy: BrainItem, saved: BrainItem, sent: SentField | null): BrainItem {
@@ -422,7 +477,81 @@ function sameContent(left: BrainItem, right: BrainItem): boolean {
 
 function accountCopy(storage: GuestStorage, userId: string | null, id: string): OwnedBrainItem | null {
   if (!accountOwner(userId)) return null
-  return readStored(storage).find((copy) => copy.item.id === id && belongsToAccount(copy.owner, userId)) ?? null
+  const matches = readStored(storage).filter((copy) => copy.item.id === id && belongsToAccount(copy.owner, userId))
+  return matches.find((copy) => copy.delivery.status !== 'parked') ?? matches[0] ?? null
+}
+
+function copyKey(copy: OwnedBrainItem): string {
+  const park = copy.delivery.park
+  const parkKey = park?.reason === 'changed' ? `changed:${park.item.updatedAt}` : (park?.reason ?? '')
+  return [copy.item.id, copy.delivery.status, copy.delivery.kind, copy.delivery.baseUpdatedAt ?? '', copy.item.text, parkKey].join('|')
+}
+
+export function discardParkedCopy(storage: GuestStorage, userId: string | null, id: string): boolean {
+  if (!accountOwner(userId)) return false
+  const existing = readStored(storage)
+  const next = existing.filter(
+    (copy) => !(copy.item.id === id && belongsToAccount(copy.owner, userId) && copy.delivery.status === 'parked'),
+  )
+  if (next.length === existing.length) return true
+  return writeAllOwnedItems(storage, next).ok
+}
+
+export function reviseParkedCreate(
+  storage: GuestStorage,
+  userId: string | null,
+  id: string,
+  text: string,
+): { ok: true } | { ok: false; message: string } {
+  const parsed = parseThoughtText(text)
+  if (!parsed.ok) return { ok: false, message: parsed.message }
+  if (!accountOwner(userId)) return { ok: false, message: UPDATE_KEPT }
+  const existing = readStored(storage)
+  let found = false
+  const next = existing.map((copy) => {
+    if (!(copy.item.id === id && belongsToAccount(copy.owner, userId) && copy.delivery.status === 'parked' && copy.delivery.kind === 'create')) {
+      return copy
+    }
+    found = true
+    return { ...copy, item: { ...copy.item, text: parsed.text } }
+  })
+  if (!found) return { ok: false, message: UPDATE_KEPT }
+  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: DEVICE_SAVE_FAILED }
+  return { ok: true }
+}
+
+export async function retryParkedCreate(
+  storage: GuestStorage,
+  userId: string | null,
+  id: string,
+  create: (item: BrainItem) => Promise<ThoughtPost>,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!accountOwner(userId)) return { ok: false, message: UPDATE_KEPT }
+  const existing = readStored(storage)
+  const copy = existing.find(
+    (entry) => entry.item.id === id && belongsToAccount(entry.owner, userId) && entry.delivery.status === 'parked' && entry.delivery.kind === 'create',
+  )
+  if (!copy) return { ok: false, message: UPDATE_KEPT }
+  const result = await create(copy.item)
+  if (!result.ok) return { ok: false, message: UPDATE_KEPT }
+  const same = result.item.text === copy.item.text && result.item.bucket === copy.item.bucket && result.item.done === copy.item.done
+  const next = same
+    ? existing.filter((entry) => entry !== copy)
+    : existing.map((entry) =>
+        entry === copy
+          ? {
+              ...entry,
+              delivery: {
+                ...entry.delivery,
+                status: 'parked' as const,
+                park: { reason: 'changed' as const, item: result.item },
+                nextAttemptAt: null,
+              },
+            }
+          : entry,
+      )
+  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: DEVICE_SAVE_FAILED }
+  return { ok: true }
 }
 
 function readStored(storage: GuestStorage): OwnedBrainItem[] {
@@ -434,7 +563,7 @@ function readStored(storage: GuestStorage): OwnedBrainItem[] {
 }
 
 /** A later save reached the account, so this account's older copy of that thought is no longer waiting. */
-function forgetAccountItem(storage: GuestStorage, userId: string | null, id: string): boolean {
+function forgetAccountItem(storage: GuestStorage, userId: string | null, id: string, includeParked: boolean): boolean {
   if (!accountOwner(userId)) return false
   let raw: string | null = null
   try {
@@ -443,7 +572,11 @@ function forgetAccountItem(storage: GuestStorage, userId: string | null, id: str
     return false
   }
   const existing = readOwnedItems(raw)
-  const others = existing.filter((copy) => !(copy.item.id === id && belongsToAccount(copy.owner, userId)))
+  const others = existing.filter((copy) => {
+    if (!(copy.item.id === id && belongsToAccount(copy.owner, userId))) return true
+    if (!includeParked && copy.delivery.status === 'parked') return true
+    return false
+  })
   if (others.length === existing.length) return true
   return writeAllOwnedItems(storage, others).ok
 }

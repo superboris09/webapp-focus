@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { importGuestItems, mergePendingItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
+import { importGuestItems, itemsAfterSync, mergePendingItems, parkedRows, persistCapture, persistDelete, persistDone, persistEdit, persistSort, syncAccountItems, thoughtsNeedingChoice } from './actions'
 import { memoryStorage, readDraft, readGuestItems, readOwnedItems, writeDraft, writeGuestItems } from './guestStore'
 import {
   CAPTURE_KEPT,
+  UPDATE_KEPT,
   GUEST_STORAGE_KEY,
   GUEST_STORAGE_LABEL,
   MAX_TEXT_LENGTH,
@@ -310,6 +311,131 @@ describe('brain dump capture', () => {
     })
     expect(sent).toEqual([])
     expect(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null).find((entry) => entry.item.id === 'one')?.delivery.status).toBe('parked')
+    const shown = parkedRows(readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null))
+    expect(shown).toEqual([{ id: 'one', deviceText: 'buy oat milk', accountText: 'account words', canRetry: false }])
+  })
+
+  it('stores an offline edit beside a parked copy, against the account version', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    await persistSort({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      bucket: 'note',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'The server could not be reached. Nothing was lost.' }),
+    })
+    const accountAt = '2026-11-18T22:00:00.000Z'
+    const account = item({ id: 'one', text: 'account words', updatedAt: accountAt })
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [account],
+      now: Date.parse(LATER),
+      newId: () => 'unused',
+      create: async () => {
+        throw new Error('a parked edit is not created')
+      },
+      update: async () => {
+        throw new Error('a newer account copy is not patched')
+      },
+    })
+    const edited = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [account],
+      id: 'one',
+      text: 'account words, kept',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'The server could not be reached. Nothing was lost.' }),
+    })
+    expect(edited.ok).toBe(true)
+    const copies = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    const parked = copies.find((entry) => entry.delivery.status === 'parked')
+    const pending = copies.find((entry) => entry.delivery.status === 'pending')
+    expect(parked?.item).toMatchObject({ text: 'buy oat milk', bucket: 'note' })
+    expect(pending?.item.text).toBe('account words, kept')
+    expect(pending?.delivery).toMatchObject({ kind: 'edit', baseUpdatedAt: accountAt })
+    expect(parkedRows(copies)).toEqual([{ id: 'one', deviceText: 'buy oat milk', accountText: 'account words', canRetry: false }])
+
+    const blocked = memoryStorage()
+    blocked.setItem(GUEST_STORAGE_KEY, storage.dump[GUEST_STORAGE_KEY] ?? '')
+    blocked.setItem = () => {
+      throw new Error('full')
+    }
+    const failed = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [account],
+      id: 'one',
+      text: 'cannot store this',
+      now: LATER,
+      storage: blocked,
+      update: async () => ({ ok: false, message: 'The server could not be reached. Nothing was lost.' }),
+    })
+    expect(failed.ok).toBe(false)
+    if (failed.ok) return
+    expect(failed.message).toBe(UPDATE_KEPT)
+    expect(failed.message).not.toContain('Nothing was lost')
+    expect(failed.items).toEqual([account])
+  })
+
+  it('reads the account again after a sync saved something', async () => {
+    const listed = [item({ id: 'one', text: 'old' })]
+    let reads = 0
+    const unchanged = await itemsAfterSync(listed, [], async () => {
+      reads += 1
+      return { ok: true, items: [] }
+    })
+    expect(reads).toBe(0)
+    expect(unchanged).toEqual(listed)
+    const saved = item({ id: 'one', text: 'from the account', updatedAt: LATER })
+    const fresh = await itemsAfterSync(listed, ['one'], async () => {
+      reads += 1
+      return { ok: true, items: [saved] }
+    })
+    expect(reads).toBe(1)
+    expect(fresh).toEqual([saved])
+    const kept = await itemsAfterSync(listed, ['one'], async () => ({ ok: false }))
+    expect(kept).toEqual(listed)
+  })
+
+  it('says a saved edit was not stored when the browser cannot write the leftover copy', async () => {
+    const storage = memoryStorage()
+    const server = item({ id: 'one', text: 'buy oat milk', updatedAt: NOW })
+    await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'buy oat milk and bread',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: false, message: 'offline' }),
+    })
+    storage.setItem = () => {
+      throw new Error('full')
+    }
+    storage.removeItem = () => {
+      throw new Error('full')
+    }
+    const failed = await persistEdit({
+      mode: 'student',
+      userId: 'ada',
+      items: [server],
+      id: 'one',
+      text: 'buy oat milk and bread',
+      now: LATER,
+      storage,
+      update: async () => ({ ok: true, item: { ...server, text: 'buy oat milk and bread', updatedAt: LATER } }),
+    })
+    expect(failed.ok).toBe(false)
+    if (failed.ok) return
+    expect(failed.message).toBe('This browser could not store that thought. It is still in the box.')
   })
 
   it('parks a bad create, a missing one, and a foreign id after one new-id retry', async () => {
