@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
-import { readMode } from '../brain-dump/client'
-import { guestCheckIns } from '../check-in/actions'
+import { visibleCheckIns } from '../check-in'
+import { noteSignedOut, ownerForSave, readPresence, viewerFor, type Viewer } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, guestReflections, persistReflection } from './actions'
-import { importGuestReflections } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, syncAccountReflections } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -22,7 +21,7 @@ import {
   type ReflectionView,
   type WeekSummary,
 } from './domain'
-import { clearDraft, readDraft, readGuestReflection, writeDraft, writeGuestReflections } from './guestStore'
+import { clearDraft, readDraft, readGuestReflection, writeDraft } from './guestStore'
 import { performancePreview } from './performancePreview'
 import {
   ACCOUNT_STORAGE_LABEL,
@@ -67,13 +66,14 @@ export default function ReflectionPage() {
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<'student' | 'guest' | 'offline'>('guest')
   const [summary, setSummary] = useState<WeekSummary | null>(null)
-  const [form, setForm] = useState<FormFields>(() =>
-    chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(readGuestReflection(localStorage, weekStart)), true),
-  )
+  const [form, setForm] = useState<FormFields>({ wentWell: '', wasHard: '', tryNext: '', focusTaskIds: [] })
+  const userIdRef = useRef<string | null>(null)
   const [problem, setProblem] = useState('')
   const [status, setStatus] = useState('')
   const [draftProblem, setDraftProblem] = useState('')
   const [importNote, setImportNote] = useState('')
+  const [guestCount, setGuestCount] = useState(0)
+  const importingGuest = useRef(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -95,39 +95,41 @@ export default function ReflectionPage() {
     setPhase('loading')
     setProblem('')
     setStatus('')
-    const draft = readDraft(localStorage, weekStart)
-    const guest = readGuestReflection(localStorage, weekStart)
-    if (!dirty.current) {
-      setForm(chooseForm(draft, null, formFromReflection(guest), true))
-      setSaved(false)
-    }
-
     void (async () => {
-      const [nextMode, focus] = await Promise.all([readMode(), visitFocus()])
+      const [presence, focus] = await Promise.all([readPresence(localStorage), visitFocus()])
       if (!active || token !== generation.current) return
+      const nextMode = presence.mode
+      userIdRef.current = presence.userId
+      const viewer: Viewer = viewerFor(presence)
       const notesReason = nextMode === 'guest' ? 'guest' : 'unavailable'
-      const local = buildLocal(weekStart, timeZone, notesReason, focus)
-      if (nextMode !== 'student') {
-        setMode(nextMode)
+      const local = buildLocal(weekStart, timeZone, notesReason, focus, viewer)
+      if (nextMode !== 'student' || !presence.userId) {
+        setMode(nextMode === 'student' ? 'offline' : nextMode)
         setSummary(local)
         if (!dirty.current) {
-          const device = readGuestReflection(localStorage, weekStart)
-          setForm(chooseForm(readDraft(localStorage, weekStart), null, formFromReflection(device), true))
-          setSaved(device !== null && readDraft(localStorage, weekStart) === null)
+          const device = readGuestReflection(localStorage, weekStart, viewer)
+          const draft = readDraft(localStorage, weekStart, viewer)
+          setForm(chooseForm(draft, null, formFromReflection(device), true))
+          setSaved(device !== null && draft === null)
         }
         setPhase('ready')
         return
       }
 
-      const note = await ensureImported(timeZone)
+      const note = await ensureImported(timeZone, presence.userId)
       if (!active || token !== generation.current) return
       if (note) setImportNote(note)
+      setGuestCount(importableReflections(localStorage).length)
       const loaded = await fetchWeek(weekStart, timeZone)
       if (!active || token !== generation.current) return
+      let shown = viewer
       if (!loaded.ok) {
         if (loaded.status === 401) {
+          noteSignedOut(localStorage)
+          shown = 'guest'
           setMode('guest')
-          setSummary(buildLocal(weekStart, timeZone, 'guest', focus))
+          userIdRef.current = null
+          setSummary(buildLocal(weekStart, timeZone, 'guest', focus, 'guest'))
         } else {
           setMode('offline')
           setSummary(local)
@@ -140,13 +142,14 @@ export default function ReflectionPage() {
       }
       if (!dirty.current && token === generation.current) {
         const serverForm = loaded.ok ? formFromReflection(loaded.summary.reflection) : null
-        const device = readGuestReflection(localStorage, weekStart)
+        const device = readGuestReflection(localStorage, weekStart, shown)
+        const draft = readDraft(localStorage, weekStart, shown)
         const deviceForm = formFromReflection(device)
         const deviceIsNewer = Boolean(
           device && loaded.ok && loaded.summary.reflection && device.updatedAt > loaded.summary.reflection.updatedAt,
         )
-        setForm(chooseForm(readDraft(localStorage, weekStart), serverForm, deviceForm, deviceIsNewer || !loaded.ok))
-        setSaved(Boolean(serverForm) && readDraft(localStorage, weekStart) === null && !(device && deviceIsNewer))
+        setForm(chooseForm(draft, serverForm, deviceForm, deviceIsNewer || !loaded.ok))
+        setSaved(Boolean(serverForm) && draft === null && !(device && deviceIsNewer))
       }
       if (active) setPhase('ready')
     })()
@@ -161,7 +164,8 @@ export default function ReflectionPage() {
     formRef.current = next
     setForm(next)
     setSaved(false)
-    const wrote = writeDraft(localStorage, weekStart, next)
+    const owner = ownerForSave(mode, userIdRef.current)
+    const wrote = owner ? writeDraft(localStorage, weekStart, next, owner) : { ok: false as const }
     setDraftProblem(wrote.ok ? '' : DRAFT_FAILED)
   }
 
@@ -180,6 +184,7 @@ export default function ReflectionPage() {
       form: snapshot,
       storage: localStorage,
       nowIso: new Date().toISOString(),
+      userId: userIdRef.current,
     })
     setSaving(false)
     if (!result.ok) {
@@ -191,7 +196,7 @@ export default function ReflectionPage() {
       setSaved(false)
       return
     }
-    clearDraft(localStorage, weekStart)
+    clearDraft(localStorage, weekStart, ownerForSave(mode, userIdRef.current))
     dirty.current = false
     setStatus(result.message)
     setSaved(true)
@@ -215,6 +220,27 @@ export default function ReflectionPage() {
           }
         : currentSummary,
     )
+  }
+
+  const onImportReflections = async () => {
+    if (importingGuest.current) return
+    importingGuest.current = true
+    setProblem('')
+    try {
+      const result = await bringInReflections(localStorage, async (item) => {
+        const saved = await saveReflection(accountSaveBody(item, timeZone))
+        return saved.ok ? { ok: true } : { ok: false }
+      })
+      setGuestCount(result.failed.length)
+      if (result.failed.length > 0) {
+        setProblem('Some reflections could not be brought in. They are still saved only on this device.')
+      } else {
+        setImportNote('')
+        setStatus('Those reflections are now on your account.')
+      }
+    } finally {
+      importingGuest.current = false
+    }
   }
 
   const tasks = taskChoices(summary, form.focusTaskIds)
@@ -252,6 +278,14 @@ export default function ReflectionPage() {
           </p>
         ) : null}
         {importNote ? <p className="reflection-note">{importNote}</p> : null}
+        {mode === 'student' && guestCount > 0 ? (
+          <div className="reflection-note">
+            <p>There are reflections saved only on this device.</p>
+            <button type="button" className="button button-solid" onClick={() => void onImportReflections()}>
+              Bring them into my account
+            </button>
+          </div>
+        ) : null}
         {phase === 'loading' && !summary ? <p aria-live="polite">Loading this week.</p> : null}
         {summary ? <WeekSections summary={summary} /> : null}
         <PerformanceBlock />
@@ -602,10 +636,11 @@ function buildLocal(
   timeZone: string,
   notesReason: 'guest' | 'unavailable',
   focus: FocusFact[],
+  viewer: Viewer,
 ): WeekSummary | null {
   const week = weekWindow(weekStart, timeZone)
   if (!week) return null
-  const guest = readGuestReflection(localStorage, weekStart)
+  const guest = readGuestReflection(localStorage, weekStart, viewer)
   const reflection: ReflectionView | null = guest
     ? {
         weekStart: guest.weekStart,
@@ -621,8 +656,8 @@ function buildLocal(
     week,
     {
       focus,
-      brain: brainFromDevice(),
-      checkIns: checkInsFromDevice(),
+      brain: brainFromDevice(viewer),
+      checkIns: checkInsFromDevice(viewer),
       notes: [],
     },
     reflection,
@@ -650,8 +685,8 @@ async function visitFocus(): Promise<FocusFact[]> {
   }
 }
 
-function brainFromDevice(): BrainFact[] {
-  return guestItems(localStorage).map((item) => ({
+function brainFromDevice(viewer: Viewer): BrainFact[] {
+  return guestItems(localStorage, viewer).map((item) => ({
     id: item.id,
     text: item.text,
     bucket: item.bucket,
@@ -661,8 +696,8 @@ function brainFromDevice(): BrainFact[] {
   }))
 }
 
-function checkInsFromDevice(): CheckInFact[] {
-  return guestCheckIns(localStorage).map((item) => ({
+function checkInsFromDevice(viewer: Viewer): CheckInFact[] {
+  return visibleCheckIns(localStorage, viewer).map((item) => ({
     id: item.id,
     energy: item.energy,
     mood: item.mood,
@@ -671,22 +706,18 @@ function checkInsFromDevice(): CheckInFact[] {
   }))
 }
 
-let importing: Promise<string> | null = null
+const importing = new Map<string, Promise<string>>()
 
-function ensureImported(timeZone: string): Promise<string> {
-  if (!importing) importing = runImport(timeZone)
-  return importing
+function ensureImported(timeZone: string, userId: string): Promise<string> {
+  return cachedImport(importing, userId, () => runImport(timeZone, userId))
 }
 
-async function runImport(timeZone: string): Promise<string> {
-  const local = guestReflections(localStorage)
-  if (local.length === 0) return ''
-  const result = await importGuestReflections(local, async (item) => {
+async function runImport(timeZone: string, userId: string): Promise<string> {
+  const result = await syncAccountReflections(localStorage, userId, async (item) => {
     const saved = await saveReflection(accountSaveBody(item, timeZone))
     return saved.ok ? { ok: true } : { ok: false }
   })
-  const written = writeGuestReflections(localStorage, result.failed)
-  if (!written.ok || result.failed.length > 0) {
+  if (result.failed.length > 0) {
     return 'Some reflections saved on this device are still waiting to join your account.'
   }
   return ''

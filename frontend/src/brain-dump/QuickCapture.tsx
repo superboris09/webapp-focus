@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKey } from 'react'
 import { Link } from 'react-router-dom'
+import { ownerForSave, readPresence, viewerFor, type CopyOwner } from '../device'
 import { guestItems, persistCapture } from './actions'
-import { createBrainItem, notifyBrainDumpChanged, notifyBrainDumpDraft, readMode } from './client'
+import { createBrainItem, notifyBrainDumpChanged, notifyBrainDumpDraft } from './client'
 import { readDraft, writeDraft } from './guestStore'
 import { CAPTURE_KEPT, draftAfterSuccess, parseThoughtText, storageLabel, type Mode } from './model'
 import { isBrainDumpShortcut, shortcutFromEvent } from './shortcut'
@@ -20,6 +21,8 @@ export default function QuickCapture() {
   const openRef = useRef(false)
   const textRef = useRef('')
   const saving = useRef(false)
+  const ownerRef = useRef<CopyOwner | null>(null)
+  const userIdRef = useRef<string | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -59,8 +62,14 @@ export default function QuickCapture() {
   useEffect(() => {
     if (!open) return
     let active = true
-    void readMode().then((next) => {
-      if (active) setMode(next)
+    void readPresence(localStorage).then((presence) => {
+      if (!active) return
+      userIdRef.current = presence.userId
+      ownerRef.current = ownerForSave(presence.mode, presence.userId)
+      setMode(presence.mode)
+      const draft = readDraft(sessionStorage, ownerRef.current)
+      textRef.current = draft
+      setText(draft)
     })
     return () => {
       active = false
@@ -70,9 +79,8 @@ export default function QuickCapture() {
   const openCapture = () => {
     const active = document.activeElement
     returnFocus.current = active instanceof HTMLElement ? active : null
-    const draft = readDraft(sessionStorage)
-    textRef.current = draft
-    setText(draft)
+    textRef.current = ''
+    setText('')
     setError('')
     setStatus('')
     setMode(null)
@@ -80,7 +88,7 @@ export default function QuickCapture() {
   }
 
   const closeCapture = () => {
-    writeDraft(sessionStorage, textRef.current)
+    if (ownerRef.current) writeDraft(sessionStorage, textRef.current, ownerRef.current)
     setOpen(false)
     notifyBrainDumpDraft()
     const back = returnFocus.current
@@ -101,11 +109,18 @@ export default function QuickCapture() {
     saving.current = true
     setError('')
     try {
-      const currentMode = mode ?? (await readMode())
+      const presence = mode ? { mode, userId: userIdRef.current } : await readPresence(localStorage)
+      if (!mode) {
+        userIdRef.current = presence.userId
+        ownerRef.current = ownerForSave(presence.mode, presence.userId)
+      }
+      const currentMode = presence.mode
       setMode(currentMode)
-      const existing = currentMode === 'student' ? [] : guestItems(localStorage)
+      const viewer = viewerFor({ userId: userIdRef.current })
+      const existing = currentMode === 'student' ? [] : guestItems(localStorage, viewer)
       const result = await persistCapture({
         mode: currentMode,
+        userId: userIdRef.current,
         items: existing,
         text: typed,
         now: new Date().toISOString(),
@@ -119,8 +134,8 @@ export default function QuickCapture() {
         inputRef.current?.focus()
         return
       }
-      const nextDraft = draftAfterSuccess(readDraft(sessionStorage), parsed.text)
-      writeDraft(sessionStorage, nextDraft)
+      const nextDraft = draftAfterSuccess(readDraft(sessionStorage, ownerRef.current), parsed.text)
+      if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       textRef.current = nextDraft
       setText(nextDraft)
       setStatus("Caught. It's in your inbox.")
@@ -184,7 +199,7 @@ export default function QuickCapture() {
             onChange={(event) => {
               textRef.current = event.target.value
               setText(event.target.value)
-              writeDraft(sessionStorage, event.target.value)
+              if (ownerRef.current) writeDraft(sessionStorage, event.target.value, ownerRef.current)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

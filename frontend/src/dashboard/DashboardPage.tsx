@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { readMode } from '../brain-dump/client'
+import { ownerForSave } from '../device/owner'
+import { readPresence } from '../device/presence'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { fetchWeek } from '../reflection/client'
 import { loadReflectionNudge, type NudgeDecision } from '../reflection/nudge'
@@ -35,17 +36,20 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-    void loadReflectionNudge({
-      nowMs: Date.now(),
-      timeZone,
-      storage: localStorage,
-      readMode,
-      savedOnAccount: async (weekStart, zone) => {
-        const loaded = await fetchWeek(weekStart, zone)
-        if (!loaded.ok) return null
-        return loaded.summary.reflection !== null
-      },
-    }).then((next) => {
+    void readPresence(localStorage).then((presence) =>
+      loadReflectionNudge({
+        nowMs: Date.now(),
+        timeZone,
+        storage: localStorage,
+        readMode: async () => presence.mode,
+        userId: presence.userId,
+        savedOnAccount: async (weekStart, zone) => {
+          const loaded = await fetchWeek(weekStart, zone)
+          if (!loaded.ok) return null
+          return loaded.summary.reflection !== null
+        },
+      }),
+    ).then((next) => {
       if (active) setNudge(next)
     })
     return () => {
@@ -136,9 +140,12 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const wrote = writeDismissedWeek(localStorage, nudge.weekStart)
-                    setNudge({ ...nudge, show: false })
-                    if (!wrote.ok) setNudgeNote('This browser could not remember that. It may show again after a reload.')
+                    void readPresence(localStorage).then((presence) => {
+                      const owner = ownerForSave(presence.mode, presence.userId)
+                      const wrote = owner ? writeDismissedWeek(localStorage, nudge.weekStart, owner) : { ok: false as const }
+                      setNudge({ ...nudge, show: false })
+                      if (!wrote.ok) setNudgeNote('This browser could not remember that. It may show again after a reload.')
+                    })
                   }}
                 >
                   Not now

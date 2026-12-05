@@ -3,17 +3,19 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { guestItems, importGuestItems, persistCapture, persistDelete, persistDone, persistEdit, persistSort } from './actions'
+import { mayExplicitlyImport, noteSignedOut, ownerForSave, readPresence, viewerFor, type CopyOwner, type Viewer } from '../device'
+import { discardParkedCopy, guestCopies, guestItems, importGuestItems, itemsAfterSync, mergePendingItems, parkedCopies, parkedRows, persistCapture, persistDelete, persistDone, persistEdit, persistSort, retryParkedCreate, reviseParkedCreate, syncAccountItems, type ParkedRow } from './actions'
 import {
   createBrainItem,
   deleteBrainItem,
   listBrainItems,
-  readMode,
+  postBrainCreate,
+  postBrainUpdate,
   updateBrainItem,
   BRAIN_DUMP_CHANGED,
   BRAIN_DUMP_DRAFT,
 } from './client'
-import { readDraft, writeDraft, writeGuestItems } from './guestStore'
+import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
   CAPTURE_KEPT,
@@ -42,6 +44,10 @@ export default function BrainDumpPage() {
   const [status, setStatus] = useState('')
   const [held, setHeld] = useState<string | null>(null)
   const [guestCount, setGuestCount] = useState(0)
+  const [choiceCount, setChoiceCount] = useState(0)
+  const [rows, setRows] = useState<ParkedRow[]>([])
+  const [parkEditId, setParkEditId] = useState<string | null>(null)
+  const [parkEditText, setParkEditText] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
   const [confirmId, setConfirmId] = useState<string | null>(null)
@@ -50,45 +56,87 @@ export default function BrainDumpPage() {
   const [now, setNow] = useState(() => Date.now())
   const [revision, setRevision] = useState(0)
   const [loadProblem, setLoadProblem] = useState('')
+  const showParked = (viewer: Viewer) => {
+    const copies = parkedCopies(localStorage, viewer)
+    setRows(parkedRows(copies))
+    setChoiceCount(copies.length)
+  }
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fieldRef = useRef('')
   const saving = useRef(false)
   const importing = useRef(false)
+  const userIdRef = useRef<string | null>(null)
+  const ownerRef = useRef<CopyOwner | null>(null)
   const focusedOnce = useRef(false)
   fieldRef.current = field
 
   useEffect(() => {
-    setField(readDraft(sessionStorage))
+    setField('')
   }, [])
 
   useEffect(() => {
     let active = true
     void (async () => {
-      const nextMode = await readMode()
+      const presence = await readPresence(localStorage)
       if (!active) return
-      const local = guestItems(localStorage)
-      if (nextMode === 'student') {
+      userIdRef.current = presence.userId
+      const nextMode = presence.mode
+      ownerRef.current = ownerForSave(nextMode, presence.userId)
+      setField(readDraft(sessionStorage, ownerRef.current))
+      const viewer = viewerFor(presence)
+      const local = guestItems(localStorage, viewer)
+      if (nextMode === 'student' && presence.userId) {
         const listed = await listBrainItems()
         if (!active) return
         if (listed.ok) {
+          const synced = await syncAccountItems({
+            storage: localStorage,
+            userId: presence.userId,
+            server: listed.items,
+            now: Date.now(),
+            newId: () => crypto.randomUUID(),
+            create: (item) =>
+              postBrainCreate({
+                id: item.id,
+                text: item.text,
+                bucket: item.bucket,
+                done: item.bucket === 'task' && item.done,
+                createdAt: item.createdAt,
+                ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
+              }),
+            update: (item) => postBrainUpdate(item.id, { text: item.text, bucket: item.bucket, done: item.done }),
+          })
+          if (!active) return
+          const fresh = await itemsAfterSync(listed.items, synced.savedIds, async () => {
+            const again = await listBrainItems()
+            return again.ok ? { ok: true as const, items: again.items } : { ok: false as const }
+          })
+          if (!active) return
           setMode('student')
-          setItems(listed.items)
-          setGuestCount(local.length)
+          setItems(mergePendingItems(fresh, synced.pending))
+          setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
+          showParked(viewer)
           setLoadProblem('')
         } else if (listed.status === 401) {
+          noteSignedOut(localStorage)
+          userIdRef.current = null
+          ownerRef.current = ownerForSave('guest', null)
           setMode('guest')
-          setItems(local)
+          setItems(guestItems(localStorage, 'guest'))
           setGuestCount(0)
+          showParked('guest')
         } else {
           setMode('offline')
           setItems(local)
           setGuestCount(0)
+          showParked(viewer)
           setLoadProblem(listed.message)
         }
       } else {
         setMode(nextMode)
         setItems(local)
         setGuestCount(0)
+        showParked(viewer)
       }
       if (active) setPhase('ready')
     })()
@@ -98,9 +146,9 @@ export default function BrainDumpPage() {
   }, [revision])
 
   useEffect(() => {
-    const onDraft = () => setField(readDraft(sessionStorage))
+    const onDraft = () => setField(readDraft(sessionStorage, ownerRef.current))
     const onChanged = () => {
-      setField(readDraft(sessionStorage))
+      setField(readDraft(sessionStorage, ownerRef.current))
       setRevision((value) => value + 1)
     }
     window.addEventListener(BRAIN_DUMP_DRAFT, onDraft)
@@ -131,7 +179,7 @@ export default function BrainDumpPage() {
   const onField = (value: string) => {
     fieldRef.current = value
     setField(value)
-    writeDraft(sessionStorage, value)
+    if (ownerRef.current) writeDraft(sessionStorage, value, ownerRef.current)
   }
 
   const lock = (id: string) => {
@@ -177,6 +225,7 @@ export default function BrainDumpPage() {
         now: nowIso,
         id,
         storage: localStorage,
+        userId: userIdRef.current,
         create: createBrainItem,
       })
       if (!result.ok) {
@@ -185,15 +234,15 @@ export default function BrainDumpPage() {
         fieldRef.current = recovered.field
         setField(recovered.field)
         setHeld(recovered.held)
-        writeDraft(sessionStorage, recovered.field)
+        if (ownerRef.current) writeDraft(sessionStorage, recovered.field, ownerRef.current)
         setError(result.message || CAPTURE_KEPT)
         setStatus('')
         inputRef.current?.focus()
         return
       }
       setItems(result.items)
-      const nextDraft = draftAfterSuccess(readDraft(sessionStorage), parsed.text)
-      writeDraft(sessionStorage, nextDraft)
+      const nextDraft = draftAfterSuccess(readDraft(sessionStorage, ownerRef.current), parsed.text)
+      if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       setField((current) => (current.trim().length === 0 ? nextDraft : current))
       setStatus('Saved to your inbox.')
       inputRef.current?.focus()
@@ -217,6 +266,7 @@ export default function BrainDumpPage() {
         bucket: nextBucket,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -255,6 +305,7 @@ export default function BrainDumpPage() {
         text: editingText,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -283,6 +334,7 @@ export default function BrainDumpPage() {
         done,
         now: nowIso,
         storage: localStorage,
+        userId: userIdRef.current,
         update: updateBrainItem,
       })
       if (!result.ok) {
@@ -306,6 +358,7 @@ export default function BrainDumpPage() {
         items,
         id,
         storage: localStorage,
+        userId: userIdRef.current,
         remove: deleteBrainItem,
       })
       if (!result.ok) {
@@ -327,9 +380,11 @@ export default function BrainDumpPage() {
     importing.current = true
     setError('')
     try {
-      const local = guestItems(localStorage)
+      const local = guestCopies(localStorage)
       const result = await importGuestItems(local, createBrainItem)
-      const written = writeGuestItems(localStorage, result.failed).ok
+      const failedIds = new Set(result.failed.map((item) => item.id))
+      const kept = local.filter((copy) => !mayExplicitlyImport(copy.owner) || failedIds.has(copy.item.id))
+      const written = writeAllOwnedItems(localStorage, kept).ok
       const listed = await listBrainItems()
       if (listed.ok) setItems(listed.items)
       setGuestCount(result.failed.length)
@@ -343,6 +398,50 @@ export default function BrainDumpPage() {
     } finally {
       importing.current = false
     }
+  }
+
+  const onDiscardParked = (id: string) => {
+    if (!discardParkedCopy(localStorage, userIdRef.current, id)) {
+      setError('This browser could not store that thought. It is still in the box.')
+      return
+    }
+    setError('')
+    showParked(viewerFor({ userId: userIdRef.current }))
+    setParkEditId((current) => (current === id ? null : current))
+  }
+
+  const onRetryParked = async (id: string) => {
+    setError('')
+    const result = await retryParkedCreate(localStorage, userIdRef.current, id, (item) =>
+      postBrainCreate({
+        id: item.id,
+        text: item.text,
+        bucket: item.bucket,
+        done: item.bucket === 'task' && item.done,
+        createdAt: item.createdAt,
+        ...(item.bucket === 'discarded' && item.discardedFrom ? { discardedFrom: item.discardedFrom } : {}),
+      }),
+    )
+    showParked(viewerFor({ userId: userIdRef.current }))
+    if (!result.ok) {
+      setError(result.message)
+      return
+    }
+    setStatus('Saved.')
+    if (mode === 'student') {
+      const listed = await listBrainItems()
+      if (listed.ok) setItems((current) => mergePendingItems(listed.items, current.filter((item) => item.id !== id)))
+    }
+  }
+
+  const onSaveParked = async (id: string) => {
+    const revised = reviseParkedCreate(localStorage, userIdRef.current, id, parkEditText)
+    if (!revised.ok) {
+      setError(revised.message)
+      return
+    }
+    await onRetryParked(id)
+    setParkEditId((current) => (current === id ? null : current))
   }
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -378,6 +477,72 @@ export default function BrainDumpPage() {
             {storageLabel(mode)} <Link to={signIn}>Sign in</Link> to keep thoughts with your account.
           </p>
         )}
+        {choiceCount > 0 ? (
+          <div className="brain-dump-note">
+            <p>{choiceCount === 1 ? '1 thought needs a choice.' : `${choiceCount} thoughts need a choice.`}</p>
+            <ul className="brain-dump-list">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <article className="brain-dump-card">
+                    {parkEditId === row.id ? (
+                      <form
+                        className="brain-dump-edit"
+                        onSubmit={(event) => {
+                          event.preventDefault()
+                          void onSaveParked(row.id)
+                        }}
+                      >
+                        <label htmlFor={`park-edit-${row.id}`}>Edit thought</label>
+                        <textarea
+                          id={`park-edit-${row.id}`}
+                          rows={3}
+                          value={parkEditText}
+                          autoFocus
+                          onChange={(event) => setParkEditText(event.target.value)}
+                        />
+                        <div className="brain-dump-edit-actions">
+                          <button type="submit" className="button button-solid">
+                            Save
+                          </button>
+                          <button type="button" className="button" onClick={() => setParkEditId(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        {row.accountText !== null ? <p className="brain-dump-text">On your account: {row.accountText}</p> : null}
+                        <p className="brain-dump-text">{row.accountText !== null ? `On this device: ${row.deviceText}` : row.deviceText}</p>
+                        <div className="brain-dump-actions">
+                          {row.canRetry ? (
+                            <button type="button" className="button" onClick={() => void onRetryParked(row.id)}>
+                              Retry
+                            </button>
+                          ) : null}
+                          {row.canRetry ? (
+                            <button
+                              type="button"
+                              className="button"
+                              onClick={() => {
+                                setParkEditId(row.id)
+                                setParkEditText(row.deviceText)
+                              }}
+                            >
+                              Edit
+                            </button>
+                          ) : null}
+                          <button type="button" className="button" onClick={() => onDiscardParked(row.id)}>
+                            Discard
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </article>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {mode === 'student' && guestCount > 0 ? (
           <div className="brain-dump-banner">
             <p>There are thoughts saved only on this device.</p>

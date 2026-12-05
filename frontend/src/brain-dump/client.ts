@@ -5,7 +5,6 @@ import {
   isBucket,
   isLiveBucket,
   type BrainItem,
-  type Mode,
 } from './model'
 
 const TIMEOUT_MS = 20_000
@@ -21,22 +20,6 @@ export function notifyBrainDumpDraft(): void {
   window.dispatchEvent(new Event(BRAIN_DUMP_DRAFT))
 }
 
-export async function readMode(): Promise<Mode> {
-  try {
-    const response = await fetch('/api/me', {
-      method: 'GET',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    if (response.ok) return 'student'
-    if (response.status === 401) return 'guest'
-    return 'offline'
-  } catch {
-    return 'offline'
-  }
-}
-
 export async function listBrainItems(): Promise<
   { ok: true; items: BrainItem[] } | { ok: false; status: number; message: string }
 > {
@@ -47,19 +30,40 @@ export async function listBrainItems(): Promise<
   return { ok: true, items }
 }
 
+export type BrainPostResult =
+  | { ok: true; item: BrainItem }
+  | { ok: false; status: number; code: string | null; message: string }
+
 export async function createBrainItem(body: CreateBody): Promise<ItemResult> {
-  const result = await request('/api/brain-dump', { method: 'POST', json: body })
+  const result = await postBrainCreate(body)
   if (!result.ok) return { ok: false, message: result.message || CAPTURE_KEPT }
+  return { ok: true, item: result.item }
+}
+
+/** A create, with the status the account answered. There is no update fallback. */
+export async function postBrainCreate(body: CreateBody): Promise<BrainPostResult> {
+  const result = await request('/api/brain-dump', { method: 'POST', json: body })
+  if (!result.ok) {
+    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || CAPTURE_KEPT }
+  }
   const item = parseBrainItem(result.body)
-  if (!item) return { ok: false, message: CAPTURE_KEPT }
+  if (!item) return { ok: false, status: result.status, code: null, message: CAPTURE_KEPT }
   return { ok: true, item }
 }
 
 export async function updateBrainItem(id: string, patch: PatchBody): Promise<ItemResult> {
-  const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
+  const result = await postBrainUpdate(id, patch)
   if (!result.ok) return { ok: false, message: result.message || UPDATE_KEPT }
+  return { ok: true, item: result.item }
+}
+
+export async function postBrainUpdate(id: string, patch: PatchBody): Promise<BrainPostResult> {
+  const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
+  if (!result.ok) {
+    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || UPDATE_KEPT }
+  }
   const item = parseBrainItem(result.body)
-  if (!item) return { ok: false, message: UPDATE_KEPT }
+  if (!item) return { ok: false, status: result.status, code: null, message: UPDATE_KEPT }
   return { ok: true, item }
 }
 
@@ -90,7 +94,7 @@ export function parseBrainItem(value: unknown): BrainItem | null {
 async function request(
   path: string,
   init: { method: string; json?: unknown },
-): Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; message: string }> {
+): Promise<{ ok: true; status: number; body: unknown } | { ok: false; status: number; message: string; body: unknown }> {
   let response: Response
   try {
     response = await fetch(path, {
@@ -104,7 +108,7 @@ async function request(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    return { ok: false, status: 0, message: UNREACHABLE }
+    return { ok: false, status: 0, message: UNREACHABLE, body: null }
   }
   const body = await readJson(response)
   if (response.ok) return { ok: true, status: response.status, body }
@@ -112,6 +116,7 @@ async function request(
     ok: false,
     status: response.status,
     message: messageOf(body) || (response.status === 401 ? 'Sign in to continue.' : UNREACHABLE),
+    body,
   }
 }
 
@@ -137,6 +142,11 @@ async function readJson(response: Response): Promise<unknown> {
 function messageOf(body: unknown): string {
   if (!isRecord(body) || typeof body.message !== 'string') return ''
   return body.message
+}
+
+function errorCode(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.error !== 'string' || body.error.length === 0) return null
+  return body.error
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

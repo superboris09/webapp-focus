@@ -1,3 +1,4 @@
+import { ownerField, ownerOnRecord, sameOwner, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
 import { GUEST_STORAGE_KEY, parseSettings, type Settings } from './model'
 import { parseClock, type RunClock } from './schedule'
 
@@ -24,26 +25,60 @@ export type ExtendRequest = {
   nonce: string
 }
 
-export function readGuestSettings(storage: SettingsStorage): Settings | null {
+export type OwnedSettings = {
+  settings: Settings
+  owner: CopyOwner | null
+}
+
+export function readGuestSettings(storage: SettingsStorage, viewer?: Viewer): Settings | null {
   try {
-    return parseSettings(parseJson(storage.getItem(GUEST_STORAGE_KEY)))
+    const copies = readOwnedSettings(storage)
+    if (viewer === undefined) return copies[copies.length - 1]?.settings ?? null
+    return copies.find((copy) => visibleTo(copy.owner, viewer))?.settings ?? null
   } catch {
     return null
   }
 }
 
-export function writeGuestSettings(storage: SettingsStorage, settings: Settings): { ok: true } | { ok: false } {
+export function readOwnedSettings(storage: SettingsStorage): OwnedSettings[] {
   try {
-    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(settings))
+    return parseSettingsCopies(parseJson(storage.getItem(GUEST_STORAGE_KEY)))
+  } catch {
+    return []
+  }
+}
+
+export function writeGuestSettings(storage: SettingsStorage, settings: Settings, owner?: CopyOwner | null): { ok: true } | { ok: false } {
+  try {
+    if (!owner) {
+      storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(settings))
+      return { ok: true }
+    }
+    const existing = readOwnedSettings(storage)
+    if (owner.kind === 'guest' && existing.some((copy) => copy.owner?.kind === 'legacy')) {
+      const kept = existing.filter((copy) => copy.owner?.kind !== 'legacy' && !sameOwner(copy.owner, owner))
+      const next = [...kept.map(storedSettings), { ...settings, deviceOwner: 'legacy' }]
+      storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
+      return { ok: true }
+    }
+    const kept = existing.filter((copy) => !sameOwner(copy.owner, owner))
+    const next = [...kept.map(storedSettings), { ...settings, deviceOwner: ownerField(owner) }]
+    storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(next))
     return { ok: true }
   } catch {
     return { ok: false }
   }
 }
 
-export function clearGuestSettings(storage: SettingsStorage): void {
+export function clearGuestSettings(storage: SettingsStorage, owner?: CopyOwner | null): void {
   try {
-    storage.removeItem(GUEST_STORAGE_KEY)
+    if (!owner) {
+      storage.removeItem(GUEST_STORAGE_KEY)
+      return
+    }
+    const kept = readOwnedSettings(storage).filter((copy) => !sameOwner(copy.owner, owner))
+    if (kept.length === 0) storage.removeItem(GUEST_STORAGE_KEY)
+    else storage.setItem(GUEST_STORAGE_KEY, JSON.stringify(kept.map(storedSettings)))
   } catch {
     /* already gone */
   }
@@ -106,6 +141,29 @@ export function memoryStorage(initial: Record<string, string> = {}): SettingsSto
       delete dump[key]
     },
   }
+}
+
+function storedSettings(copy: OwnedSettings): Settings & { deviceOwner: string | null } {
+  return { ...copy.settings, deviceOwner: copy.owner ? ownerField(copy.owner) : null }
+}
+
+function parseSettingsCopies(value: unknown): OwnedSettings[] {
+  if (Array.isArray(value)) {
+    const copies: OwnedSettings[] = []
+    for (const entry of value) {
+      const settings = parseSettings(entry)
+      if (!settings || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const record = entry as Record<string, unknown>
+      const owner = ownerOnRecord(record)
+      copies.push({ settings, owner })
+    }
+    return copies
+  }
+  const settings = parseSettings(value)
+  if (!settings || !value || typeof value !== 'object' || Array.isArray(value)) return []
+  const record = value as Record<string, unknown>
+  const owner = ownerOnRecord(record)
+  return [{ settings, owner }]
 }
 
 function parseJson(raw: string | null): unknown {

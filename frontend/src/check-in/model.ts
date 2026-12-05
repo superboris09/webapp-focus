@@ -96,6 +96,8 @@ export type CheckIn = {
   mood: Mood | null
   note: string | null
   createdAt: string
+  /** The account's version of this check-in, when the account has answered. Left off a live save. */
+  updatedAt?: string
 }
 
 export type CheckInDraft = {

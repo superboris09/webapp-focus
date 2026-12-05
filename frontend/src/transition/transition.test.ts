@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { importGuestSettings, persistSettings } from './actions'
+import { bringInSettings, importGuestSettings, loadSettingsForImport, persistSettings, settingsWaitingToImport } from './actions'
 import { memoryStorage, readGuestSettings, writeGuestSettings } from './guestStore'
 import {
   DEFAULT_SETTINGS,
@@ -345,21 +345,72 @@ describe('transition settings', () => {
 
     const offline = await persistSettings({
       mode: 'student',
+      userId: 'ada',
       settings: { ...DEFAULT_SETTINGS, backgroundNotifications: true },
       storage,
       save: async () => ({ ok: false }),
     })
     expect(offline.label).toBe(OFFLINE_STORAGE_LABEL)
-    expect(readGuestSettings(storage)?.backgroundNotifications).toBe(true)
+    expect(readGuestSettings(storage, 'ada')?.backgroundNotifications).toBe(true)
+    expect(readGuestSettings(storage, 'grace')).toBeNull()
 
-    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, updatedAt: '2026-11-19T12:02:00.000Z' })
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, updatedAt: '2026-11-19T12:02:00.000Z' }, { kind: 'account', id: 'ada' })
     const account = await persistSettings({
       mode: 'student',
+      userId: 'ada',
       settings: { ...DEFAULT_SETTINGS, enabled: false, updatedAt: '2026-11-19T12:03:00.000Z' },
       storage,
       save: async (item) => ({ ok: true, settings: { ...item, stored: true } }),
     })
     expect(account.label).toContain('account')
-    expect(readGuestSettings(storage)).toBeNull()
+    expect(readGuestSettings(storage, 'ada')).toBeNull()
+    expect(readGuestSettings(storage, 'guest')?.sound).toBe(true)
+  })
+
+  it('brings unlabeled heads-up settings in only when asked', async () => {
+    const storage = memoryStorage()
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T12:00:00.000Z' })
+    expect(settingsWaitingToImport(storage)).toBe(true)
+    const kept = await bringInSettings(
+      storage,
+      { ...DEFAULT_SETTINGS, sound: false, stored: true, updatedAt: '2026-11-19T13:00:00.000Z' },
+      async () => {
+        throw new Error('an older device copy stays put')
+      },
+    )
+    expect(kept.imported).toBe(false)
+    expect(kept.waiting).toBe(false)
+    expect(readGuestSettings(storage, 'guest')).toBeNull()
+
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T12:00:00.000Z' })
+    const brought = await bringInSettings(
+      storage,
+      { ...DEFAULT_SETTINGS, stored: false, updatedAt: null },
+      async (item) => ({ ok: true, settings: { ...item, stored: true, updatedAt: '2026-11-19T14:00:00.000Z' } }),
+    )
+    expect(brought.imported).toBe(true)
+    expect(brought.settings.sound).toBe(true)
+    expect(brought.waiting).toBe(false)
+    expect(readGuestSettings(storage, 'guest')).toBeNull()
+
+    writeGuestSettings(storage, { ...DEFAULT_SETTINGS, sound: true, updatedAt: '2026-11-19T15:00:00.000Z' })
+    const refused = await bringInSettings(storage, { ...DEFAULT_SETTINGS, stored: false, updatedAt: null }, async () => ({ ok: false }))
+    expect(refused.imported).toBe(false)
+    expect(refused.waiting).toBe(true)
+    expect(readGuestSettings(storage, 'guest')?.sound).toBe(true)
+  })
+
+  it('tries the account again when the first read fails, and keeps the copy when both fail', async () => {
+    let calls = 0
+    const recovered = await loadSettingsForImport(async () => {
+      calls += 1
+      if (calls === 1) return { ok: false as const }
+      return { ok: true as const, settings: DEFAULT_SETTINGS }
+    })
+    expect(recovered.ok).toBe(true)
+    expect(calls).toBe(2)
+
+    const down = await loadSettingsForImport(async () => ({ ok: false as const }))
+    expect(down.ok).toBe(false)
   })
 })

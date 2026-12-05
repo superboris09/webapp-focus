@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
-import { readCurrentStudent, requestLogout, type Student } from '../identity/accountClient'
+import { applyHeaderSession, completeLogout } from '../device'
+import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 
 function smoothstep(t: number) {
@@ -24,8 +25,8 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
 
   useEffect(() => {
     let active = true
-    readCurrentStudent().then((next) => {
-      if (active) setStudent(next)
+    readAccountSession().then((session) => {
+      if (active) setStudent(applyHeaderSession(localStorage, session))
     })
     return () => {
       active = false
@@ -39,8 +40,10 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
     setLogoutError(false)
     try {
       const ok = await requestLogout()
-      if (ok) setStudent(null)
-      else setLogoutError(true)
+      if (ok) {
+        completeLogout(localStorage)
+        setStudent(null)
+      } else setLogoutError(true)
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)

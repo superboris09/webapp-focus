@@ -1,8 +1,11 @@
+import { mayExplicitlyImport, ownerField, ownerForSave, ownerOnRecord, sameOwner, type CopyOwner } from '../device/owner'
 import { saveReflection } from './client'
 import {
   readGuestReflection,
   readGuestReflections,
+  readOwnedReflections,
   writeGuestReflections,
+  type OwnedReflection,
   type ReflectionStorage,
   type StoredReflection,
 } from './guestStore'
@@ -27,10 +30,13 @@ export async function persistReflection(input: {
   form: FormFields
   storage: ReflectionStorage
   nowIso: string
+  userId?: string | null
 }): Promise<SaveResult> {
-  const local = toStored(input.weekStart, input.form, input.nowIso)
+  const owner = ownerForSave(input.mode, input.userId ?? null)
+  const local = toStored(input.weekStart, input.form, input.nowIso, owner)
   if (input.mode !== 'student') {
-    const written = upsertGuest(input.storage, local)
+    if (!owner) return { ok: false, message: DEVICE_SAVE_FAILED }
+    const written = upsertGuest(input.storage, local, owner)
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED }
     return {
       ok: true,
@@ -48,17 +54,58 @@ export async function persistReflection(input: {
     focusTaskIds: input.form.focusTaskIds,
   })
   if (saved.ok) {
-    removeGuest(input.storage, input.weekStart)
+    if (owner) removeGuest(input.storage, input.weekStart, owner)
     return {
       ok: true,
       where: 'account',
       message: ACCOUNT_STORAGE_LABEL,
-      reflection: toStored(input.weekStart, fieldsOf(saved.reflection), saved.reflection.updatedAt),
+      reflection: toStored(input.weekStart, fieldsOf(saved.reflection), saved.reflection.updatedAt, null),
     }
   }
-  const written = upsertGuest(input.storage, local)
+  if (!owner) return { ok: false, message: saved.message }
+  const written = upsertGuest(input.storage, local, owner)
   if (!written) return { ok: false, message: saved.message }
   return { ok: true, where: 'device', message: OFFLINE_STORAGE_LABEL, reflection: local }
+}
+
+export function importableReflections(storage: ReflectionStorage): StoredReflection[] {
+  return readOwned(storage)
+    .filter((entry) => mayExplicitlyImport(entry.owner))
+    .map((entry) => entry.item)
+}
+
+/** Guest and unlabeled reflections join an account only from this call. */
+export async function bringInReflections(
+  storage: ReflectionStorage,
+  save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,
+): Promise<{ imported: string[]; failed: StoredReflection[] }> {
+  const result = await importGuestReflections(importableReflections(storage), save)
+  const failedWeeks = new Set(result.failed.map((item) => item.weekStart))
+  const next = readOwned(storage).filter((entry) => {
+    if (!mayExplicitlyImport(entry.owner)) return true
+    return failedWeeks.has(entry.item.weekStart)
+  })
+  writeOwned(storage, next)
+  return result
+}
+
+/**
+ * Runs an import once per account. A failure is dropped from the cache so the next open can try again.
+ * A success stays cached so the same page does not send it twice.
+ */
+export function cachedImport(
+  cache: Map<string, Promise<string>>,
+  userId: string,
+  run: () => Promise<string>,
+): Promise<string> {
+  const existing = cache.get(userId)
+  if (existing) return existing
+  const promise = run().then((note) => {
+    if (note) cache.delete(userId)
+    return note
+  })
+  cache.set(userId, promise)
+  return promise
 }
 
 export async function importGuestReflections(
@@ -68,10 +115,35 @@ export async function importGuestReflections(
   const imported: string[] = []
   const failed: StoredReflection[] = []
   for (const item of items) {
+    const owner = ownerOnRecord(item)
+    if (!mayExplicitlyImport(owner)) continue
     const saved = await save(item)
     if (saved.ok) imported.push(item.weekStart)
     else failed.push(item)
   }
+  return { imported, failed }
+}
+
+/** Copies this account already made on the device. Guest copies are not included. */
+export async function syncAccountReflections(
+  storage: ReflectionStorage,
+  userId: string,
+  save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,
+): Promise<{ imported: string[]; failed: StoredReflection[] }> {
+  const owned = readOwned(storage).filter((entry) => entry.owner?.kind === 'account' && entry.owner.id === userId)
+  const imported: string[] = []
+  const failed: StoredReflection[] = []
+  for (const entry of owned) {
+    const saved = await save(entry.item)
+    if (saved.ok) imported.push(entry.item.weekStart)
+    else failed.push(entry.item)
+  }
+  const failedKeys = new Set(failed.map((item) => item.weekStart))
+  const next = readOwned(storage).filter((entry) => {
+    if (!(entry.owner?.kind === 'account' && entry.owner.id === userId)) return true
+    return failedKeys.has(entry.item.weekStart)
+  })
+  writeOwned(storage, next)
   return { imported, failed }
 }
 
@@ -100,15 +172,34 @@ export function accountSaveBody(item: StoredReflection, timeZone: string) {
   }
 }
 
-function upsertGuest(storage: ReflectionStorage, item: StoredReflection): boolean {
-  const items = readGuestReflections(safeGet(storage)).filter((entry) => entry.weekStart !== item.weekStart)
-  items.push(item)
-  return writeGuestReflections(storage, items).ok
+function upsertGuest(storage: ReflectionStorage, item: StoredReflection, owner: CopyOwner): boolean {
+  const all = readOwned(storage)
+  const legacy = owner.kind === 'guest'
+    ? all.find((entry) => entry.owner?.kind === 'legacy' && entry.item.weekStart === item.weekStart)
+    : undefined
+  if (legacy) {
+    const kept = all.filter((entry) => entry !== legacy)
+    return writeOwned(storage, [...kept, { item, owner: legacy.owner }])
+  }
+  const kept = all.filter((entry) => !(entry.item.weekStart === item.weekStart && sameOwner(entry.owner, owner)))
+  return writeOwned(storage, [...kept, { item, owner }])
 }
 
-function removeGuest(storage: ReflectionStorage, weekStart: string): void {
-  const items = readGuestReflections(safeGet(storage)).filter((entry) => entry.weekStart !== weekStart)
-  writeGuestReflections(storage, items)
+function removeGuest(storage: ReflectionStorage, weekStart: string, owner: CopyOwner): void {
+  const kept = readOwned(storage).filter((entry) => !(entry.item.weekStart === weekStart && sameOwner(entry.owner, owner)))
+  writeOwned(storage, kept)
+}
+
+function readOwned(storage: ReflectionStorage): OwnedReflection[] {
+  return readOwnedReflections(safeGet(storage))
+}
+
+function writeOwned(storage: ReflectionStorage, entries: readonly OwnedReflection[]): boolean {
+  const items = entries.map((entry) => {
+    const deviceOwner = entry.owner ? ownerField(entry.owner) : null
+    return { ...entry.item, deviceOwner }
+  })
+  return writeGuestReflections(storage, items as StoredReflection[]).ok
 }
 
 function safeGet(storage: ReflectionStorage): string | null {
@@ -119,8 +210,14 @@ function safeGet(storage: ReflectionStorage): string | null {
   }
 }
 
-function toStored(weekStart: string, form: FormFields, updatedAt: string): StoredReflection {
-  return { weekStart, ...form, focusTaskIds: [...form.focusTaskIds], updatedAt }
+function toStored(weekStart: string, form: FormFields, updatedAt: string, owner: CopyOwner | null): StoredReflection {
+  return {
+    weekStart,
+    ...form,
+    focusTaskIds: [...form.focusTaskIds],
+    updatedAt,
+    ...(owner ? { deviceOwner: ownerField(owner) } : {}),
+  }
 }
 
 function fieldsOf(reflection: ReflectionView): FormFields {
