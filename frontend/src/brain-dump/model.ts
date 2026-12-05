@@ -9,6 +9,7 @@ export const DRAFT_STORAGE_KEY = 'focus.brain-dump.draft'
 export const GUEST_STORAGE_LABEL = 'Saved only on this device.'
 export const OFFLINE_STORAGE_LABEL = 'Your account could not be reached. Saved only on this device.'
 export const ACCOUNT_STORAGE_LABEL = 'Kept with your account.'
+export const DEVICE_WILL_SYNC = 'Saved on this device. It will sync.'
 export const CAPTURE_KEPT = 'That thought could not be saved. It is still in the box, so nothing was lost.'
 export const UPDATE_KEPT = 'That change did not save. Your thought is back where it was.'
 export const DEVICE_SAVE_FAILED = 'This browser could not store that thought. It is still in the box.'
@@ -50,6 +51,12 @@ export function storageLabel(mode: Mode): string {
   if (mode === 'student') return ACCOUNT_STORAGE_LABEL
   if (mode === 'offline') return OFFLINE_STORAGE_LABEL
   return GUEST_STORAGE_LABEL
+}
+
+/** “It will sync” is only for a signed-in account. Guests and signed-out people do not get that promise. */
+export function deviceSaveNotice(mode: Mode, userId: string | null): string {
+  if (mode !== 'guest' && userId) return DEVICE_WILL_SYNC
+  return storageLabel(mode === 'student' ? 'offline' : mode)
 }
 
 export function parseThoughtText(value: string): { ok: true; text: string } | { ok: false; message: string } {

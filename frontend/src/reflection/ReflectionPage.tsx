@@ -9,7 +9,7 @@ import { shortDate } from '../insights/domain/dates'
 import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, syncAccountReflections } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, reflectionCanSave, syncAccountReflections } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
@@ -170,6 +170,7 @@ export default function ReflectionPage() {
   }
 
   const onSubmit = async () => {
+    if (!reflectionCanSave(phase)) return
     const snapshot = formRef.current
     if ([...snapshot.wentWell].length > MAX_TEXT_LENGTH || [...snapshot.wasHard].length > MAX_TEXT_LENGTH || [...snapshot.tryNext].length > MAX_TEXT_LENGTH) {
       setProblem(TEXT_TOO_LONG)
@@ -365,7 +366,7 @@ export default function ReflectionPage() {
               </p>
             ) : null}
           </fieldset>
-          <button type="submit" className="button button-solid" disabled={saving}>
+          <button type="submit" className="button button-solid" disabled={saving || !reflectionCanSave(phase)}>
             {saving ? 'Saving' : 'Save reflection'}
           </button>
         </form>
@@ -715,7 +716,7 @@ function ensureImported(timeZone: string, userId: string): Promise<string> {
 async function runImport(timeZone: string, userId: string): Promise<string> {
   const result = await syncAccountReflections(localStorage, userId, async (item) => {
     const saved = await saveReflection(accountSaveBody(item, timeZone))
-    return saved.ok ? { ok: true } : { ok: false }
+    return saved.ok ? { ok: true } : { ok: false, status: saved.status }
   })
   if (result.failed.length > 0) {
     return 'Some reflections saved on this device are still waiting to join your account.'

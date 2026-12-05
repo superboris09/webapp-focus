@@ -147,8 +147,14 @@ export async function deliverDeviceCopies(input: {
 }): Promise<{ remaining: DeviceCopy[]; saved: CheckIn[] }> {
   const remaining: DeviceCopy[] = []
   const saved: CheckIn[] = []
-  for (const copy of input.copies) {
+  for (let index = 0; index < input.copies.length; index += 1) {
+    const copy = input.copies[index]
+    if (!copy) continue
     const outcome = await sendOne(copy, input)
+    if (outcome.pause) {
+      remaining.push(outcome.keep ?? copy, ...input.copies.slice(index + 1))
+      return { remaining, saved }
+    }
     if (outcome.saved) saved.push(outcome.saved)
     if (outcome.keep) remaining.push(outcome.keep)
   }
@@ -259,9 +265,10 @@ async function sendOne(
     newId: () => string
     post: (body: PhoneCheckInBody) => Promise<PhonePostResult>
   },
-): Promise<{ saved: CheckIn | null; keep: DeviceCopy | null }> {
+): Promise<{ saved: CheckIn | null; keep: DeviceCopy | null; pause?: boolean }> {
   const first = await input.post(phoneCopyBody(copy.checkIn, baseFor(copy), input.sentAt(), copy.editedAt))
   if (first.ok) return { saved: rememberBase(first.checkIn), keep: null }
+  if (first.status === 401) return { saved: null, keep: copy, pause: true }
   if (first.status === 409 && first.code === 'conflict' && !copy.conflictRetried) {
     const reissued: DeviceCopy = {
       ...copy,
@@ -271,6 +278,7 @@ async function sendOne(
     }
     const second = await input.post(phoneCopyBody(reissued.checkIn, null, input.sentAt(), reissued.editedAt))
     if (second.ok) return { saved: rememberBase(second.checkIn), keep: null }
+    if (second.status === 401) return { saved: null, keep: reissued, pause: true }
     return { saved: null, keep: settleFailure(reissued, second, input.now) }
   }
   return { saved: null, keep: settleFailure(copy, first, input.now) }

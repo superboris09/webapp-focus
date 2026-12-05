@@ -59,6 +59,17 @@ export async function persistCheckIn(input: {
     }
   }
 
+  const parked = parkedCopy(input.storage, input.checkIn.id, owner)
+  if (parked) {
+    const accountRow = parked.park?.reason === 'changed' ? parked.park.item : null
+    return {
+      ok: true,
+      items: accountRow ? upsertCheckIn(input.items, accountRow) : [...input.items],
+      where: 'account',
+      message: ACCOUNT_STORAGE_LABEL,
+    }
+  }
+
   const saved = await input.save(input.checkIn)
   if (saved.ok) {
     dropCopy(input.storage, GUEST_STORAGE_KEY, saved.checkIn.id, owner)
@@ -158,6 +169,12 @@ export function upsertCheckIn(items: readonly CheckIn[], checkIn: CheckIn): Chec
   return [...items.filter((item) => item.id !== checkIn.id), checkIn].sort(byNewest)
 }
 
+/** A held check-in is shown only when the account does not already have that id. The server row always wins. */
+export function mergeHeldCheckIns(server: readonly CheckIn[], held: readonly CheckIn[]): CheckIn[] {
+  const serverIds = new Set(server.map((item) => item.id))
+  return [...server, ...held.filter((item) => !serverIds.has(item.id))].sort(byNewest)
+}
+
 function deviceKey(owner: CopyOwner): string {
   return owner.kind === 'account' ? QUEUE_STORAGE_KEY : GUEST_STORAGE_KEY
 }
@@ -171,6 +188,14 @@ function storeCopy(storage: QueueStorage, key: string, copy: DeviceCopy): boolea
   const prior = existing.find((item) => item.checkIn.id === copy.checkIn.id && sameOwner(item.owner, copy.owner))
   const next = copy.baseUpdatedAt ? copy : { ...copy, baseUpdatedAt: prior?.baseUpdatedAt ?? null }
   return writeDeviceCopies(storage, key, upsertDeviceCopy(existing, next)).ok
+}
+
+function parkedCopy(storage: QueueStorage, id: string, owner: CopyOwner): DeviceCopy | null {
+  return (
+    loadDeviceCopies(storage, QUEUE_STORAGE_KEY).find(
+      (copy) => copy.checkIn.id === id && copy.status === 'parked' && sameOwner(copy.owner, owner),
+    ) ?? null
+  )
 }
 
 function dropCopy(storage: QueueStorage, key: string, id: string, owner: CopyOwner): void {

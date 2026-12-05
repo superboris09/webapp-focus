@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { returnQuery, safeNextPath } from './returnPath'
 import { loginErrors } from './accountFields'
-import { assessLogin, idleAccount, requestLogin, reviseAccount, type AccountResult } from './accountClient'
+import { assessLoginAttempt, idleAccount, requestLogin, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -20,7 +20,7 @@ export default function LoginPage() {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy.current) return
-    const first = assessLogin(email, password)
+    const first = assessLoginAttempt(email, password, result)
     setResult(first)
     if (first.state !== 'submitting') return
     busy.current = true

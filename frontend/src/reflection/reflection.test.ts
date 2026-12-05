@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, bringInReflections, cachedImport, importGuestReflections, persistReflection } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importGuestReflections, persistReflection, reflectionCanSave, syncAccountReflections } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -90,6 +90,41 @@ describe('weekly summary', () => {
 })
 
 describe('reflection form', () => {
+  it('pauses reflection sync on a 401 and keeps the rest', async () => {
+    const storage = memoryStorage()
+    await persistReflection({
+      mode: 'offline',
+      userId: 'ada',
+      weekStart: '2026-11-16',
+      timeZone: 'UTC',
+      form: { wentWell: 'first', wasHard: '', tryNext: '', focusTaskIds: [] },
+      storage,
+      nowIso: '2026-11-20T10:00:00.000Z',
+    })
+    await persistReflection({
+      mode: 'offline',
+      userId: 'ada',
+      weekStart: '2026-11-09',
+      timeZone: 'UTC',
+      form: { wentWell: 'second', wasHard: '', tryNext: '', focusTaskIds: [] },
+      storage,
+      nowIso: '2026-11-20T11:00:00.000Z',
+    })
+    const seen: string[] = []
+    await syncAccountReflections(storage, 'ada', async (item) => {
+      seen.push(item.weekStart)
+      return { ok: false, status: 401 }
+    })
+    expect(seen).toHaveLength(1)
+    const left = readGuestReflections(storage.dump[GUEST_STORAGE_KEY] ?? null).map((item) => item.weekStart)
+    expect(left.sort()).toEqual(['2026-11-09', '2026-11-16'])
+  })
+
+  it('does not save a reflection while the week is still loading', () => {
+    expect(reflectionCanSave('loading')).toBe(false)
+    expect(reflectionCanSave('ready')).toBe(true)
+  })
+
   it('toggles chips and keeps at most two focus tasks', () => {
     expect(toggleChip('', 'I started')).toBe('I started')
     expect(chipSelected('I started', 'I started')).toBe(true)

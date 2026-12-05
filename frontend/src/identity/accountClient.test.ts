@@ -7,6 +7,7 @@ import {
   LOGIN_UNAVAILABLE,
   SIGNUP_UNAVAILABLE,
   assessLogin,
+  assessLoginAttempt,
   assessSignup,
   idleAccount,
   readCurrentStudent,
@@ -188,7 +189,7 @@ describe('account client', () => {
     })
 
     await expect(readCurrentStudent()).resolves.toEqual(ada)
-    await expect(requestLogout()).resolves.toBe(true)
+    await expect(requestLogout()).resolves.toEqual({ server: true })
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/me', expect.objectContaining({
       method: 'GET',
@@ -206,10 +207,34 @@ describe('account client', () => {
     await expect(readCurrentStudent()).resolves.toBeNull()
   })
 
-  it('reports logout failure when the service is down', async () => {
+  it('finishes logout on this device when the service is down', async () => {
     mockFetch(() => Promise.reject(new TypeError('network down')))
 
-    await expect(requestLogout()).resolves.toBe(false)
+    await expect(requestLogout()).resolves.toEqual({ server: false })
+  })
+
+  it('finishes logout on this device when the server keeps failing', async () => {
+    mockFetch(() => jsonResponse(500, { error: 'internal' }))
+
+    await expect(requestLogout()).resolves.toEqual({ server: false })
+  })
+
+  it('signs in after a stale signed-out response and ignores an empty draft', async () => {
+    let logins = 0
+    const fetchMock = mockFetch((url) => {
+      if (url === '/api/logout') return jsonResponse(200, { ok: true })
+      logins += 1
+      if (logins === 1) return jsonResponse(401, { error: 'unauthenticated', message: 'Sign in to continue.' })
+      return jsonResponse(200, ada)
+    })
+
+    const stale = { state: 'invalid' as const, errors: {}, message: 'Sign in to continue.' }
+    expect(assessLoginAttempt('', '', stale).state).toBe('invalid')
+    expect(assessLoginAttempt('a@b.c', 'long-enough', stale).state).toBe('submitting')
+
+    const result = await requestLogin('a@b.c', 'long-enough')
+    expect(result.state).toBe('authenticated')
+    expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
 
   it('updates field errors after an attempt and clears them when the shape is fixed', () => {
