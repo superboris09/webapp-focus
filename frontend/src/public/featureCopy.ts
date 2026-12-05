@@ -1,0 +1,70 @@
+import { FEATURE_MENU, type FeatureOption } from '../dashboard/dashboardHub'
+
+export const GUIDE_KICKER = 'The desk'
+export const GUIDE_TITLE = 'What you can do here'
+export const GUIDE_LEAD =
+  'Focus is a quiet desk for studying. You set a timer, put distracting thoughts somewhere safe, note how your energy is, and look back at the week. The timer works without an account. Notes are kept when you sign in.'
+export const GUIDE_SOON_TITLE = 'Not in the app yet'
+
+export type FeatureCopy = {
+  summary: string
+  alt: string | null
+}
+
+const SOON = 'Not built yet. Choosing it on the menu says it is coming soon.'
+
+export const FEATURE_COPY: Record<string, FeatureCopy> = {
+  pomodoro: {
+    summary:
+      'A timer for one stretch of work, or a short break. Choose 15, 30, 45, or 60 minutes, or type your own length. Press start and the clock counts down. You can use a round clock or plain numbers.',
+    alt: 'The Focus timer set for 25 minutes of work, with the round clock, the length controls, and the start button. The times are a demo, not a real study session.',
+  },
+  performance: {
+    summary:
+      'Charts of study, sleep, and exams. The numbers are a sample student, so you can see the kind of picture the page draws. They are not your hours. The page says so at the top.',
+    alt: 'The Performance page with sample charts and a banner that says the numbers are a demo student, not yours.',
+  },
+  notes: {
+    summary:
+      'A shelf for the files you study, such as text, pictures, PDFs, Word documents, and PowerPoint files. Sign in to upload them, group them by topic, and open one to read. Guests can look at the page. Files stay on an account.',
+    alt: 'A demo note named chemistry-review.txt, open on the notes page, with a short made-up line about photosynthesis.',
+  },
+  'brain-dump': {
+    summary:
+      'A box for thoughts that show up while you work. Type one and save it. Later you can turn it into a task, keep it as a note, or throw it away. Without an account, these stay in this browser.',
+    alt: 'The brain dump inbox with three made-up study thoughts. One has been turned into a task.',
+  },
+  'check-in': {
+    summary:
+      'A few seconds before you start. Pick low, okay, or great energy. A mood and a note are optional. Focus suggests a session length that matches your energy, and a task from your brain dump when one fits.',
+    alt: 'A check-in with energy set to great and a suggestion to start 25 minutes. The note is fake demo text.',
+  },
+  reflection: {
+    summary:
+      'A short look at the week. You can say what went well, what was hard, and one small thing to try next. The page also gathers focus time, brain dump, and check-ins from that week.',
+    alt: 'A weekly reflection with short demo answers filled in: what went well, what was hard, and what to try next.',
+  },
+  timetable: { summary: SOON, alt: null },
+  quiz: { summary: SOON, alt: null },
+  chat: { summary: SOON, alt: null },
+}
+
+export type GuideFeature = FeatureOption & {
+  summary: string
+  alt: string | null
+  comingSoon: boolean
+}
+
+export function describeFeatures(menu: readonly FeatureOption[] = FEATURE_MENU): GuideFeature[] {
+  return menu.map((item) => {
+    const copy = FEATURE_COPY[item.id]
+    if (!copy) throw new Error(`Missing homepage copy for ${item.id}`)
+    const comingSoon = !item.available
+    return {
+      ...item,
+      summary: copy.summary,
+      alt: comingSoon ? null : copy.alt,
+      comingSoon,
+    }
+  })
+}

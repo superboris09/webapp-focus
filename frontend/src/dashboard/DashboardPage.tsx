@@ -7,6 +7,8 @@ import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { fetchWeek } from '../reflection/client'
 import { loadReflectionNudge, type NudgeDecision } from '../reflection/nudge'
 import { writeDismissedWeek } from '../reflection/guestStore'
+import FeatureGuide from '../public/FeatureGuide'
+import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import '../reflection/reflection.css'
 import PuppyCompanion from './PuppyCompanion'
@@ -228,7 +230,9 @@ export default function DashboardPage() {
         <p className="sr-only" role="status">
           {notice}
         </p>
+        <FeatureGuide />
       </main>
+      <SiteFooter />
     </>
   )
 }
