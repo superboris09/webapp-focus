@@ -35,7 +35,22 @@ export function readParallaxSignals(): ParallaxSignals {
     saveData: nav.connection?.saveData === true,
     deviceMemory: memory,
     hardwareConcurrency: cores,
-    webgl: typeof WebGLRenderingContext !== 'undefined',
+    webgl: probeWebGL(),
+  }
+}
+
+/** True only when this browser can create a WebGL context. A missing type is not enough. */
+function probeWebGL(): boolean {
+  if (typeof document === 'undefined') return false
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl')
+    if (!gl) return false
+    const context = gl as WebGLRenderingContext
+    context.getExtension?.('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
   }
 }
 

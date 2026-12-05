@@ -54,7 +54,7 @@ function GuidePhoto({ id, alt, labelledBy }: { id: string; alt: string; labelled
 
   useEffect(() => {
     const node = hold.current
-    if (!node || !image || !parallaxAllowed(readParallaxSignals())) return
+    if (!node || !image || typeof IntersectionObserver === 'undefined' || !parallaxAllowed(readParallaxSignals())) return
     let cancelled = false
     const observer = new IntersectionObserver(
       (entries) => {
@@ -75,19 +75,28 @@ function GuidePhoto({ id, alt, labelledBy }: { id: string; alt: string; labelled
 
   if (!image) return null
 
+  const frame = { ['--guide-ratio' as string]: `${image.width} / ${image.height}` }
+
   if (live) {
     return (
-      <figure className="guide-photo" aria-labelledby={labelledBy}>
-        <img-auto-parallax src={image.src} alt={alt} src-depth={image.depth} renderer="webgl" strength="0.035" loading="lazy">
-          <img src={image.src} alt="" />
-        </img-auto-parallax>
+      <figure className="guide-photo" style={frame} aria-labelledby={labelledBy}>
+        <img-auto-parallax
+          src={image.src}
+          alt={alt}
+          src-depth={image.depth}
+          renderer="webgl"
+          strength="0.035"
+          loading="lazy"
+          width={image.width}
+          height={image.height}
+        />
       </figure>
     )
   }
 
   return (
-    <figure className="guide-photo" ref={hold as RefObject<HTMLElement>} aria-labelledby={labelledBy}>
-      <img src={image.src} alt={alt} loading="lazy" decoding="async" />
+    <figure className="guide-photo" style={frame} ref={hold as RefObject<HTMLElement>} aria-labelledby={labelledBy}>
+      <img src={image.src} alt={alt} width={image.width} height={image.height} loading="lazy" decoding="async" />
     </figure>
   )
 }

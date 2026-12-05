@@ -41,6 +41,10 @@ describe('homepage feature copy', () => {
         expect(feature.href).toBe(menu?.href)
         expect(feature.alt && feature.alt.length > 20).toBe(true)
         expect(feature.summary.toLowerCase()).not.toContain('not built')
+        if (feature.id === 'notes') {
+          expect(feature.summary).toContain('Word')
+          expect(feature.summary).toContain('PowerPoint')
+        }
       }
     }
   })

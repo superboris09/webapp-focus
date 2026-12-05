@@ -1054,6 +1054,7 @@ html.timer-night .day-hard .day-minutes {
   background: var(--paper-raised);
   border: 1px solid var(--line);
   border-radius: 2px;
+  aspect-ratio: var(--guide-ratio);
 }
 
 .guide-photo img,
@@ -1061,6 +1062,7 @@ html.timer-night .day-hard .day-minutes {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: var(--guide-ratio);
 }
 
 .guide-soon {

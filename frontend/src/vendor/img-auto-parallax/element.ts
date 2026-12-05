@@ -26,10 +26,10 @@ canvas {
  * when the effect cannot run. It does not load a depth model.
  */
 export class ImgAutoParallaxElement extends HTMLElement {
-  static readonly observedAttributes = ['src', 'alt', 'src-depth', 'loading', 'disabled', 'strength', 'renderer']
+  static readonly observedAttributes = ['src', 'alt', 'src-depth', 'loading', 'width', 'height', 'disabled', 'strength', 'renderer']
 
   readonly #img: HTMLImageElement
-  readonly #canvas: HTMLCanvasElement
+  #canvas: HTMLCanvasElement
   #renderer: WebGLRenderer | undefined
   #token = 0
   #raf = 0
@@ -60,6 +60,8 @@ export class ImgAutoParallaxElement extends HTMLElement {
 
   connectedCallback(): void {
     this.#copyAttributes()
+    this.dataset.state = 'static'
+    if (typeof IntersectionObserver === 'undefined') return
     this.#motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.#reduced = this.#motion.matches || document.documentElement.classList.contains('reduce-motion')
     this.#motion.addEventListener('change', this.#onMotion)
@@ -69,12 +71,13 @@ export class ImgAutoParallaxElement extends HTMLElement {
       else this.#hibernate()
     })
     this.#observer.observe(this)
-    this.#resize = new ResizeObserver(() => this.#paint())
-    this.#resize.observe(this)
+    if (typeof ResizeObserver !== 'undefined') {
+      this.#resize = new ResizeObserver(() => this.#paint())
+      this.#resize.observe(this)
+    }
     this.addEventListener('pointermove', this.#onPointer)
     this.addEventListener('pointerleave', this.#onLeave)
     window.addEventListener('scroll', this.#onScroll, { passive: true })
-    this.dataset.state = 'static'
   }
 
   disconnectedCallback(): void {
@@ -91,7 +94,7 @@ export class ImgAutoParallaxElement extends HTMLElement {
 
   attributeChangedCallback(name: string): void {
     if (!this.isConnected) return
-    if (name === 'src' || name === 'alt' || name === 'loading') this.#copyAttributes()
+    if (name === 'src' || name === 'alt' || name === 'loading' || name === 'width' || name === 'height') this.#copyAttributes()
     if (name === 'src' || name === 'src-depth' || name === 'disabled' || name === 'renderer') this.#arm()
   }
 
@@ -100,6 +103,10 @@ export class ImgAutoParallaxElement extends HTMLElement {
     if (src) this.#img.src = src
     else this.#img.removeAttribute('src')
     this.#img.alt = this.getAttribute('alt') ?? ''
+    const width = this.getAttribute('width')
+    const height = this.getAttribute('height')
+    if (width) this.#img.width = Number(width)
+    if (height) this.#img.height = Number(height)
     const loading = this.getAttribute('loading')
     if (loading) this.#img.loading = loading === 'lazy' ? 'lazy' : 'eager'
   }
@@ -138,7 +145,10 @@ export class ImgAutoParallaxElement extends HTMLElement {
       if (!this.#current(token)) return
       const frame = readPrecompiled(this.#img, depthImage)
       this.#release()
-      const renderer = createWebGLRenderer(this.#canvas)
+      // dispose() drops the WebGL context for good. A canvas that already lost
+      // its context cannot link a new program, so each visit gets a new canvas.
+      const canvas = this.#replaceCanvas()
+      const renderer = createWebGLRenderer(canvas)
       if (!this.#current(token)) {
         renderer.dispose()
         return
@@ -146,6 +156,7 @@ export class ImgAutoParallaxElement extends HTMLElement {
       renderer.setDepth(frame)
       this.#renderer = renderer
       this.#paint()
+      if (this.dataset.state === 'error') return
       this.dataset.state = 'ready'
       this.#sampleScroll()
     } catch (error) {
@@ -168,8 +179,21 @@ export class ImgAutoParallaxElement extends HTMLElement {
   }
 
   #release(): void {
-    this.#renderer?.dispose()
+    const renderer = this.#renderer
     this.#renderer = undefined
+    try {
+      renderer?.dispose()
+    } catch {
+      /* A lost context has nothing left to free. */
+    }
+  }
+
+  /** Swap in a canvas that has never owned a WebGL context. */
+  #replaceCanvas(): HTMLCanvasElement {
+    const canvas = this.#canvas.cloneNode(false) as HTMLCanvasElement
+    this.#canvas.replaceWith(canvas)
+    this.#canvas = canvas
+    return canvas
   }
 
   #stop(): void {
@@ -223,6 +247,7 @@ export class ImgAutoParallaxElement extends HTMLElement {
     this.#currentX += (this.#targetX - this.#currentX) * factor
     this.#currentY += (this.#targetY - this.#currentY) * factor
     this.#paint()
+    if (this.dataset.state !== 'ready') return
     const settled = Math.abs(this.#targetX - this.#currentX) < 0.004 && Math.abs(this.#targetY - this.#currentY) < 0.004
     if (!settled) this.#raf = requestAnimationFrame(this.#tick)
     else this.#last = 0
@@ -233,15 +258,22 @@ export class ImgAutoParallaxElement extends HTMLElement {
     if (!renderer || this.#img.naturalWidth === 0) return
     const rect = this.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return
-    const strength = parseNumber(this.getAttribute('strength'), 0.035, 0, 0.2)
-    renderer.resize([rect.width, rect.height])
-    renderer.draw({
-      pointer: [this.#currentX, this.#currentY],
-      strength,
-      focus: 0.5,
-      depthView: false,
-      fit: fitTransform('cover', [rect.width, rect.height], [this.#img.naturalWidth, this.#img.naturalHeight]),
-    })
+    try {
+      const strength = parseNumber(this.getAttribute('strength'), 0.035, 0, 0.2)
+      renderer.resize([rect.width, rect.height])
+      renderer.draw({
+        pointer: [this.#currentX, this.#currentY],
+        strength,
+        focus: 0.5,
+        depthView: false,
+        fit: fitTransform('cover', [rect.width, rect.height], [this.#img.naturalWidth, this.#img.naturalHeight]),
+      })
+    } catch (error) {
+      this.#stop()
+      this.#release()
+      this.dataset.state = 'error'
+      console.warn('[img-auto-parallax] showing a plain image.', error)
+    }
   }
 }
 

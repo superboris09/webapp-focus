@@ -26,7 +26,7 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
   },
   notes: {
     summary:
-      'A shelf for the files you study, such as text, pictures, and PDFs. Sign in to upload them, group them by topic, and open one to read. Guests can look at the page. Files stay on an account.',
+      'A shelf for the files you study, such as text, pictures, PDFs, Word documents, and PowerPoint files. Sign in to upload them, group them by topic, and open one to read. Guests can look at the page. Files stay on an account.',
     alt: 'A demo note named chemistry-review.txt, open on the notes page, with a short made-up line about photosynthesis.',
   },
   'brain-dump': {

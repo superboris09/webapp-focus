@@ -14,14 +14,16 @@ import reflectionDepth from '../assets/guide/reflection.depth.png'
 export type GuideImage = {
   src: string
   depth: string
+  width: number
+  height: number
 }
 
 /** Demo screenshots for the features that work today. Locked features have no picture. */
 export const FEATURE_IMAGES: Record<string, GuideImage> = {
-  pomodoro: { src: pomodoro, depth: pomodoroDepth },
-  performance: { src: performance, depth: performanceDepth },
-  notes: { src: notes, depth: notesDepth },
-  'brain-dump': { src: brainDump, depth: brainDumpDepth },
-  'check-in': { src: checkIn, depth: checkInDepth },
-  reflection: { src: reflection, depth: reflectionDepth },
+  pomodoro: { src: pomodoro, depth: pomodoroDepth, width: 1100, height: 704 },
+  performance: { src: performance, depth: performanceDepth, width: 1100, height: 592 },
+  notes: { src: notes, depth: notesDepth, width: 1100, height: 740 },
+  'brain-dump': { src: brainDump, depth: brainDumpDepth, width: 748, height: 980 },
+  'check-in': { src: checkIn, depth: checkInDepth, width: 748, height: 1200 },
+  reflection: { src: reflection, depth: reflectionDepth, width: 1020, height: 1100 },
 }

@@ -12,6 +12,8 @@ declare module 'react' {
         renderer?: string
         strength?: string
         loading?: 'eager' | 'lazy'
+        width?: number | string
+        height?: number | string
       }
     }
   }
