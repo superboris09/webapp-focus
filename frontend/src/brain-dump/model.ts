@@ -53,6 +53,12 @@ export function storageLabel(mode: Mode): string {
   return GUEST_STORAGE_LABEL
 }
 
+/** “It will sync” is only for a signed-in account. Guests and signed-out people do not get that promise. */
+export function deviceSaveNotice(mode: Mode, userId: string | null): string {
+  if (mode !== 'guest' && userId) return DEVICE_WILL_SYNC
+  return storageLabel(mode === 'student' ? 'offline' : mode)
+}
+
 export function parseThoughtText(value: string): { ok: true; text: string } | { ok: false; message: string } {
   const text = value.trim()
   if (text.length === 0) return { ok: false, message: TEXT_EMPTY }

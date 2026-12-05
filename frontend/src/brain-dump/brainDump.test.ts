@@ -16,6 +16,7 @@ import {
   recoverFailedCapture,
   relativeTime,
   sortThought,
+  deviceSaveNotice,
   storageLabel,
   undoDiscard,
   type BrainItem,
@@ -117,6 +118,9 @@ describe('brain dump capture', () => {
     expect(GUEST_STORAGE_LABEL).toBe('Saved only on this device.')
     expect(storageLabel('offline')).toContain('Saved only on this device.')
     expect(storageLabel('student')).toBe('Kept with your account.')
+    expect(deviceSaveNotice('student', 'ada')).toBe('Saved on this device. It will sync.')
+    expect(deviceSaveNotice('guest', null)).not.toContain('will sync')
+    expect(deviceSaveNotice('offline', null)).not.toContain('will sync')
     const stored = readGuestItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
     expect(stored.map((entry) => entry.text)).toEqual(['remember the quote'])
   })
@@ -382,6 +386,49 @@ describe('brain dump capture', () => {
     expect(failed.message).toBe(UPDATE_KEPT)
     expect(failed.message).not.toContain('Nothing was lost')
     expect(failed.items).toEqual([account])
+  })
+
+  it('pauses thought sync on a 401 and does not send the next copy', async () => {
+    const storage = memoryStorage()
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'first',
+      now: NOW,
+      id: 'one',
+      storage,
+      create: async () => ({ ok: false, message: 'offline' }),
+    })
+    await persistCapture({
+      mode: 'student',
+      userId: 'ada',
+      items: [],
+      text: 'second',
+      now: NOW,
+      id: 'two',
+      storage,
+      create: async () => ({ ok: false, message: 'offline' }),
+    })
+    const seen: string[] = []
+    await syncAccountItems({
+      storage,
+      userId: 'ada',
+      server: [],
+      now: Date.parse(NOW),
+      newId: () => 'unused',
+      create: async (entry) => {
+        seen.push(entry.id)
+        return { ok: false, status: 401, code: null }
+      },
+      update: async () => {
+        throw new Error('a new thought is not an edit')
+      },
+    })
+    expect(seen).toEqual(['one'])
+    const left = readOwnedItems(storage.dump[GUEST_STORAGE_KEY] ?? null)
+    expect(left.map((entry) => entry.item.id).sort()).toEqual(['one', 'two'])
+    expect(left.every((entry) => entry.delivery.status === 'pending')).toBe(true)
   })
 
   it('reads the account again after a sync saved something', async () => {

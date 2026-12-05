@@ -152,7 +152,7 @@ export async function deliverDeviceCopies(input: {
     if (!copy) continue
     const outcome = await sendOne(copy, input)
     if (outcome.pause) {
-      remaining.push(copy, ...input.copies.slice(index + 1))
+      remaining.push(outcome.keep ?? copy, ...input.copies.slice(index + 1))
       return { remaining, saved }
     }
     if (outcome.saved) saved.push(outcome.saved)
@@ -278,6 +278,7 @@ async function sendOne(
     }
     const second = await input.post(phoneCopyBody(reissued.checkIn, null, input.sentAt(), reissued.editedAt))
     if (second.ok) return { saved: rememberBase(second.checkIn), keep: null }
+    if (second.status === 401) return { saved: null, keep: reissued, pause: true }
     return { saved: null, keep: settleFailure(reissued, second, input.now) }
   }
   return { saved: null, keep: settleFailure(copy, first, input.now) }

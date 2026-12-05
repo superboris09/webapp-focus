@@ -427,7 +427,65 @@ describe('check-in device queue', () => {
 
   it('shows an older held check-in instead of dropping it', () => {
     const server = [checkIn({ id: 'one', note: 'account words', updatedAt: VERSION })]
-    const held = [checkIn({ id: 'one', note: 'older words' })]
-    expect(mergeHeldCheckIns(server, held).map((item) => item.note)).toEqual(['older words'])
+    const held = [checkIn({ id: 'one', note: 'older words' }), checkIn({ id: 'two', note: 'only on this device' })]
+    const shown = mergeHeldCheckIns(server, held)
+    expect(shown.find((item) => item.id === 'one')?.note).toBe('account words')
+    expect(shown.find((item) => item.id === 'two')?.note).toBe('only on this device')
+  })
+
+  it('does not save a parked phone copy over the account check-in', async () => {
+    const storage = memoryStorage()
+    const account = checkIn({ id: 'x', note: 'laptop words', updatedAt: VERSION })
+    const parked: DeviceCopy = {
+      ...accountCopy('x', ADA, 'phone words'),
+      status: 'parked',
+      park: { reason: 'changed', item: account },
+    }
+    writeDeviceCopies(storage, QUEUE_STORAGE_KEY, [parked])
+    const shown = mergeHeldCheckIns([account], [parked.checkIn])
+    expect(shown.find((item) => item.id === 'x')?.note).toBe('laptop words')
+    let calls = 0
+    const saved = await persistCheckIn({
+      mode: 'student',
+      userId: ADA,
+      items: shown,
+      checkIn: parked.checkIn,
+      storage,
+      save: async () => {
+        calls += 1
+        return { ok: true, checkIn: parked.checkIn }
+      },
+    })
+    expect(calls).toBe(0)
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    expect(saved.items.find((item) => item.id === 'x')?.note).toBe('laptop words')
+    const left = loadDeviceCopies(storage, QUEUE_STORAGE_KEY)
+    expect(left[0]?.status).toBe('parked')
+    expect(left[0]?.park).toEqual({ reason: 'changed', item: account })
+    expect(left[0]?.checkIn.note).toBe('phone words')
+  })
+
+  it('pauses when a new id is refused with 401', async () => {
+    const storage = memoryStorage()
+    writeDeviceCopies(storage, QUEUE_STORAGE_KEY, [accountCopy('one', ADA, 'first'), accountCopy('two', ADA, 'second')])
+    const seen: string[] = []
+    await flushAccountCheckIns({
+      storage,
+      userId: ADA,
+      now: NOW,
+      sentAt: () => '2026-11-18T15:00:01.000Z',
+      newId: () => 'fresh-id',
+      post: async (body) => {
+        seen.push(body.id)
+        if (body.id === 'one') return { ok: false, status: 409, code: 'conflict', item: null }
+        return { ok: false, status: 401, code: null, item: null }
+      },
+    })
+    expect(seen).toEqual(['one', 'fresh-id'])
+    const left = loadDeviceCopies(storage, QUEUE_STORAGE_KEY)
+    expect(left.map((copy) => copy.checkIn.id).sort()).toEqual(['fresh-id', 'two'])
+    expect(left.find((copy) => copy.checkIn.id === 'fresh-id')?.nextAttemptAt).toBeNull()
+    expect(left.find((copy) => copy.checkIn.id === 'two')?.status).toBe('pending')
   })
 })
