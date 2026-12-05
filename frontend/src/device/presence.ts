@@ -1,6 +1,6 @@
 import { readAccountSession, type AccountSession, type Student } from '../identity/accountClient'
 import type { Viewer } from './owner'
-import { forgetDeviceUser, rememberedDeviceUser, rememberDeviceUser, type DeviceStorage } from './session'
+import { forgetDeviceUser, rememberedDeviceName, rememberedDeviceUser, rememberDeviceUser, type DeviceStorage } from './session'
 
 export type Presence =
   | { mode: 'student'; userId: string }
@@ -19,13 +19,21 @@ export function viewerFor(presence: { userId: string | null }): Viewer {
   return presence.userId ?? 'guest'
 }
 
-/** A 401 from the account check means this browser is signed out. */
+/** A 401 from the account check means this browser is signed out. A network miss keeps the remembered person. */
 export function applyHeaderSession(storage: DeviceStorage, session: AccountSession): Student | null {
   if (session.state === 'out') {
     forgetDeviceUser(storage)
     return null
   }
-  if (session.state === 'in') return session.student
+  if (session.state === 'in') {
+    rememberDeviceUser(storage, session.student.id, session.student.username)
+    return session.student
+  }
+  if (session.state === 'down') {
+    const id = rememberedDeviceUser(storage)
+    if (!id) return null
+    return { id, username: rememberedDeviceName(storage), email: '' }
+  }
   return null
 }
 
@@ -47,6 +55,6 @@ export async function readPresence(storage: DeviceStorage): Promise<Presence> {
   }
   if (session.state === 'down') return { mode: 'offline', userId: rememberedDeviceUser(storage) }
   if (session.state === 'blank') return { mode: 'offline', userId: null }
-  rememberDeviceUser(storage, session.student.id)
+  rememberDeviceUser(storage, session.student.id, session.student.username)
   return { mode: 'student', userId: session.student.id }
 }

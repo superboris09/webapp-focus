@@ -191,7 +191,7 @@ describe('who is signed in', () => {
     expect(applyHeaderSession(box, { state: 'in', student: { id: ADA, username: 'ada', email: 'a@example.com' } })?.id).toBe(ADA)
     expect(rememberedDeviceUser(box)).toBe(ADA)
 
-    expect(applyHeaderSession(box, { state: 'down' })).toBeNull()
+    expect(applyHeaderSession(box, { state: 'down' })?.id).toBe(ADA)
     expect(rememberedDeviceUser(box)).toBe(ADA)
 
     expect(applyHeaderSession(box, { state: 'out' })).toBeNull()
@@ -224,6 +224,18 @@ describe('who is signed in', () => {
       },
     })
     expect(posted).toEqual([])
+  })
+
+  it('keeps Log out available when a reload cannot reach the account', () => {
+    const box = storage()
+    applyHeaderSession(box, { state: 'in', student: { id: ADA, username: 'ada', email: 'a@example.com' } })
+    const reloaded = applyHeaderSession(box, { state: 'down' })
+    expect(reloaded?.id).toBe(ADA)
+    expect(reloaded?.username).toBe('ada')
+    expect(rememberedDeviceUser(box)).toBe(ADA)
+    completeLogout(box)
+    expect(rememberedDeviceUser(box)).toBeNull()
+    expect(applyHeaderSession(box, { state: 'down' })).toBeNull()
   })
 
   it('keeps A’s unsent check-in through B and sends it only when A returns', async () => {

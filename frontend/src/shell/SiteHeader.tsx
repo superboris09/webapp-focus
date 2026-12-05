@@ -114,10 +114,12 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         </Link>
         {student ? (
           <>
-            <span className="header-student">
-              <span className="sr-only">Signed in as </span>
-              {student.username}
-            </span>
+            {student.username ? (
+              <span className="header-student">
+                <span className="sr-only">Signed in as </span>
+                {student.username}
+              </span>
+            ) : null}
             <button type="button" className="button button-solid" onClick={onLogout} disabled={logoutBusy}>
               Log out
             </button>
