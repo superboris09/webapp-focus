@@ -19,6 +19,7 @@ import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
   CAPTURE_KEPT,
+  DEVICE_WILL_SYNC,
   captureThought,
   draftAfterSuccess,
   emptyCopy,
@@ -244,7 +245,7 @@ export default function BrainDumpPage() {
       const nextDraft = draftAfterSuccess(readDraft(sessionStorage, ownerRef.current), parsed.text)
       if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       setField((current) => (current.trim().length === 0 ? nextDraft : current))
-      setStatus('Saved to your inbox.')
+      setStatus(result.where === 'device' ? DEVICE_WILL_SYNC : 'Saved to your inbox.')
       inputRef.current?.focus()
     } finally {
       saving.current = false
@@ -315,7 +316,7 @@ export default function BrainDumpPage() {
       }
       setItems(result.items)
       setEditingId(null)
-      setStatus('Saved.')
+      setStatus(result.where === 'device' ? DEVICE_WILL_SYNC : 'Saved.')
     } finally {
       unlock(id)
     }

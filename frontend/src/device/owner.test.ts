@@ -225,4 +225,51 @@ describe('who is signed in', () => {
     })
     expect(posted).toEqual([])
   })
+
+  it('keeps A’s unsent check-in through B and sends it only when A returns', async () => {
+    const box = storage()
+    await persistCheckIn({
+      mode: 'offline',
+      userId: ADA,
+      items: [],
+      checkIn: { id: 'ada-held', energy: 'low', mood: null, note: 'older words', createdAt: '2026-11-18T12:00:00.000Z' },
+      storage: box,
+      save: async () => {
+        throw new Error('offline')
+      },
+    })
+    completeLogout(box)
+    expect(rememberedDeviceUser(box)).toBeNull()
+    expect(loadDeviceCopies(box, QUEUE_STORAGE_KEY).map((copy) => copy.checkIn.id)).toEqual(['ada-held'])
+
+    const duringGrace: string[] = []
+    await flushAccountCheckIns({
+      storage: box,
+      userId: GRACE,
+      now: Date.parse('2026-11-18T15:00:00.000Z'),
+      sentAt: () => '2026-11-18T15:00:00.000Z',
+      newId: () => 'unused',
+      post: async (body) => {
+        duringGrace.push(body.id)
+        return { ok: true, checkIn: { id: body.id, energy: 'low', mood: null, note: null, createdAt: '2026-11-18T12:00:00.000Z' } }
+      },
+    })
+    expect(duringGrace).toEqual([])
+    expect(loadDeviceCopies(box, QUEUE_STORAGE_KEY)).toHaveLength(1)
+
+    rememberDeviceUser(box, ADA)
+    const duringAda: string[] = []
+    await flushAccountCheckIns({
+      storage: box,
+      userId: ADA,
+      now: Date.parse('2026-11-18T16:00:00.000Z'),
+      sentAt: () => '2026-11-18T16:00:00.000Z',
+      newId: () => 'unused',
+      post: async (body) => {
+        duringAda.push(body.note ?? '')
+        return { ok: true, checkIn: { id: body.id, energy: 'low', mood: null, note: body.note, createdAt: body.createdAt, updatedAt: '2026-11-18T16:00:00.000Z' } }
+      },
+    })
+    expect(duringAda).toEqual(['older words'])
+  })
 })

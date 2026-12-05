@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountSaveBody, bringInReflections, cachedImport, importGuestReflections, persistReflection } from './actions'
+import { accountSaveBody, bringInReflections, cachedImport, importGuestReflections, persistReflection, reflectionCanSave } from './actions'
 import { parseSummary } from './client'
 import {
   buildWeekSummary,
@@ -90,6 +90,11 @@ describe('weekly summary', () => {
 })
 
 describe('reflection form', () => {
+  it('does not save a reflection while the week is still loading', () => {
+    expect(reflectionCanSave('loading')).toBe(false)
+    expect(reflectionCanSave('ready')).toBe(true)
+  })
+
   it('toggles chips and keeps at most two focus tasks', () => {
     expect(toggleChip('', 'I started')).toBe('I started')
     expect(chipSelected('I started', 'I started')).toBe(true)

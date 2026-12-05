@@ -36,7 +36,7 @@ export type ItemResult = { ok: true; item: BrainItem } | { ok: false; message: s
 
 export type ListResult = { ok: true; items: BrainItem[] } | { ok: false; message: string; items: BrainItem[] }
 
-type CaptureSuccess = { ok: true; items: BrainItem[]; item: BrainItem }
+type CaptureSuccess = { ok: true; items: BrainItem[]; item: BrainItem; where: 'account' | 'device' }
 type CaptureFailure = { ok: false; message: string; items: BrainItem[] }
 
 export async function persistCapture(input: {
@@ -54,18 +54,19 @@ export async function persistCapture(input: {
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, captured.items)
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
-    return captured
+    return { ...captured, where: 'device' }
   }
   const saved = await input.create({ id: input.id, text: captured.item.text })
   if (!saved.ok) {
     if (!rememberAccountItem(input.storage, input.userId ?? null, captured.item, 'create', null)) {
       return { ok: false, message: saved.message || CAPTURE_KEPT, items: [...input.items] }
     }
-    return captured
+    return { ...captured, where: 'device' }
   }
   forgetAccountItem(input.storage, input.userId ?? null, input.id, true)
   return {
     ok: true,
+    where: 'account',
     item: saved.item,
     items: captured.items.map((item) => (item.id === input.id ? saved.item : item)),
   }
@@ -127,7 +128,7 @@ export async function persistEdit(input: {
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, edited.items)
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
-    return edited
+    return { ...edited, where: 'device' }
   }
   const seen = accountCopy(input.storage, input.userId ?? null, input.id)
   const saved = await input.update(input.id, { text: edited.item.text })
@@ -136,7 +137,7 @@ export async function persistEdit(input: {
     if (!rememberAccountItem(input.storage, input.userId ?? null, edited.item, 'edit', prior?.updatedAt ?? null)) {
       return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
     }
-    return edited
+    return { ...edited, where: 'device' }
   }
   const shown = settlePartialSave(
     input.storage,
@@ -151,6 +152,7 @@ export async function persistEdit(input: {
   }
   return {
     ok: true,
+    where: 'account',
     item: shown.item,
     items: edited.items.map((item) => (item.id === input.id ? shown.item : item)),
   }
@@ -171,7 +173,7 @@ export async function persistDone(input: {
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, next.items)
     if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
-    return next
+    return { ...next, where: 'device' }
   }
   const seen = accountCopy(input.storage, input.userId ?? null, input.id)
   const saved = await input.update(input.id, { done: input.done })
@@ -180,7 +182,7 @@ export async function persistDone(input: {
     if (!rememberAccountItem(input.storage, input.userId ?? null, next.item, 'edit', prior?.updatedAt ?? null)) {
       return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
     }
-    return next
+    return { ...next, where: 'device' }
   }
   const shown = settlePartialSave(
     input.storage,
@@ -195,6 +197,7 @@ export async function persistDone(input: {
   }
   return {
     ok: true,
+    where: 'account',
     item: shown.item,
     items: next.items.map((item) => (item.id === input.id ? shown.item : item)),
   }
@@ -285,8 +288,15 @@ export async function syncAccountItems(input: {
   const savedIds: string[] = []
   const pending: BrainItem[] = []
   const settled = new Map<string, { drop: boolean; keep: OwnedBrainItem | null }>()
-  for (const copy of mine) {
+  for (let index = 0; index < mine.length; index += 1) {
+    const copy = mine[index]
+    if (!copy) continue
     const outcome = await settleThought(copy, input)
+    if (outcome.pause) {
+      settled.set(copyKey(copy), { drop: false, keep: copy })
+      for (const rest of mine.slice(index + 1)) settled.set(copyKey(rest), { drop: false, keep: rest })
+      break
+    }
     settled.set(copyKey(copy), { drop: Boolean(outcome.savedId), keep: outcome.keep })
     if (outcome.savedId) savedIds.push(outcome.savedId)
     if (outcome.keep && showWhileWaiting(outcome.keep, input.server)) pending.push(outcome.keep.item)
@@ -590,7 +600,7 @@ async function settleThought(
     create: (item: BrainItem) => Promise<ThoughtPost>
     update: (item: BrainItem) => Promise<ThoughtPost>
   },
-): Promise<{ savedId: string | null; keep: OwnedBrainItem | null }> {
+): Promise<{ savedId: string | null; keep: OwnedBrainItem | null; pause?: boolean }> {
   if (copy.delivery.status === 'parked') return { savedId: null, keep: copy }
   if (!isDue(copy.delivery, input.now)) return { savedId: null, keep: copy }
   if (copy.delivery.kind === 'edit') {
@@ -600,10 +610,12 @@ async function settleThought(
     }
     const updated = await input.update(copy.item)
     if (updated.ok) return { savedId: copy.item.id, keep: null }
+    if (updated.status === 401) return { savedId: null, keep: copy, pause: true }
     return { savedId: null, keep: parkPost(copy, updated, input.now) }
   }
   const first = await input.create(copy.item)
   if (first.ok) return created(copy, first.item)
+  if (first.status === 401) return { savedId: null, keep: copy, pause: true }
   if (first.status === 409 && first.code === 'conflict' && !copy.delivery.conflictRetried) {
     const reissued: OwnedBrainItem = {
       ...copy,
@@ -612,6 +624,7 @@ async function settleThought(
     }
     const second = await input.create(reissued.item)
     if (second.ok) return created(reissued, second.item)
+    if (second.status === 401) return { savedId: null, keep: reissued, pause: true }
     return { savedId: null, keep: parkPost(reissued, second, input.now) }
   }
   return { savedId: null, keep: parkPost(copy, first, input.now) }

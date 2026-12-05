@@ -7,7 +7,7 @@ import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { flushAccountCheckIns, importGuestCheckIns, pendingGuestCount, persistCheckIn, visibleCheckIns, type SaveResult } from './actions'
+import { flushAccountCheckIns, importGuestCheckIns, mergeHeldCheckIns, pendingGuestCount, persistCheckIn, visibleCheckIns, type SaveResult } from './actions'
 import { listCheckIns, saveCheckIn, savePhoneCheckIn } from './client'
 import InsightsPanel from './InsightsPanel'
 import {
@@ -100,7 +100,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
         if (!active) return
         if (listed.ok) {
           resolved = 'student'
-          nextItems = listed.items
+          nextItems = mergeHeldCheckIns(listed.items, visibleCheckIns(localStorage, presence.userId))
           guests = pendingGuestCount(localStorage, Date.now())
         } else if (listed.status === 401) {
           noteSignedOut(localStorage)

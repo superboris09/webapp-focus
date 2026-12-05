@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guestOwner } from '../device/owner'
-import { flushAccountCheckIns, importGuestCheckIns, persistCheckIn } from './actions'
+import { flushAccountCheckIns, importGuestCheckIns, mergeHeldCheckIns, persistCheckIn } from './actions'
 import {
   QUEUE_STORAGE_KEY,
   copiesToFlush,
@@ -402,5 +402,32 @@ describe('check-in device queue', () => {
     })
     expect(again.ok).toBe(true)
     expect(loadDeviceCopies(storage, QUEUE_STORAGE_KEY)[0]?.baseUpdatedAt).toBe(VERSION)
+  })
+
+  it('pauses the queue on a 401 and leaves the rest unsent', async () => {
+    const storage = memoryStorage()
+    writeDeviceCopies(storage, QUEUE_STORAGE_KEY, [accountCopy('one', ADA, 'first'), accountCopy('two', ADA, 'second')])
+    const seen: string[] = []
+    await flushAccountCheckIns({
+      storage,
+      userId: ADA,
+      now: NOW,
+      sentAt: () => '2026-11-18T15:00:01.000Z',
+      newId: () => 'unused',
+      post: async (body) => {
+        seen.push(body.id)
+        return { ok: false, status: 401, code: null, item: null }
+      },
+    })
+    expect(seen).toEqual(['one'])
+    const left = loadDeviceCopies(storage, QUEUE_STORAGE_KEY)
+    expect(left.map((copy) => copy.checkIn.id)).toEqual(['one', 'two'])
+    expect(left.every((copy) => copy.status === 'pending')).toBe(true)
+  })
+
+  it('shows an older held check-in instead of dropping it', () => {
+    const server = [checkIn({ id: 'one', note: 'account words', updatedAt: VERSION })]
+    const held = [checkIn({ id: 'one', note: 'older words' })]
+    expect(mergeHeldCheckIns(server, held).map((item) => item.note)).toEqual(['older words'])
   })
 })

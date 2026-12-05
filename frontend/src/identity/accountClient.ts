@@ -60,12 +60,21 @@ export function assessSignup(input: AccountInput): AccountResult {
  * httpOnly session cookie. The account service does not allow credentialed
  * cross-origin calls, so the browser must stay on the Vite proxy.
  */
+const STALE_SESSION = 'Sign in to continue.'
+
+/** A stale signed-out answer and an empty leftover draft do not block the next attempt. */
+export function assessLoginAttempt(email: string, password: string, _previous?: AccountResult): AccountResult {
+  return assessLogin(email, password)
+}
+
 export function requestLogin(email: string, password: string): Promise<AccountResult> {
-  return postAccount(
-    '/api/login',
-    { email: email.trim(), password },
-    { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED },
-  )
+  const body = { email: email.trim(), password }
+  const copy = { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED }
+  return postAccount('/api/login', body, copy).then(async (result) => {
+    if (result.state !== 'invalid' || result.message !== STALE_SESSION) return result
+    await requestLogout()
+    return postAccount('/api/login', body, copy)
+  })
 }
 
 export function requestSignup(input: AccountInput): Promise<AccountResult> {
@@ -110,7 +119,8 @@ export async function readCurrentStudent(): Promise<Student | null> {
   return session.state === 'in' ? session.student : null
 }
 
-export async function requestLogout(): Promise<boolean> {
+/** `server` is true when the account accepted the logout. A down service still finishes on this device. */
+export async function requestLogout(): Promise<{ server: boolean }> {
   try {
     const response = await fetch('/api/logout', {
       method: 'POST',
@@ -118,9 +128,9 @@ export async function requestLogout(): Promise<boolean> {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
     })
-    return response.ok
+    return { server: response.ok || response.status === 401 }
   } catch {
-    return false
+    return { server: false }
   }
 }
 

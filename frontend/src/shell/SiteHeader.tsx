@@ -39,11 +39,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
     setLogoutBusy(true)
     setLogoutError(false)
     try {
-      const ok = await requestLogout()
-      if (ok) {
-        completeLogout(localStorage)
-        setStudent(null)
-      } else setLogoutError(true)
+      await requestLogout()
+      completeLogout(localStorage)
+      setStudent(null)
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)

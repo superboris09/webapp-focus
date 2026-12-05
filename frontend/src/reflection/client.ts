@@ -26,11 +26,11 @@ export async function saveReflection(body: {
   focusTaskIds: string[]
   keepNewer?: boolean
   updatedAt?: string
-}): Promise<{ ok: true; reflection: ReflectionView & { kept: boolean } } | { ok: false; message: string }> {
+}): Promise<{ ok: true; reflection: ReflectionView & { kept: boolean } } | { ok: false; status: number; message: string }> {
   const result = await request('/api/weekly-reflection', { method: 'PUT', json: body })
-  if (!result.ok) return { ok: false, message: result.message || SAVE_FAILED }
+  if (!result.ok) return { ok: false, status: result.status, message: result.message || SAVE_FAILED }
   const reflection = parseReflection(result.body)
-  if (!reflection) return { ok: false, message: SAVE_FAILED }
+  if (!reflection) return { ok: false, status: 0, message: SAVE_FAILED }
   return { ok: true, reflection }
 }
 

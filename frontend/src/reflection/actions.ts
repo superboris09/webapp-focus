@@ -23,6 +23,11 @@ export type SaveResult =
   | { ok: true; where: 'account' | 'device'; message: string; reflection: StoredReflection }
   | { ok: false; message: string }
 
+/** The week form is not saved until the week has finished loading. */
+export function reflectionCanSave(phase: 'loading' | 'ready'): boolean {
+  return phase === 'ready'
+}
+
 export async function persistReflection(input: {
   mode: 'student' | 'guest' | 'offline'
   weekStart: string
@@ -128,13 +133,19 @@ export async function importGuestReflections(
 export async function syncAccountReflections(
   storage: ReflectionStorage,
   userId: string,
-  save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false }>,
+  save: (item: StoredReflection) => Promise<{ ok: true } | { ok: false; status?: number }>,
 ): Promise<{ imported: string[]; failed: StoredReflection[] }> {
   const owned = readOwned(storage).filter((entry) => entry.owner?.kind === 'account' && entry.owner.id === userId)
   const imported: string[] = []
   const failed: StoredReflection[] = []
-  for (const entry of owned) {
+  for (let index = 0; index < owned.length; index += 1) {
+    const entry = owned[index]
+    if (!entry) continue
     const saved = await save(entry.item)
+    if (!saved.ok && saved.status === 401) {
+      failed.push(...owned.slice(index).map((item) => item.item))
+      break
+    }
     if (saved.ok) imported.push(entry.item.weekStart)
     else failed.push(entry.item)
   }

@@ -158,6 +158,11 @@ export function upsertCheckIn(items: readonly CheckIn[], checkIn: CheckIn): Chec
   return [...items.filter((item) => item.id !== checkIn.id), checkIn].sort(byNewest)
 }
 
+/** A check-in still held on this device stays visible beside the account list, including an older copy. */
+export function mergeHeldCheckIns(server: readonly CheckIn[], held: readonly CheckIn[]): CheckIn[] {
+  return held.reduce<CheckIn[]>((items, copy) => upsertCheckIn(items, copy), [...server])
+}
+
 function deviceKey(owner: CopyOwner): string {
   return owner.kind === 'account' ? QUEUE_STORAGE_KEY : GUEST_STORAGE_KEY
 }
