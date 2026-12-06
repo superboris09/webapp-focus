@@ -47,6 +47,23 @@ export function noteSignedOut(storage: DeviceStorage): void {
   forgetDeviceUser(storage)
 }
 
+/**
+ * A 401 on some other request is not enough to sign the student out.
+ * Only `/api/me` saying signed out clears the remembered account.
+ * A network miss keeps it.
+ */
+export async function signedOutForCertain(storage: DeviceStorage): Promise<boolean> {
+  const session = await readAccountSession()
+  if (session.state === 'out') {
+    forgetDeviceUser(storage)
+    return true
+  }
+  if (session.state === 'in') {
+    rememberDeviceUser(storage, session.student.id, session.student.username)
+  }
+  return false
+}
+
 export async function readPresence(storage: DeviceStorage): Promise<Presence> {
   const session = await readAccountSession()
   if (session.state === 'out') {

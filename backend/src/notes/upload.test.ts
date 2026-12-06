@@ -194,6 +194,26 @@ describe('note uploads', () => {
     assert.deepEqual(again.body.errors, [{ name: 'more.png', error: 'quota_exceeded' }])
   })
 
+  it('rejects an image whose pixels would not fit before storing it', async () => {
+    const { service, repository } = await open()
+    const ihdr = Buffer.alloc(13)
+    ihdr.writeUInt32BE(100_000, 0)
+    ihdr.writeUInt32BE(100_000, 4)
+    ihdr[8] = 8
+    ihdr[9] = 6
+    const chunk = Buffer.alloc(8 + 13)
+    chunk.writeUInt32BE(13, 0)
+    chunk.write('IHDR', 4, 'ascii')
+    ihdr.copy(chunk, 8)
+    const bomb = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk])
+    const result = await uploadParts(service, STUDENT_A, [{ kind: 'file', filename: 'bomb.png', content: bomb }])
+    assert.equal(result.status, 400)
+    if (!('errors' in result.body)) return
+    assert.deepEqual(result.body.errors, [{ name: 'bomb.png', error: 'image_too_large' }])
+    assert.deepEqual(result.body.documents, [])
+    assert.equal((await repository.list(STUDENT_A)).length, 0)
+  })
+
   it('truncates a display name at 255 characters and still ignores it as a path', () => {
     const name = `${'a'.repeat(300)}.pdf`
     assert.equal(extensionFromFilename(name), 'pdf')

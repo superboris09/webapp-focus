@@ -107,6 +107,7 @@ describe('upload accept filter', () => {
     expect(uploadErrorMessage('too_large')).toMatch(/25 MB/)
     expect(uploadErrorMessage('quota_exceeded')).toMatch(/storage/i)
     expect(uploadErrorMessage('too_many_files')).toMatch(/20/)
+    expect(uploadErrorMessage('image_too_large')).toMatch(/too large to open/i)
     expect(uploadErrorMessage('mystery')).toMatch(/not uploaded/i)
   })
 })

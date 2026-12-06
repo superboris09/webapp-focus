@@ -167,6 +167,41 @@ export class TimerRun {
     return this.phase === 'running' && this.accepted && this.deadlineMs > 0 && now >= this.deadlineMs
   }
 
+  /**
+   * Continue a session that was already started, after a reload.
+   * Does not create a second session.
+   */
+  adopt(
+    input: { handle: SessionHandle; deadlineMs: number; remaining: number },
+    listener: Listener,
+  ): boolean {
+    if (!this.mounted || this.phase === 'running') return false
+    if (!Number.isFinite(input.deadlineMs) || input.remaining < 1) return false
+    this.generation += 1
+    this.accepted = true
+    this.phase = 'running'
+    this.save = 'running-saved'
+    this.handle = input.handle
+    this.deadlineMs = input.deadlineMs
+    this.remaining = input.remaining
+    this.emit(listener)
+    return true
+  }
+
+  /** The server no longer has this session. Do not send a stop. */
+  abandon(listener: Listener) {
+    this.generation += 1
+    this.abort?.abort()
+    this.readAbort?.abort()
+    this.handle = null
+    this.accepted = false
+    this.phase = 'idle'
+    this.save = 'idle'
+    this.remaining = 0
+    this.deadlineMs = 0
+    this.emit(listener)
+  }
+
   begin(durationSeconds: number, listener: Listener, mode: SessionMode = 'work') {
     if (!this.mounted || this.phase === 'running') return
     const generation = ++this.generation

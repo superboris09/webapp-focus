@@ -11,6 +11,7 @@ import {
   LIBREOFFICE_VERSION_TIMEOUT_MS,
   type VersionProbe,
 } from './libreoffice.js'
+import { MAX_IMAGE_BYTES, assertImageAllowed, isDecodedImage } from './image-limits.js'
 import { renderTypographicPng, scalePngBytes } from './png.js'
 import { isPdf } from './sniff.js'
 
@@ -226,9 +227,21 @@ export function createDefaultTools(exec: CommandExecutor = spawnCommand): Previe
         await writePrivate(pngPath, renderTypographicPng(['SVG', 'Not shown as a scriptable image.']))
         return
       }
+      let imageBytes: Buffer | null = null
+      if (isDecodedImage(ext)) {
+        try {
+          const info = await lstat(inputPath)
+          if (!info.isFile() || info.size > MAX_IMAGE_BYTES) throw new PreviewToolError('failed')
+          imageBytes = await readNoFollow(inputPath)
+          assertImageAllowed(ext, imageBytes, info.size)
+        } catch (error) {
+          if (error instanceof PreviewToolError) throw error
+          throw new PreviewToolError('failed')
+        }
+      }
       if (ext === 'png') {
         try {
-          await writePrivate(pngPath, scalePngBytes(await readNoFollow(inputPath)))
+          await writePrivate(pngPath, scalePngBytes(imageBytes ?? (await readNoFollow(inputPath))))
         } catch (error) {
           if (error instanceof PreviewToolError) throw error
           throw new PreviewToolError('failed')

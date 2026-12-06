@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyHeaderSession, completeLogout } from './presence'
+import { applyHeaderSession, completeLogout, signedOutForCertain } from './presence'
 import { flushAccountCheckIns, persistCheckIn } from '../check-in/actions'
 import { QUEUE_STORAGE_KEY, loadDeviceCopies } from '../check-in/deviceQueue'
 import { GUEST_STORAGE_KEY } from '../check-in/model'
@@ -116,6 +116,39 @@ describe('who is signed in', () => {
     }) as typeof fetch
     try {
       await expect(readPresence(box)).resolves.toEqual({ mode: 'offline', userId: null })
+    } finally {
+      globalThis.fetch = previous
+    }
+  })
+
+  it('keeps the remembered account when a 401 is not confirmed by the account check', async () => {
+    const box = storage()
+    rememberDeviceUser(box, ADA, 'ada')
+    const previous = globalThis.fetch
+    globalThis.fetch = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    try {
+      await expect(signedOutForCertain(box)).resolves.toBe(false)
+      expect(rememberedDeviceUser(box)).toBe(ADA)
+    } finally {
+      globalThis.fetch = previous
+    }
+
+    let calls = 0
+    globalThis.fetch = (async () => {
+      calls += 1
+      if (calls === 1) {
+        return new Response(JSON.stringify({ id: ADA, username: 'ada', email: 'a@example.com' }), { status: 200 })
+      }
+      return new Response(null, { status: 401 })
+    }) as typeof fetch
+    try {
+      await expect(signedOutForCertain(box)).resolves.toBe(false)
+      expect(rememberedDeviceUser(box)).toBe(ADA)
+      globalThis.fetch = (async () => new Response(null, { status: 401 })) as typeof fetch
+      await expect(signedOutForCertain(box)).resolves.toBe(true)
+      expect(rememberedDeviceUser(box)).toBeNull()
     } finally {
       globalThis.fetch = previous
     }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { mayExplicitlyImport, noteSignedOut, ownerForSave, readPresence, viewerFor, type CopyOwner, type Viewer } from '../device'
+import { mayExplicitlyImport, ownerForSave, readPresence, signedOutForCertain, viewerFor, type CopyOwner, type Viewer } from '../device'
 import { discardParkedCopy, guestCopies, guestItems, importGuestItems, itemsAfterSync, mergePendingItems, parkedCopies, parkedRows, persistCapture, persistDelete, persistDone, persistEdit, persistSort, retryParkedCreate, reviseParkedCreate, syncAccountItems, type ParkedRow } from './actions'
 import {
   createBrainItem,
@@ -118,8 +118,7 @@ export default function BrainDumpPage() {
           setGuestCount(guestCopies(localStorage).filter((copy) => mayExplicitlyImport(copy.owner)).length)
           showParked(viewer)
           setLoadProblem('')
-        } else if (listed.status === 401) {
-          noteSignedOut(localStorage)
+        } else if (listed.status === 401 && (await signedOutForCertain(localStorage))) {
           userIdRef.current = null
           ownerRef.current = ownerForSave('guest', null)
           setMode('guest')
@@ -131,7 +130,11 @@ export default function BrainDumpPage() {
           setItems(local)
           setGuestCount(0)
           showParked(viewer)
-          setLoadProblem(listed.message)
+          setLoadProblem(
+            listed.status === 401
+              ? 'The account could not be reached. Your thoughts are still on this page.'
+              : listed.message,
+          )
         }
       } else {
         setMode(nextMode)

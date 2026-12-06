@@ -2,10 +2,24 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { suggestedClock } from '../check-in/model'
 import { resolveDuration } from './duration'
 import { attachVisitServerId, canChooseSessionMode, commitVisitSession } from './focusHistory'
-import { readFocusSession, startFocusSession, stopFocusSession, type SessionMode } from './focusSession'
-import { TimerRun, type Phase, type SaveState, type TimerRunSnapshot } from './timerRun'
+import { readFocusSession, SessionRequestError, startFocusSession, stopFocusSession, type SessionMode } from './focusSession'
+import {
+  abandonedRuns,
+  clearTabRun,
+  dropRuns,
+  failureKeepsCountdown,
+  readTabRun,
+  reloadWasRequested,
+  stopKeepalive,
+  tabId,
+  watchLeave,
+  writeTabRun,
+  type PersistedRun,
+} from './runResume'
+import { remainingWholeSeconds, TimerRun, type Phase, type SaveState, type TimerRunSnapshot } from './timerRun'
 
 const EXTEND_SECONDS = 5 * 60
+let providerMounts = 0
 const MAX_RUN_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 
 type RunMeta = {
@@ -73,6 +87,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const serverIdRef = useRef<string | null>(null)
   const committedRef = useRef(false)
   const engineRef = useRef<TimerRun | null>(null)
+  const persistedRef = useRef<PersistedRun | null>(null)
   const hearRef = useRef<(snapshot: TimerRunSnapshot) => void>(() => {})
 
   phaseRef.current = phase
@@ -81,19 +96,36 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const draft = resolveDuration(hours, minutes, seconds)
 
   useEffect(() => {
-    if (draft.total == null) return
+    if (draft.total == null || phaseRef.current === 'running') return
     setDuration(draft.total)
-    if (phaseRef.current !== 'running') setRemaining(draft.total)
+    setRemaining(draft.total)
   }, [draft.total])
 
   function engine() {
     if (!engineRef.current) {
       engineRef.current = new TimerRun({
         async start(input, signal) {
+          const meta = runMetaRef.current
+          const record: PersistedRun = {
+            tabId: tabId(sessionStorage),
+            id: input.id,
+            capability: input.capability,
+            mode: input.mode,
+            durationSeconds: input.durationSeconds,
+            localKey: meta?.localKey ?? input.id,
+            startedAt: new Date().toISOString(),
+            deadlineMs: Date.now() + input.durationSeconds * 1000,
+            updatedAt: Date.now(),
+          }
+          persistedRef.current = record
+          writeTabRun(sessionStorage, localStorage, record)
           const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
           serverIdRef.current = session.id
-          const meta = runMetaRef.current
           if (meta) attachVisitServerId(meta.localKey, session.id)
+          if (session.startedAt) {
+            persistedRef.current = { ...record, startedAt: session.startedAt, updatedAt: Date.now() }
+            writeTabRun(sessionStorage, localStorage, persistedRef.current)
+          }
           return {
             id: session.id,
             capability: input.capability,
@@ -133,15 +165,122 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     setSave(snapshot.save)
     setRemaining(snapshot.remaining)
     setDeadlineMs(snapshot.deadlineMs)
-    if (snapshot.phase === 'paused' || snapshot.phase === 'finished') commitRun(snapshot.remaining)
+    const stored = persistedRef.current
+    if (stored && snapshot.phase === 'running' && snapshot.deadlineMs !== stored.deadlineMs) {
+      const next = { ...stored, deadlineMs: snapshot.deadlineMs, updatedAt: Date.now() }
+      persistedRef.current = next
+      writeTabRun(sessionStorage, localStorage, next)
+    }
+    if (snapshot.phase === 'paused' || snapshot.phase === 'finished') {
+      commitRun(snapshot.remaining)
+      if (snapshot.save === 'stopped-saved' || snapshot.save === 'finished-saved') {
+        persistedRef.current = null
+        clearTabRun(sessionStorage, localStorage, tabId(sessionStorage))
+      }
+    }
+  }
+
+  async function confirmSavedRun(saved: PersistedRun, stillAlive: () => boolean) {
+    try {
+      const session = await readFocusSession(saved.id, undefined, saved.capability)
+      if (!stillAlive()) return
+      if (session.status === 'stopped') {
+        persistedRef.current = null
+        clearTabRun(sessionStorage, localStorage, saved.tabId)
+        engine().abandon((snapshot) => hearRef.current(snapshot))
+        setRunId('')
+      }
+    } catch (error) {
+      if (!stillAlive()) return
+      const status = error instanceof SessionRequestError ? error.status : null
+      if (failureKeepsCountdown(status)) {
+        setSave('running-local')
+        return
+      }
+      try {
+        await stopFocusSession(saved.id, undefined, saved.capability)
+      } catch {
+        /* a missing session is already closed */
+      }
+      if (!stillAlive()) return
+      persistedRef.current = null
+      clearTabRun(sessionStorage, localStorage, saved.tabId)
+      engine().abandon((snapshot) => hearRef.current(snapshot))
+      setRunId('')
+    }
   }
 
   useEffect(() => {
     const run = engine()
     run.arm()
+    providerMounts += 1
+    let alive = true
+    const tab = tabId(sessionStorage)
+    const saved = readTabRun(sessionStorage)
+    if (saved && saved.deadlineMs > Date.now()) {
+      const remaining = remainingWholeSeconds(saved.deadlineMs, Date.now())
+      const adopted = run.adopt(
+        { handle: { id: saved.id, capability: saved.capability }, deadlineMs: saved.deadlineMs, remaining },
+        (snapshot) => hearRef.current(snapshot),
+      )
+      if (adopted) {
+        persistedRef.current = saved
+        runMetaRef.current = {
+          localKey: saved.localKey,
+          mode: saved.mode,
+          startedAt: saved.startedAt,
+          durationSeconds: saved.durationSeconds,
+        }
+        serverIdRef.current = saved.id
+        committedRef.current = false
+        const total = saved.durationSeconds
+        setMode(saved.mode)
+        setRunId(saved.localKey)
+        setDuration(total)
+        setHours(String(Math.floor(total / 3600)))
+        setMinutes(String(Math.floor((total % 3600) / 60)))
+        setSeconds(String(total % 60))
+        void confirmSavedRun(saved, () => alive)
+      }
+    } else if (saved) {
+      stopKeepalive(saved)
+      clearTabRun(sessionStorage, localStorage, tab)
+      persistedRef.current = null
+    }
+    const stale = abandonedRuns(localStorage, tab, Date.now())
+    if (stale.length > 0) {
+      void Promise.all(
+        stale.map(async (item) => {
+          try {
+            await stopFocusSession(item.id, undefined, item.capability)
+          } catch (error) {
+            if (error instanceof SessionRequestError && failureKeepsCountdown(error.status)) return
+          }
+        }),
+      ).finally(() => {
+        if (alive) dropRuns(localStorage, stale.map((item) => item.id))
+      })
+    }
+    const unwatch = watchLeave(window)
+    const onHide = (event: PageTransitionEvent) => {
+      if (event.persisted || reloadWasRequested()) return
+      const current = readTabRun(sessionStorage)
+      if (!current) return
+      stopKeepalive(current)
+      clearTabRun(sessionStorage, localStorage, tab)
+      persistedRef.current = null
+    }
+    window.addEventListener('pagehide', onHide)
     return () => {
-      if (run.isRunning()) commitRun(run.sampleRemaining())
-      run.release()
+      alive = false
+      providerMounts -= 1
+      unwatch()
+      window.removeEventListener('pagehide', onHide)
+      queueMicrotask(() => {
+        if (providerMounts > 0 || reloadWasRequested()) return
+        if (run.isRunning()) commitRun(run.sampleRemaining())
+        run.release()
+      })
     }
   }, [])
 
@@ -231,6 +370,11 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     const next = durationRef.current + extraSeconds
     const meta = runMetaRef.current
     if (meta) meta.durationSeconds = next
+    if (persistedRef.current) {
+      const updated = { ...persistedRef.current, durationSeconds: next, updatedAt: Date.now() }
+      persistedRef.current = updated
+      writeTabRun(sessionStorage, localStorage, updated)
+    }
     setExtendGeneration((value) => value + 1)
     setDuration(next)
     setHours(String(Math.floor(next / 3600)))
