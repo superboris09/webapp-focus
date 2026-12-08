@@ -8,7 +8,9 @@ import {
   clearTabRun,
   dropRuns,
   failureKeepsCountdown,
+  holdRunLock,
   readTabRun,
+  releaseRunLock,
   reloadWasRequested,
   stopKeepalive,
   tabId,
@@ -119,6 +121,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           }
           persistedRef.current = record
           writeTabRun(sessionStorage, localStorage, record)
+          holdRunLock(record.id)
           const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
           serverIdRef.current = session.id
           if (meta) attachVisitServerId(meta.localKey, session.id)
@@ -174,8 +177,10 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     if (snapshot.phase === 'paused' || snapshot.phase === 'finished') {
       commitRun(snapshot.remaining)
       if (snapshot.save === 'stopped-saved' || snapshot.save === 'finished-saved') {
+        const id = stored?.id
         persistedRef.current = null
         clearTabRun(sessionStorage, localStorage, tabId(sessionStorage))
+        if (id) releaseRunLock(id)
       }
     }
   }
@@ -187,6 +192,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       if (session.status === 'stopped') {
         persistedRef.current = null
         clearTabRun(sessionStorage, localStorage, saved.tabId)
+        releaseRunLock(saved.id)
         engine().abandon((snapshot) => hearRef.current(snapshot))
         setRunId('')
       }
@@ -205,6 +211,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       if (!stillAlive()) return
       persistedRef.current = null
       clearTabRun(sessionStorage, localStorage, saved.tabId)
+      releaseRunLock(saved.id)
       engine().abandon((snapshot) => hearRef.current(snapshot))
       setRunId('')
     }
@@ -240,15 +247,17 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
         setHours(String(Math.floor(total / 3600)))
         setMinutes(String(Math.floor((total % 3600) / 60)))
         setSeconds(String(total % 60))
+        holdRunLock(saved.id)
         void confirmSavedRun(saved, () => alive)
       }
     } else if (saved) {
       stopKeepalive(saved)
       clearTabRun(sessionStorage, localStorage, tab)
       persistedRef.current = null
+      releaseRunLock(saved.id)
     }
-    const stale = abandonedRuns(localStorage, tab, Date.now())
-    if (stale.length > 0) {
+    void abandonedRuns(localStorage, tab, Date.now()).then((stale) => {
+      if (!alive || stale.length === 0) return
       void Promise.all(
         stale.map(async (item) => {
           try {
@@ -260,7 +269,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       ).finally(() => {
         if (alive) dropRuns(localStorage, stale.map((item) => item.id))
       })
-    }
+    })
     const unwatch = watchLeave(window)
     const onHide = (event: PageTransitionEvent) => {
       if (event.persisted || reloadWasRequested()) return
@@ -269,6 +278,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       stopKeepalive(current)
       clearTabRun(sessionStorage, localStorage, tab)
       persistedRef.current = null
+      releaseRunLock(current.id)
     }
     window.addEventListener('pagehide', onHide)
     return () => {

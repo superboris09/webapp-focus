@@ -1,5 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 
+import { readTrustProxyHops } from './client-address.js'
+
 /**
  * Whether the browser is on HTTPS, so the session cookie can be marked Secure.
  * Local HTTP has no Secure flag, or the browser would drop the cookie.
@@ -33,6 +35,36 @@ export function connectionIsSecure(input: {
 function socketEncrypted(req: IncomingMessage): boolean {
   const socket = req.socket as { encrypted?: boolean }
   return socket.encrypted === true
+}
+
+/**
+ * A public HTTPS site marks the session cookie Secure only when TRUST_PROXY
+ * names the proxy and that proxy sends X-Forwarded-Proto. Without it, the
+ * cookie is sent on plain HTTP as well.
+ */
+export function productionTrustProxyWarning(env: NodeJS.ProcessEnv): string | null {
+  if (env.NODE_ENV !== 'production') return null
+  if (readTrustProxyHopsSafe(env) > 0) return null
+  return (
+    'Production is running without a trusted proxy (TRUST_PROXY). The session cookie will not be marked Secure, ' +
+    'and X-Forwarded-Proto will be ignored. Set TRUST_PROXY=1 and configure the proxy to send X-Forwarded-Proto.'
+  )
+}
+
+export function warnIfProductionOmitsTrustProxy(
+  env: NodeJS.ProcessEnv = process.env,
+  log: (message: string) => void = console.warn,
+): void {
+  const warning = productionTrustProxyWarning(env)
+  if (warning) log(warning)
+}
+
+function readTrustProxyHopsSafe(env: NodeJS.ProcessEnv): number {
+  try {
+    return readTrustProxyHops(env)
+  } catch {
+    return 0
+  }
 }
 
 function protoList(value: string | string[] | undefined): string[] {

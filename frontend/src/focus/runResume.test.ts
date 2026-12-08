@@ -4,9 +4,12 @@ import {
   abandonedRuns,
   clearTabRun,
   failureKeepsCountdown,
+  holdRunLock,
   noteOtherNavigation,
   noteReload,
+  pomodoroLockName,
   readTabRun,
+  releaseRunLock,
   reloadWasRequested,
   resetLeaveForTests,
   tabId,
@@ -67,18 +70,77 @@ describe('pomodoro reload', () => {
     expect(local.dump.size).toBe(0)
   })
 
-  it('stops a session whose tab has been gone, and keeps a fresh one', () => {
+  it('stops a session whose tab has been gone, and keeps a fresh one', async () => {
     const local = memory()
     const now = Date.now()
-    writeTabRun(memory(), local, run('other-tab', now - 30_000))
-    writeTabRun(memory(), local, { ...run('live-tab', now - 1_000), id: '22222222-2222-4222-8222-222222222222' })
-    const stale = abandonedRuns(local, 'live-tab', now)
-    expect(stale.map((item) => item.tabId)).toEqual(['other-tab'])
+    const finished = {
+      ...run('gone-tab', now - 120_000),
+      deadlineMs: now - 30_000,
+    }
+    const stillGoing = {
+      ...run('still-tab', now - 21_000),
+      id: '33333333-3333-4333-8333-333333333333',
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+    }
+    const mine = {
+      ...run('live-tab', now - 120_000),
+      id: '22222222-2222-4222-8222-222222222222',
+      deadlineMs: now - 30_000,
+    }
+    writeTabRun(memory(), local, finished)
+    writeTabRun(memory(), local, stillGoing)
+    writeTabRun(memory(), local, mine)
+    const stale = await abandonedRuns(local, 'live-tab', now, null)
+    expect(stale.map((item) => item.id)).toEqual([finished.id])
     expect(failureKeepsCountdown(401)).toBe(true)
     expect(failureKeepsCountdown(null)).toBe(true)
     expect(failureKeepsCountdown(404)).toBe(false)
     expect(failureKeepsCountdown(409)).toBe(false)
     expect(failureKeepsCountdown(500)).toBe(true)
+  })
+
+  it('does not stop a live timer in another tab while that tab holds the lock', async () => {
+    const local = memory()
+    const now = Date.now()
+    const live = {
+      ...run('tab-a', now - 21_000),
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+    }
+    writeTabRun(memory(), local, live)
+    const held = new Set([pomodoroLockName(live.id)])
+    const locks = {
+      async query() {
+        return { held: [...held].map((name) => ({ name })) }
+      },
+    }
+    expect(await abandonedRuns(local, 'tab-b', now, locks)).toEqual([])
+    held.clear()
+    expect((await abandonedRuns(local, 'tab-b', now, locks)).map((item) => item.id)).toEqual([live.id])
+  })
+
+  it('holds one lock for a run until that run is released', async () => {
+    const requested: string[] = []
+    let finished = false
+    const locks = {
+      request(name: string, callback: () => Promise<unknown>) {
+        requested.push(name)
+        return callback().then(() => {
+          finished = true
+        })
+      },
+      async query() {
+        return { held: [] }
+      },
+    }
+    holdRunLock('run-1', locks)
+    holdRunLock('run-1', locks)
+    expect(requested).toEqual([pomodoroLockName('run-1')])
+    expect(finished).toBe(false)
+    releaseRunLock('run-1')
+    await Promise.resolve()
+    expect(finished).toBe(true)
   })
 
   it('sends a keepalive stop and does not treat a 401 as success or logout', async () => {

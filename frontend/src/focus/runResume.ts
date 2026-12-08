@@ -99,9 +99,76 @@ export function clearTabRun(session: StorageLike, local: StorageLike, tab: strin
   }
 }
 
-/** Runs whose tab has been gone long enough that the session would otherwise stay running. */
-export function abandonedRuns(local: StorageLike, thisTab: string, now: number): PersistedRun[] {
-  return readLocalRuns(local).filter((run) => run.tabId !== thisTab && now - run.updatedAt > STALE_MS)
+const releases = new Map<string, () => void>()
+
+export function pomodoroLockName(runId: string): string {
+  return `focus-pomodoro:${runId}`
+}
+
+type RunLockClient = {
+  request(name: string, callback: () => Promise<unknown>): Promise<unknown>
+  query(): Promise<{ held?: ReadonlyArray<{ name?: string }> }>
+}
+
+/**
+ * Hold this run's lock until the tab releases it or the page goes away.
+ * Another tab can see the lock. A hidden tab does not need a timer to keep it.
+ */
+export function holdRunLock(runId: string, locks: RunLockClient | undefined = browserLocks()): void {
+  if (!locks || releases.has(runId)) return
+  let release: () => void = () => {}
+  const untilRelease = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  releases.set(runId, release)
+  try {
+    void Promise.resolve(locks.request(pomodoroLockName(runId), () => untilRelease)).catch(() => {
+      releases.delete(runId)
+    })
+  } catch {
+    releases.delete(runId)
+  }
+}
+
+export function releaseRunLock(runId: string): void {
+  const release = releases.get(runId)
+  if (!release) return
+  releases.delete(runId)
+  release()
+}
+
+/**
+ * Another tab's run is abandoned only when that tab no longer holds its lock.
+ * This tab's own run is never abandoned here, so a reload can resume it.
+ * Without Web Locks, a run is abandoned only after its countdown plus a short grace.
+ */
+export async function abandonedRuns(
+  local: StorageLike,
+  thisTab: string,
+  now: number,
+  locks: Pick<RunLockClient, 'query'> | null | undefined = browserLocks(),
+): Promise<PersistedRun[]> {
+  const others = readLocalRuns(local).filter((run) => run.tabId !== thisTab)
+  if (!locks) return others.filter((run) => pastDeadline(run, now))
+  try {
+    const snapshot = await locks.query()
+    const held = new Set(
+      (snapshot.held ?? []).map((lock) => lock.name).filter((name): name is string => typeof name === 'string'),
+    )
+    return others.filter((run) => !held.has(pomodoroLockName(run.id)))
+  } catch {
+    return others.filter((run) => pastDeadline(run, now))
+  }
+}
+
+function pastDeadline(run: PersistedRun, now: number): boolean {
+  return now > run.deadlineMs + STALE_MS
+}
+
+function browserLocks(): RunLockClient | undefined {
+  if (typeof navigator === 'undefined') return undefined
+  const locks = navigator.locks
+  return locks ? (locks as unknown as RunLockClient) : undefined
 }
 
 export function dropRuns(local: StorageLike, ids: readonly string[]): void {

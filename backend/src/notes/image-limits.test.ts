@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { describe, it } from 'node:test'
 
@@ -43,6 +46,12 @@ describe('image decode caps', () => {
     assert.equal(imageIsAllowed('jpeg', photo, photo.length), true)
     const webp = webpVp8x(100_000, 100_000)
     assert.equal(imageIsAllowed('webp', webp, webp.length), false)
+    const lossy = fixture('lossy-640x480.webp')
+    assert.equal(imageIsAllowed('webp', lossy, lossy.length), true)
+    const wideLossy = fixture('lossy-12000x100.webp')
+    assert.equal(imageIsAllowed('webp', wideLossy, wideLossy.length), false)
+    const lossless = fixture('lossless-32x16.webp')
+    assert.equal(imageIsAllowed('webp', lossless, lossless.length), true)
     const gif = Buffer.alloc(10)
     gif.write('GIF89a')
     gif.writeUInt16LE(32, 6)
@@ -96,6 +105,10 @@ function jpegWithSize(width: number, height: number): Buffer {
   sof[15] = 0xff
   sof[16] = 0xd9
   return sof
+}
+
+function fixture(name: string): Buffer {
+  return readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', name))
 }
 
 function webpVp8x(width: number, height: number): Buffer {

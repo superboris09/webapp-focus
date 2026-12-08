@@ -8,7 +8,7 @@ import { createApp } from '../app.js'
 import { migrate } from '../storage/migrate.js'
 import { migrationsDirectory } from '../storage/paths.js'
 import { openSqliteDatabase } from '../storage/sqlite.js'
-import { connectionIsSecure } from './request-security.js'
+import { connectionIsSecure, productionTrustProxyWarning } from './request-security.js'
 import { API_SECURITY_HEADERS } from './security-headers.js'
 import { startHttpServer } from './server.js'
 
@@ -30,6 +30,11 @@ describe('https cookie', () => {
       connectionIsSecure({ forwardedProto: undefined, socketEncrypted: true, trustProxyHops: 0 }),
       true,
     )
+    assert.equal(productionTrustProxyWarning({}), null)
+    assert.equal(productionTrustProxyWarning({ NODE_ENV: 'development' }), null)
+    assert.equal(productionTrustProxyWarning({ NODE_ENV: 'production', TRUST_PROXY: '1' }), null)
+    assert.match(productionTrustProxyWarning({ NODE_ENV: 'production' }) ?? '', /TRUST_PROXY=1/)
+    assert.match(productionTrustProxyWarning({ NODE_ENV: 'production', TRUST_PROXY: '0' }) ?? '', /X-Forwarded-Proto/)
     assert.equal(API_SECURITY_HEADERS['X-Content-Type-Options'], 'nosniff')
     assert.match(API_SECURITY_HEADERS['Content-Security-Policy'] ?? '', /frame-ancestors 'none'/)
   })

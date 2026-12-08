@@ -47,9 +47,11 @@ The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET 
 | `DB_DRIVER` | `sqlite` is the default and the only implemented value. Any other value stops startup with an error that names the driver. |
 | `SQLITE_PATH` | Filesystem path of the SQLite database. Overrides `DATABASE_URL`. Relative paths are resolved from the process working directory. |
 | `DATABASE_URL` | Used when `SQLITE_PATH` is unset. A plain path, a `file:` URL, or a `sqlite:` URL such as `sqlite:///var/lib/app.db`. A `postgres:` URL is rejected while the driver is sqlite. |
-| `TRUST_PROXY` | How many reverse proxies sit in front of the app. Unset or `0` uses the connection address and ignores `X-Forwarded-For`. `1` trusts one proxy and uses the client address that proxy added. |
+| `TRUST_PROXY` | How many reverse proxies sit in front of the app. Unset or `0` uses the connection address and ignores `X-Forwarded-For` and `X-Forwarded-Proto`. `1` trusts one proxy and uses the client address and the HTTPS flag that proxy added. |
 
 When neither path is set, the file is `backend/data/app.db`. `backend/data/` is gitignored, so the database, its WAL sidecars, and the imported JSON file stay out of git.
+
+A public HTTPS launch needs `TRUST_PROXY=1` and a proxy that sends `X-Forwarded-Proto: https`. That is what marks the session cookie Secure. If `NODE_ENV` is `production` and `TRUST_PROXY` is unset, the server logs a warning at startup and the cookie is left without Secure. Local HTTP development leaves `TRUST_PROXY` unset on purpose.
 
 The SQLite adapter turns on `PRAGMA foreign_keys`, sets `PRAGMA journal_mode = WAL`, and sets a 5 second busy timeout. Those statements live only in the adapter.
 

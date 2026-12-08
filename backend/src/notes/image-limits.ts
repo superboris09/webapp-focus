@@ -135,7 +135,8 @@ function webpBounds(bytes: Buffer): ImageBounds | null {
     return { width, height }
   }
   if (chunk === 'VP8 ' && bytes.length >= 30) {
-    const start = 20
+    // Bytes 20–22 are the VP8 frame tag. The 9d 01 2a start code begins at byte 23.
+    const start = 23
     if (bytes[start] !== 0x9d || bytes[start + 1] !== 0x01 || bytes[start + 2] !== 0x2a) return null
     const width = bytes.readUInt16LE(start + 3) & 0x3fff
     const height = bytes.readUInt16LE(start + 5) & 0x3fff
