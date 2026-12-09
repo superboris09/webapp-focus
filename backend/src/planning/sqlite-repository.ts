@@ -4,7 +4,7 @@ import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } fr
 
 const COLUMNS = `
   id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash,
-  stop_reason, resume_generation
+  stop_reason, resume_generation, page_track
 `
 
 export class SqliteFocusSessionRepository implements FocusSessionRepository {
@@ -16,14 +16,14 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
 
   insert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parameters(row),
     )
   }
 
   upsert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          mode = excluded.mode,
          duration_seconds = excluded.duration_seconds,
@@ -34,7 +34,8 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
          student_id = excluded.student_id,
          capability_hash = excluded.capability_hash,
          stop_reason = excluded.stop_reason,
-         resume_generation = excluded.resume_generation`,
+         resume_generation = excluded.resume_generation,
+         page_track = excluded.page_track`,
       parameters(row),
     )
   }
@@ -70,6 +71,10 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
        WHERE id = ? AND status = 'stopped' AND stop_reason = 'leave'`,
       [durationSeconds, id],
     ).changes
+  }
+
+  setPageTrack(id: string, pageTrack: string): void {
+    this.db.run(`UPDATE focus_sessions SET page_track = ? WHERE id = ?`, [pageTrack, id])
   }
 
   findById(id: string): FocusSessionRow | null {
@@ -182,6 +187,7 @@ function parameters(row: FocusSessionRow): Array<string | number | null> {
     row.capabilityHash,
     row.stopReason,
     row.resumeGeneration,
+    row.pageTrack,
   ]
 }
 
@@ -202,5 +208,6 @@ function mapRow(row: SqlRow): FocusSessionRow {
     capabilityHash: optionalText(row, 'capability_hash'),
     stopReason: readStopReason(row),
     resumeGeneration: optionalInteger(row, 'resume_generation') ?? 0,
+    pageTrack: optionalText(row, 'page_track'),
   }
 }

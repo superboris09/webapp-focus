@@ -3,6 +3,30 @@ import { stopFocusSession, type SessionMode } from './focusSession'
 const SESSION_KEY = 'focus.liveRun'
 const LOCAL_KEY = 'focus.liveRuns'
 const TAB_KEY = 'focus.tab'
+const PAGE_KEY = 'focus.pageId'
+/** Stop trying a closed tab after this many visits that do not confirm a stop. */
+export const MAX_STOP_ATTEMPTS = 8
+/** Drop a stored run that has been waiting this long, so a lost reply cannot retry forever. */
+export const MAX_STORED_RUN_AGE_MS = 24 * 60 * 60 * 1000
+
+let pageId: string | undefined
+let previousPageId: string | undefined
+
+/** A new id for this document. The previous load's id is kept so a reload can name it. */
+export function currentPageId(storage?: StorageLike): string | undefined {
+  if (pageId) return pageId
+  const target = storage ?? (typeof sessionStorage === 'undefined' ? undefined : sessionStorage)
+  if (!target) return undefined
+  const previous = target.getItem(PAGE_KEY)
+  previousPageId = previous && previous !== '' ? previous : undefined
+  pageId = crypto.randomUUID()
+  target.setItem(PAGE_KEY, pageId)
+  return pageId
+}
+
+export function replacedPageId(): string | undefined {
+  return previousPageId
+}
 export const POMODORO_STALE_MS = 20_000
 const MAX_STORED = 8
 
@@ -20,6 +44,8 @@ export type PersistedRun = {
   leftAt?: number
   /** Generation returned when a reload continued this session. Sent with the next leave-stop. */
   resumeGeneration?: number
+  /** How many times a later visit has tried to stop this run. */
+  stopAttempts?: number
 }
 
 type StorageLike = {
@@ -157,6 +183,7 @@ export function clearTabRun(session: StorageLike, local: StorageLike, tab: strin
 }
 
 const releases = new Map<string, () => void>()
+const heldLocks = new Set<string>()
 
 export function pomodoroLockName(runId: string): string {
   return `focus-pomodoro:${runId}`
@@ -183,6 +210,7 @@ export function holdRunLock(runId: string, locks: RunLockClient | undefined = br
     try {
       void Promise.resolve(
         locks.request(pomodoroLockName(runId), () => {
+          heldLocks.add(runId)
           resolve()
           return untilRelease
         }),
@@ -199,9 +227,19 @@ export function holdRunLock(runId: string, locks: RunLockClient | undefined = br
 
 export function releaseRunLock(runId: string): void {
   const release = releases.get(runId)
+  heldLocks.delete(runId)
   if (!release) return
   releases.delete(runId)
   release()
+}
+
+export function runLocksAvailable(locks: RunLockClient | undefined = browserLocks()): boolean {
+  return Boolean(locks)
+}
+
+/** True only after this document has actually been granted the run lock. */
+export function thisTabHoldsRunLock(runId: string): boolean {
+  return heldLocks.has(runId)
 }
 
 /**
@@ -257,9 +295,45 @@ export function dropRuns(local: StorageLike, ids: readonly string[]): void {
 }
 
 export function stopKeepalive(run: PersistedRun): void {
-  void stopFocusSession(run.id, undefined, run.capability, run.durationSeconds, run.leftAt, run.resumeGeneration).catch(() => {
+  void stopFocusSession(
+    run.id,
+    undefined,
+    run.capability,
+    run.durationSeconds,
+    run.leftAt,
+    run.resumeGeneration,
+    currentPageId(),
+  ).catch(() => {
     /* a later visit stops the same session */
   })
+}
+
+export function storedRunIsExpired(run: PersistedRun, now: number): boolean {
+  const stamp = run.leftAt ?? run.updatedAt
+  return now - stamp > MAX_STORED_RUN_AGE_MS
+}
+
+/** Drop the local copy once the server has stopped the session, or the retries/age have run out. */
+export function shouldForgetStoredRun(
+  run: PersistedRun,
+  outcome: 'stopped' | 'running' | 'retry' | 'gone',
+  now: number,
+): boolean {
+  if (outcome === 'stopped' || outcome === 'gone') return true
+  const attempts = (run.stopAttempts ?? 0) + 1
+  return attempts >= MAX_STOP_ATTEMPTS || storedRunIsExpired(run, now)
+}
+
+export function recordStopAttempt(local: StorageLike, runId: string): void {
+  try {
+    const next = readLocalRuns(local).map((run) =>
+      run.id === runId ? { ...run, stopAttempts: (run.stopAttempts ?? 0) + 1 } : run,
+    )
+    if (next.length === 0) local.removeItem(LOCAL_KEY)
+    else local.setItem(LOCAL_KEY, JSON.stringify(next))
+  } catch {
+    /* the next visit can count again */
+  }
 }
 
 /**
@@ -304,6 +378,10 @@ function parseRun(value: unknown): PersistedRun | null {
     typeof record.resumeGeneration === 'number' && Number.isInteger(record.resumeGeneration) && record.resumeGeneration >= 0
       ? record.resumeGeneration
       : undefined
+  const stopAttempts =
+    typeof record.stopAttempts === 'number' && Number.isInteger(record.stopAttempts) && record.stopAttempts > 0
+      ? record.stopAttempts
+      : undefined
   return {
     tabId: record.tabId,
     id: record.id,
@@ -316,5 +394,6 @@ function parseRun(value: unknown): PersistedRun | null {
     updatedAt: record.updatedAt as number,
     ...(leftAt !== undefined ? { leftAt } : {}),
     ...(resumeGeneration !== undefined ? { resumeGeneration } : {}),
+    ...(stopAttempts !== undefined ? { stopAttempts } : {}),
   }
 }

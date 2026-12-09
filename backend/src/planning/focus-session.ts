@@ -74,6 +74,10 @@ export type FocusSessionContext = {
   leftAt?: Date
   /** Generation this client continued under. An older leave-stop is ignored. */
   resumeGeneration?: number
+  /** This document load. A close from an older load is ignored. */
+  pageId?: string
+  /** The page load this one replaced, when the user reloaded. */
+  previousPageId?: string
 }
 
 export type FocusSessionErrorCode =
@@ -199,6 +203,7 @@ export function createFocusSessions(
           capabilityHash: credentials.capability ? hashCapability(credentials.capability) : null,
           stopReason: null,
           resumeGeneration: 0,
+          pageTrack: null,
         }
         try {
           repo.insert(session)
@@ -235,7 +240,7 @@ export function createFocusSessions(
         if (found.session.status === 'stopped') {
           return { kind: 'stopped', body: toStopped(found.session) }
         }
-        if (context.leftAt && leaveGenerationIsStale(found.session.resumeGeneration, context.resumeGeneration)) {
+        if (context.leftAt && leaveStopIsStale(found.session, context)) {
           return {
             kind: 'kept',
             body: { id: found.session.id, mode: found.session.mode, status: 'running', elapsedSeconds: 0 },
@@ -265,6 +270,7 @@ export function createFocusSessions(
           }
           return { kind: 'failed' }
         }
+        if (context.pageId) repo.setPageTrack(found.session.id, noteClose(found.session.pageTrack, context.pageId))
         return {
           kind: 'stopped',
           body: { id: found.session.id, mode: found.session.mode, status: 'stopped' as const, elapsedSeconds },
@@ -287,8 +293,12 @@ export function createFocusSessions(
       const session = repo.transaction(() => {
         const found = findSession(repo, id).session
         if (!found || !canSee(found, studentId, context.capability)) return null
+        if (context.pageId && pageAlreadyClosed(found.pageTrack, context.pageId)) return found
         if (found.status === 'stopped' && !canReopen(found, now, context.durationSeconds)) return found
         const plan = acceptedPlan(found.durationSeconds, context.durationSeconds)
+        if (context.pageId) {
+          repo.setPageTrack(found.id, noteContinue(found.pageTrack, context.pageId, context.previousPageId))
+        }
         if (repo.markContinued(found.id, plan) === 0) return found
         return repo.findById(found.id) ?? found
       })
@@ -539,10 +549,80 @@ function acceptedPlan(original: number, claimed: number | undefined): number {
   return Math.min(claimed, MAX_DURATION_SECONDS)
 }
 
-/** A leave-stop from before the latest continue. A Stop-button stop is never stale. */
-function leaveGenerationIsStale(current: number, claimed: number | undefined): boolean {
-  const generation = typeof claimed === 'number' && Number.isInteger(claimed) && claimed >= 0 ? claimed : 0
-  return generation < current
+type PageTrack = { active: string | null; older: string[]; closed: string[] }
+
+const PAGE_IDS_KEPT = 8
+
+function emptyTrack(): PageTrack {
+  return { active: null, older: [], closed: [] }
+}
+
+function readTrack(raw: string | null): PageTrack {
+  if (!raw) return emptyTrack()
+  try {
+    const parsed = JSON.parse(raw) as Partial<PageTrack>
+    const ids = (value: unknown) =>
+      Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(-PAGE_IDS_KEPT) : []
+    return {
+      active: typeof parsed.active === 'string' ? parsed.active : null,
+      older: ids(parsed.older),
+      closed: ids(parsed.closed),
+    }
+  } catch {
+    return emptyTrack()
+  }
+}
+
+function writeTrack(track: PageTrack): string {
+  return JSON.stringify({
+    active: track.active,
+    older: track.older.slice(-PAGE_IDS_KEPT),
+    closed: track.closed.slice(-PAGE_IDS_KEPT),
+  })
+}
+
+function pushPage(list: string[], pageId: string): string[] {
+  return [...list.filter((item) => item !== pageId), pageId].slice(-PAGE_IDS_KEPT)
+}
+
+function noteContinue(raw: string | null, pageId: string, previousPageId?: string): string {
+  const track = readTrack(raw)
+  let older = track.older.filter((item) => item !== pageId)
+  if (previousPageId && previousPageId !== pageId) older = pushPage(older, previousPageId)
+  if (track.active && track.active !== pageId) older = pushPage(older, track.active)
+  return writeTrack({ active: pageId, older, closed: track.closed })
+}
+
+function noteClose(raw: string | null, pageId: string): string {
+  const track = readTrack(raw)
+  return writeTrack({
+    active: track.active === pageId ? null : track.active,
+    older: track.older,
+    closed: pushPage(track.closed, pageId),
+  })
+}
+
+function pageAlreadyClosed(raw: string | null, pageId: string): boolean {
+  return readTrack(raw).closed.includes(pageId)
+}
+
+function closeIsFromOlderPage(raw: string | null, pageId: string): boolean {
+  return readTrack(raw).older.includes(pageId)
+}
+
+/**
+ * A leave-stop from an older page load is ignored. A close from the current
+ * page, or from a page that has not continued yet, always wins.
+ * Without a page id, an older resume generation is the fallback.
+ * A Stop-button stop is never stale.
+ */
+function leaveStopIsStale(session: FocusSessionRow, context: FocusSessionContext): boolean {
+  if (context.pageId) return closeIsFromOlderPage(session.pageTrack, context.pageId)
+  const generation =
+    typeof context.resumeGeneration === 'number' && Number.isInteger(context.resumeGeneration) && context.resumeGeneration >= 0
+      ? context.resumeGeneration
+      : 0
+  return generation < session.resumeGeneration
 }
 
 function canReopen(session: FocusSessionRow, now: Date, claimed: number | undefined): boolean {

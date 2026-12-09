@@ -389,6 +389,8 @@ async function stopSession(application: App, id: string, req: IncomingMessage, r
     if (leftAt) context.leftAt = leftAt
     const generation = readResumeGeneration(body)
     if (generation !== undefined) context.resumeGeneration = generation
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
     const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
   } catch (error) {
@@ -411,6 +413,10 @@ async function continueSession(application: App, id: string, req: IncomingMessag
     const context = sessionContext(application, req)
     const claimed = readClaimedDuration(body)
     if (claimed !== undefined) context.durationSeconds = claimed
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
+    const previousPageId = readPageId(body, 'previousPageId')
+    if (previousPageId) context.previousPageId = previousPageId
     const session = application.planning.continueFocusSession(id, context)
     sendJson(res, 200, session)
   } catch (error) {
@@ -472,6 +478,16 @@ function readCapability(req: IncomingMessage): string | undefined {
   const trimmed = value.trim()
   if (trimmed.length === 0 || trimmed.length > 256) return undefined
   return trimmed
+}
+
+function readPageId(body: unknown, key: 'pageId' | 'previousPageId'): string | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, key)) return undefined
+  const value = (body as Record<string, unknown>)[key]
+  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+    return undefined
+  }
+  return value
 }
 
 function readResumeGeneration(body: unknown): number | undefined {

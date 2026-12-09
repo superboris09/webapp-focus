@@ -57,6 +57,11 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     return 1
   }
 
+  setPageTrack(id: string, pageTrack: string): void {
+    const row = this.rows.get(id)
+    if (row) row.pageTrack = pageTrack
+  }
+
   findById(id: string): FocusSessionRow | null {
     const row = this.rows.get(id)
     return row ? { ...row } : null

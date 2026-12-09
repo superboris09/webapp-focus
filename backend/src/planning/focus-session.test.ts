@@ -410,6 +410,69 @@ describe('elapsed time on stop', () => {
     store.endFocusSession(done.id, { studentId: 'student-a', now: end, leftAt: end })
     assert.equal(codeOf(() => store.continueFocusSession(done.id, { studentId: 'student-a', now: end })), 'already_stopped')
   })
+
+  it('a close after a slow continue stops the session, and a late continue does not reopen it', () => {
+    const store = newStore()
+    const pageA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const pageB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const session = store.startFocusSession(300, { studentId: 'student-a', now: start })
+    const continued = store.continueFocusSession(session.id, {
+      studentId: 'student-a',
+      now: start,
+      pageId: pageB,
+      previousPageId: pageA,
+    })
+    assert.equal(continued.status, 'running')
+    const leftAt = new Date(start.getTime() + 10_000)
+    const closed = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: leftAt,
+      leftAt,
+      pageId: pageB,
+      resumeGeneration: 0,
+    })
+    assert.equal(closed.status, 'stopped')
+    assert.equal(closed.elapsedSeconds, 10)
+
+    const late = store.startFocusSession(300, { studentId: 'student-a', now: start })
+    const closedFirst = store.endFocusSession(late.id, {
+      studentId: 'student-a',
+      now: leftAt,
+      leftAt,
+      pageId: pageB,
+    })
+    assert.equal(closedFirst.status, 'stopped')
+    assert.equal(closedFirst.elapsedSeconds, 10)
+    assert.equal(
+      codeOf(() =>
+        store.continueFocusSession(late.id, {
+          studentId: 'student-a',
+          now: leftAt,
+          pageId: pageB,
+          previousPageId: pageA,
+          durationSeconds: 300,
+        }),
+      ),
+      'already_stopped',
+    )
+    assert.equal(store.getFocusSession(late.id, { studentId: 'student-a', now: leftAt }).status, 'stopped')
+
+    const older = store.startFocusSession(300, { studentId: 'student-a', now: start })
+    store.continueFocusSession(older.id, {
+      studentId: 'student-a',
+      now: start,
+      pageId: pageB,
+      previousPageId: pageA,
+    })
+    const fromOldPage = store.endFocusSession(older.id, {
+      studentId: 'student-a',
+      now: leftAt,
+      leftAt,
+      pageId: pageA,
+    })
+    assert.equal(fromOldPage.status, 'running')
+    assert.equal(store.getFocusSession(older.id, { studentId: 'student-a', now: leftAt }).status, 'running')
+  })
 })
 
 describe('capability ownership', () => {

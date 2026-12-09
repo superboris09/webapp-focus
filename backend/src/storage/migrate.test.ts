@@ -46,6 +46,7 @@ describe('migrations', () => {
       '0011_auth_rate_limits.sql',
       '0012_check_in_updated_at.sql',
       '0013_focus_stop_reason.sql',
+      '0014_focus_page_track.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -70,6 +71,7 @@ describe('migrations', () => {
         '0011_auth_rate_limits',
         '0012_check_in_updated_at',
         '0013_focus_stop_reason',
+        '0014_focus_page_track',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -88,6 +90,7 @@ describe('migrations', () => {
           '0011_auth_rate_limits',
           '0012_check_in_updated_at',
           '0013_focus_stop_reason',
+          '0014_focus_page_track',
         ],
       )
 
@@ -265,6 +268,36 @@ describe('migrations', () => {
       const again = migrate(db, migrationsDirectory)
       assert.deepEqual(again, [])
       assert.deepEqual(db.all('SELECT id, created_at, updated_at FROM check_ins ORDER BY id'), rows)
+    })
+  })
+
+  it('adds the stop reason and page history to a database that already has a focus session', () => {
+    withDatabase((db, directory) => {
+      const older = join(directory, 'older')
+      mkdirSync(older)
+      for (const name of readdirSync(migrationsDirectory)) {
+        if (name === '0013_focus_stop_reason.sql' || name === '0014_focus_page_track.sql') continue
+        copyFileSync(join(migrationsDirectory, name), join(older, name))
+      }
+      migrate(db, older)
+      db.run(
+        `INSERT INTO focus_sessions (
+           id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['run-1', 'work', 300, '2026-06-14T12:00:00.000Z', 'running', null, null, null, null],
+      )
+
+      const applied = migrate(db, migrationsDirectory)
+      assert.deepEqual(applied, ['0013_focus_stop_reason', '0014_focus_page_track'])
+      const saved = db.get(
+        'SELECT id, status, stop_reason, resume_generation, page_track FROM focus_sessions WHERE id = ?',
+        ['run-1'],
+      )
+      assert.equal(saved?.id, 'run-1')
+      assert.equal(saved?.status, 'running')
+      assert.equal(saved?.stop_reason, null)
+      assert.equal(saved?.resume_generation, 0)
+      assert.equal(saved?.page_track, null)
     })
   })
 })

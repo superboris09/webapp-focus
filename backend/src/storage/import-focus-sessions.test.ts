@@ -140,6 +140,7 @@ describe('legacy focus session import', () => {
         },
         markStopped: (id, stoppedAt, elapsedSeconds) => repo.markStopped(id, stoppedAt, elapsedSeconds),
         markContinued: (id, durationSeconds) => repo.markContinued(id, durationSeconds),
+        setPageTrack: (id, pageTrack) => repo.setPageTrack(id, pageTrack),
         findById: (id) => repo.findById(id),
         listByStudentSince: (studentId, startedAtInclusive) => repo.listByStudentSince(studentId, startedAtInclusive),
         listByStudent: (studentId) => repo.listByStudent(studentId),

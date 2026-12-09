@@ -3,6 +3,8 @@ import { stopFocusSession } from './focusSession'
 import {
   abandonedRuns,
   clearLeftAt,
+  MAX_STOP_ATTEMPTS,
+  MAX_STORED_RUN_AGE_MS,
   clearTabRun,
   failureKeepsCountdown,
   holdRunLock,
@@ -16,6 +18,7 @@ import {
   releaseRunLock,
   reloadWasRequested,
   resetLeaveForTests,
+  shouldForgetStoredRun,
   shouldKeepSessionOnHide,
   stampLeftAt,
   tabId,
@@ -271,5 +274,16 @@ describe('pomodoro reload', () => {
     const session = memory()
     session.setItem('focus.liveRun', '{"phase":"running"}')
     expect(readTabRun(session)).toBeNull()
+  })
+
+  it('forgets a stored run after repeated misses or once it is a day old', () => {
+    const now = Date.now()
+    const fresh = run('tab', now)
+    expect(shouldForgetStoredRun(fresh, 'running', now)).toBe(false)
+    expect(shouldForgetStoredRun(fresh, 'stopped', now)).toBe(true)
+    expect(shouldForgetStoredRun(fresh, 'gone', now)).toBe(true)
+    expect(shouldForgetStoredRun({ ...fresh, stopAttempts: MAX_STOP_ATTEMPTS - 1 }, 'running', now)).toBe(true)
+    expect(shouldForgetStoredRun({ ...fresh, stopAttempts: MAX_STOP_ATTEMPTS - 1 }, 'retry', now)).toBe(true)
+    expect(shouldForgetStoredRun({ ...fresh, leftAt: now - MAX_STORED_RUN_AGE_MS - 1 }, 'running', now)).toBe(true)
   })
 })

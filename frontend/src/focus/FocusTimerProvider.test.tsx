@@ -397,4 +397,82 @@ describe('focus timer resume', () => {
 
     expect(localStorage.getItem('focus.liveRuns')).toContain(ID)
   })
+
+  it('gives up on a closed tab after the retry limit', async () => {
+    navigation('navigate')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/stop')) {
+        return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', elapsedSeconds: 0 }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', durationSeconds: 50 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const now = Date.now()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        tabId: '11111111-1111-4111-8111-222222222222',
+        deadlineMs: now + 25 * 60 * 1000,
+        durationSeconds: 25 * 60,
+        leftAt: now - POMODORO_STALE_MS - 1,
+        stopAttempts: 7,
+      }),
+    )
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => !localStorage.getItem('focus.liveRuns')?.includes(ID))
+
+    expect(localStorage.getItem('focus.liveRuns') ?? '').not.toContain(ID)
+  })
+
+  it('does not resume a timer the user already stopped', async () => {
+    navigation('reload')
+    const fetchMock = mockFetch()
+    const saved = savedRun()
+    writeTabRun(sessionStorage, localStorage, saved)
+    sessionStorage.setItem('focus.userStop', saved.id)
+
+    await mount()
+    await until(() => stopCalls(fetchMock).length > 0)
+
+    expect(probe().dataset.phase).toBe('idle')
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes('/continue'))).toBe(false)
+    const body = JSON.parse(String((stopCalls(fetchMock)[0] as unknown as [string, RequestInit])[1].body)) as {
+      leftAt?: string
+    }
+    expect(body.leftAt).toBeUndefined()
+  })
+
+  it('a duplicate tab close does not stop a session another tab is holding', async () => {
+    navigation('navigate')
+    const fetchMock = mockFetch()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request() {
+          return new Promise(() => {})
+        },
+        async query() {
+          return { held: [] }
+        },
+      },
+    })
+    writeTabRun(sessionStorage, localStorage, savedRun())
+
+    await mount()
+    const event = new Event('pagehide')
+    Object.defineProperty(event, 'persisted', { value: false })
+    await act(async () => {
+      window.dispatchEvent(event)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(stopCalls(fetchMock)).toHaveLength(0)
+    expect(readTabRun(sessionStorage)?.leftAt).toBeUndefined()
+  })
 })

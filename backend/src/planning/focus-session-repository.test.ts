@@ -35,6 +35,7 @@ function row(overrides: Partial<FocusSessionRow> = {}): FocusSessionRow {
     capabilityHash: null,
     stopReason: null,
     resumeGeneration: 0,
+    pageTrack: null,
     ...overrides,
   }
 }
@@ -110,6 +111,26 @@ describe('sqlite focus session repository', () => {
       assert.equal(saved?.elapsedSeconds, 3)
       assert.equal(saved?.studentId, account.id)
       assert.equal(repo.count(), 1)
+    })
+  })
+
+  it('continues a leave-stop and leaves a Stop-button stop stopped', () => {
+    withDatabase((db) => {
+      const repo = new SqliteFocusSessionRepository(db)
+      repo.insert(row({ id: 'leave', durationSeconds: 1500 }))
+      assert.equal(repo.markStopped('leave', '2026-06-14T12:26:00.000Z', 1560, 1800, 'leave'), 1)
+      assert.equal(repo.markContinued('leave', 1800), 1)
+      const continued = repo.findById('leave')
+      assert.equal(continued?.status, 'running')
+      assert.equal(continued?.durationSeconds, 1800)
+      assert.equal(continued?.elapsedSeconds, null)
+      assert.equal(continued?.stopReason, null)
+      assert.equal(continued?.resumeGeneration, 1)
+
+      repo.insert(row({ id: 'user', durationSeconds: 1500 }))
+      assert.equal(repo.markStopped('user', '2026-06-14T12:10:00.000Z', 600, 1500, 'user'), 1)
+      assert.equal(repo.markContinued('user', 1800), 0)
+      assert.equal(repo.findById('user')?.status, 'stopped')
     })
   })
 })

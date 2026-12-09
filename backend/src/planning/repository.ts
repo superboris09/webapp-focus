@@ -15,6 +15,8 @@ export type FocusSessionRow = {
   stopReason: 'leave' | 'user' | null
   /** Increases each time a reload continues this session. */
   resumeGeneration: number
+  /** Which page loads have continued or closed this session. Null until one does. */
+  pageTrack: string | null
 }
 
 export type FocusCancellationRow = {
@@ -47,6 +49,7 @@ export interface FocusSessionRepository {
    * Returns the number of rows updated.
    */
   markContinued(id: string, durationSeconds: number): number
+  setPageTrack(id: string, pageTrack: string): void
   findById(id: string): FocusSessionRow | null
   listByStudentSince(studentId: string, startedAtInclusive: string): FocusSessionRow[]
   /** Every row for this student. Anonymous rows are not included. */
