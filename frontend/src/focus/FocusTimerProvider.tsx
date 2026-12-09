@@ -9,9 +9,11 @@ import {
   dropRuns,
   failureKeepsCountdown,
   holdRunLock,
+  loadWasReload,
   readTabRun,
   releaseRunLock,
   reloadWasRequested,
+  shouldKeepSessionOnHide,
   stopKeepalive,
   tabId,
   watchLeave,
@@ -224,7 +226,10 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     let alive = true
     const tab = tabId(sessionStorage)
     const saved = readTabRun(sessionStorage)
-    if (saved && saved.deadlineMs > Date.now()) {
+    // A reload keeps the saved run. The new page sees navigation type "reload"
+    // even when the reload button never told the previous page.
+    const resumeSaved = Boolean(saved && saved.deadlineMs > Date.now() && (loadWasReload() || saved.tabId === tab))
+    if (resumeSaved && saved) {
       const remaining = remainingWholeSeconds(saved.deadlineMs, Date.now())
       const adopted = run.adopt(
         { handle: { id: saved.id, capability: saved.capability }, deadlineMs: saved.deadlineMs, remaining },
@@ -272,7 +277,15 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     })
     const unwatch = watchLeave(window)
     const onHide = (event: PageTransitionEvent) => {
-      if (event.persisted || reloadWasRequested()) return
+      if (
+        shouldKeepSessionOnHide({
+          persisted: event.persisted,
+          reloadRequested: reloadWasRequested(),
+          visibility: document.visibilityState,
+        })
+      ) {
+        return
+      }
       const current = readTabRun(sessionStorage)
       if (!current) return
       stopKeepalive(current)
@@ -288,6 +301,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', onHide)
       queueMicrotask(() => {
         if (providerMounts > 0 || reloadWasRequested()) return
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible') return
         if (run.isRunning()) commitRun(run.sampleRemaining())
         run.release()
       })

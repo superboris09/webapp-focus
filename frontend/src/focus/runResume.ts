@@ -3,7 +3,7 @@ import { stopFocusSession, type SessionMode } from './focusSession'
 const SESSION_KEY = 'focus.liveRun'
 const LOCAL_KEY = 'focus.liveRuns'
 const TAB_KEY = 'focus.tab'
-const STALE_MS = 20_000
+export const POMODORO_STALE_MS = 20_000
 const MAX_STORED = 8
 
 export type PersistedRun = {
@@ -36,6 +36,36 @@ export function noteOtherNavigation(): void {
 
 export function reloadWasRequested(): boolean {
   return reloadPlanned
+}
+
+/**
+ * This document was loaded by a reload, including the toolbar button, the menu,
+ * and pull-to-refresh. F5 and Cmd+R are also reloads. The check is read on the
+ * new page; the previous page cannot see this value during pagehide.
+ */
+export function loadWasReload(navigationType: string | undefined = readNavigationType()): boolean {
+  return navigationType === 'reload'
+}
+
+export function readNavigationType(): string | undefined {
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return undefined
+  const entry = performance.getEntriesByType('navigation')[0] as { type?: string } | undefined
+  return entry?.type
+}
+
+/**
+ * Keep the running timer across a reload. Closing the tab or leaving the site
+ * hides the page before pagehide, so those still stop the timer.
+ * A reload button does not send a key, and it often does not emit a navigation
+ * event before pagehide, but the page is still visible.
+ */
+export function shouldKeepSessionOnHide(input: {
+  persisted: boolean
+  reloadRequested: boolean
+  visibility: string
+}): boolean {
+  if (input.persisted || input.reloadRequested) return true
+  return input.visibility === 'visible'
 }
 
 export function resetLeaveForTests(): void {
@@ -138,9 +168,11 @@ export function releaseRunLock(runId: string): void {
 }
 
 /**
- * Another tab's run is abandoned only when that tab no longer holds its lock.
- * This tab's own run is never abandoned here, so a reload can resume it.
- * Without Web Locks, a run is abandoned only after its countdown plus a short grace.
+ * Another tab's run is abandoned only when its lock is gone and the countdown
+ * ended a short while ago. The grace covers the moment a reload drops the lock
+ * before the same tab picks it up again. A lock that is still held is never
+ * abandoned, so a live timer in another tab stays running.
+ * Without Web Locks, the same deadline grace is the only signal.
  */
 export async function abandonedRuns(
   local: StorageLike,
@@ -149,20 +181,21 @@ export async function abandonedRuns(
   locks: Pick<RunLockClient, 'query'> | null | undefined = browserLocks(),
 ): Promise<PersistedRun[]> {
   const others = readLocalRuns(local).filter((run) => run.tabId !== thisTab)
-  if (!locks) return others.filter((run) => pastDeadline(run, now))
+  const finished = others.filter((run) => pastDeadline(run, now))
+  if (!locks) return finished
   try {
     const snapshot = await locks.query()
     const held = new Set(
       (snapshot.held ?? []).map((lock) => lock.name).filter((name): name is string => typeof name === 'string'),
     )
-    return others.filter((run) => !held.has(pomodoroLockName(run.id)))
+    return finished.filter((run) => !held.has(pomodoroLockName(run.id)))
   } catch {
-    return others.filter((run) => pastDeadline(run, now))
+    return finished
   }
 }
 
 function pastDeadline(run: PersistedRun, now: number): boolean {
-  return now > run.deadlineMs + STALE_MS
+  return now > run.deadlineMs + POMODORO_STALE_MS
 }
 
 function browserLocks(): RunLockClient | undefined {

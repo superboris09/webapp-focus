@@ -5,13 +5,16 @@ import {
   clearTabRun,
   failureKeepsCountdown,
   holdRunLock,
+  loadWasReload,
   noteOtherNavigation,
   noteReload,
+  POMODORO_STALE_MS,
   pomodoroLockName,
   readTabRun,
   releaseRunLock,
   reloadWasRequested,
   resetLeaveForTests,
+  shouldKeepSessionOnHide,
   tabId,
   writeTabRun,
   type PersistedRun,
@@ -117,7 +120,29 @@ describe('pomodoro reload', () => {
     }
     expect(await abandonedRuns(local, 'tab-b', now, locks)).toEqual([])
     held.clear()
-    expect((await abandonedRuns(local, 'tab-b', now, locks)).map((item) => item.id)).toEqual([live.id])
+    // The lock drops for a moment when the owning tab reloads. The countdown
+    // has not ended, so the other tab must not stop it.
+    expect(await abandonedRuns(local, 'tab-b', now, locks)).toEqual([])
+    const afterDeadline = live.deadlineMs + POMODORO_STALE_MS + 1
+    expect((await abandonedRuns(local, 'tab-b', afterDeadline, locks)).map((item) => item.id)).toEqual([live.id])
+  })
+
+  it('keeps a timer on reload and stops it when the tab is closed', () => {
+    expect(loadWasReload('reload')).toBe(true)
+    expect(loadWasReload('navigate')).toBe(false)
+    expect(loadWasReload(undefined)).toBe(false)
+    expect(
+      shouldKeepSessionOnHide({ persisted: false, reloadRequested: true, visibility: 'hidden' }),
+    ).toBe(true)
+    expect(
+      shouldKeepSessionOnHide({ persisted: false, reloadRequested: false, visibility: 'visible' }),
+    ).toBe(true)
+    expect(
+      shouldKeepSessionOnHide({ persisted: true, reloadRequested: false, visibility: 'hidden' }),
+    ).toBe(true)
+    expect(
+      shouldKeepSessionOnHide({ persisted: false, reloadRequested: false, visibility: 'hidden' }),
+    ).toBe(false)
   })
 
   it('holds one lock for a run until that run is released', async () => {
@@ -141,6 +166,10 @@ describe('pomodoro reload', () => {
     releaseRunLock('run-1')
     await Promise.resolve()
     expect(finished).toBe(true)
+    holdRunLock('run-1', locks)
+    expect(requested).toEqual([pomodoroLockName('run-1'), pomodoroLockName('run-1')])
+    releaseRunLock('run-1')
+    await Promise.resolve()
   })
 
   it('sends a keepalive stop and does not treat a 401 as success or logout', async () => {
