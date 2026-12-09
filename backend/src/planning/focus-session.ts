@@ -53,6 +53,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 /** A reload can undo a tab-close stop for this long, then the close stands. */
 const RELOAD_REOPEN_MS = 120_000
+/** After the planned end, a still-running row is closed on the next read. */
+const ABANDON_GRACE_MS = 10 * 60 * 1000
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 /** 32 bytes, base64url, no padding. Same shape `crypto.randomBytes` produces. */
 const CAPABILITY = /^[A-Za-z0-9_-]{43}$/
@@ -238,6 +240,9 @@ export function createFocusSessions(
           }
         }
         if (found.session.status === 'stopped') {
+          if (context.leftAt && context.pageId) {
+            repo.setPageTrack(found.session.id, noteClose(found.session.pageTrack, context.pageId))
+          }
           return { kind: 'stopped', body: toStopped(found.session) }
         }
         if (context.leftAt && leaveStopIsStale(found.session, context)) {
@@ -293,6 +298,7 @@ export function createFocusSessions(
       const session = repo.transaction(() => {
         const found = findSession(repo, id).session
         if (!found || !canSee(found, studentId, context.capability)) return null
+        if (context.pageId && closeIsFromOlderPage(found.pageTrack, context.pageId)) return found
         if (context.pageId && pageAlreadyClosed(found.pageTrack, context.pageId)) return found
         if (found.status === 'stopped' && !canReopen(found, now, context.durationSeconds)) return found
         const plan = acceptedPlan(found.durationSeconds, context.durationSeconds)
@@ -310,11 +316,15 @@ export function createFocusSessions(
     },
 
     getFocusSession(id, context = {}) {
-      const session = findSession(repo, id).session
+      const now = context.now ?? new Date()
+      const session = repo.transaction(() => {
+        const found = findSession(repo, id).session
+        if (!found || !canSee(found, context.studentId ?? null, context.capability)) return null
+        return abandonIfOverdue(repo, found, now)
+      })
       if (!session || !canSee(session, context.studentId ?? null, context.capability)) {
         throw new FocusSessionError('not_found')
       }
-      const now = context.now ?? new Date()
       return {
         id: session.id,
         mode: session.mode,
@@ -327,8 +337,12 @@ export function createFocusSessions(
 
     listFocusSessions(range, studentId, now = new Date()) {
       const cutoff = new Date(now.getTime() - (range === 'week' ? WEEK_MS : MONTH_MS)).toISOString()
-      return repo
-        .listByStudentSince(studentId, cutoff)
+      const rows = repo.transaction(() =>
+        repo
+          .listByStudentSince(studentId, cutoff)
+          .map((session) => abandonIfOverdue(repo, session, now)),
+      )
+      return rows
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id))
         .map((session) => toHistory(session, now))
     },
@@ -341,10 +355,32 @@ export function listOwnedFocusHistory(
   studentId: string,
   now = new Date(),
 ): FocusSessionHistoryItem[] {
-  return repo
-    .listByStudent(studentId)
+  const rows = repo.transaction(() =>
+    repo.listByStudent(studentId).map((session) => abandonIfOverdue(repo, session, now)),
+  )
+  return rows
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
     .map((session) => toHistory(session, now))
+}
+
+/** Close a running row that is past its plan plus a grace period. A second call leaves it as it is. */
+function abandonIfOverdue(repo: FocusSessionRepository, session: FocusSessionRow, now: Date): FocusSessionRow {
+  if (session.status !== 'running') return session
+  const startedMs = Date.parse(session.startedAt)
+  if (!Number.isFinite(startedMs)) return session
+  if (now.getTime() <= startedMs + session.durationSeconds * 1000 + ABANDON_GRACE_MS) return session
+  const elapsed = session.durationSeconds
+  const changes = repo.markStopped(session.id, now.toISOString(), elapsed, session.durationSeconds, 'abandoned')
+  if (changes === 0) return repo.findById(session.id) ?? session
+  return (
+    repo.findById(session.id) ?? {
+      ...session,
+      status: 'stopped',
+      stoppedAt: now.toISOString(),
+      elapsedSeconds: elapsed,
+      stopReason: 'abandoned',
+    }
+  )
 }
 
 function resumeOrRefuse(

@@ -446,6 +446,33 @@ describe('focus timer resume', () => {
     expect(body.leftAt).toBeUndefined()
   })
 
+  it('a later visit stops a closed tab with that tab’s page id', async () => {
+    navigation('navigate')
+    const fetchMock = mockFetch()
+    const ownerPage = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const now = Date.now()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        tabId: '11111111-1111-4111-8111-222222222222',
+        deadlineMs: now + 25 * 60 * 1000,
+        durationSeconds: 25 * 60,
+        leftAt: now - POMODORO_STALE_MS - 1,
+        pageId: ownerPage,
+      }),
+    )
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => stopCalls(fetchMock).length > 0)
+
+    const body = JSON.parse(String((stopCalls(fetchMock)[0] as unknown as [string, RequestInit])[1].body)) as {
+      pageId?: string
+    }
+    expect(body.pageId).toBe(ownerPage)
+  })
+
   it('a duplicate tab close does not stop a session another tab is holding', async () => {
     navigation('navigate')
     const fetchMock = mockFetch()
@@ -474,5 +501,39 @@ describe('focus timer resume', () => {
 
     expect(stopCalls(fetchMock)).toHaveLength(0)
     expect(readTabRun(sessionStorage)?.leftAt).toBeUndefined()
+  })
+
+  it('stamps the leave time when this tab cannot take the lock', async () => {
+    navigation('reload')
+    const fetchMock = mockFetch()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request() {
+          return Promise.reject(new Error('lock failed'))
+        },
+        async query() {
+          return { held: [] }
+        },
+      },
+    })
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({ id: '33333333-3333-4333-8333-333333333333', localKey: 'local-lock' }),
+    )
+
+    await mount()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const event = new Event('pagehide')
+    Object.defineProperty(event, 'persisted', { value: false })
+    await act(async () => {
+      window.dispatchEvent(event)
+    })
+
+    expect(stopCalls(fetchMock)).toHaveLength(0)
+    expect(typeof readTabRun(sessionStorage)?.leftAt).toBe('number')
   })
 })

@@ -27,7 +27,7 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     stoppedAt: string,
     elapsedSeconds: number,
     durationSeconds?: number,
-    reason: 'leave' | 'user' = 'user',
+    reason: 'leave' | 'user' | 'abandoned' = 'user',
   ): number {
     const row = this.rows.get(id)
     if (!row || row.status !== 'running') return 0

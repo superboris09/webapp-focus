@@ -45,7 +45,7 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
     stoppedAt: string,
     elapsedSeconds: number,
     durationSeconds?: number,
-    reason: 'leave' | 'user' = 'user',
+    reason: 'leave' | 'user' | 'abandoned' = 'user',
   ): number {
     return this.db.run(
       `UPDATE focus_sessions
@@ -168,9 +168,9 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
   }
 }
 
-function readStopReason(row: SqlRow): 'leave' | 'user' | null {
+function readStopReason(row: SqlRow): 'leave' | 'user' | 'abandoned' | null {
   const value = optionalText(row, 'stop_reason')
-  if (value === 'leave' || value === 'user') return value
+  if (value === 'leave' || value === 'user' || value === 'abandoned') return value
   return null
 }
 

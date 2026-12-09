@@ -133,6 +133,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
             capability: input.capability,
             mode: input.mode,
             durationSeconds: input.durationSeconds,
+            pageId: currentPageId(sessionStorage),
             localKey: meta?.localKey ?? input.id,
             startedAt: new Date().toISOString(),
             deadlineMs: Date.now() + input.durationSeconds * 1000,
@@ -227,6 +228,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
               ...stored,
               resumeGeneration: continued.resumeGeneration,
               durationSeconds: continued.durationSeconds ?? stored.durationSeconds,
+              pageId: currentPageId(sessionStorage) ?? stored.pageId,
             }
             persistedRef.current = next
             writeTabRun(sessionStorage, localStorage, next)
@@ -283,7 +285,9 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     run.arm()
     providerMounts += 1
     let alive = true
+    let lockFailed = false
     const tab = tabId(sessionStorage)
+    currentPageId(sessionStorage)
     void (async () => {
       const saved = readTabRun(sessionStorage)
       // A reload keeps the saved run. The new page sees navigation type "reload"
@@ -322,7 +326,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           try {
             await holdRunLock(saved.id)
           } catch {
-            /* the countdown still resumes; a later visit can stop a real leave */
+            lockFailed = true
           }
           if (!alive) return
           void confirmSavedRun(saved, () => alive)
@@ -349,16 +353,15 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
               item.durationSeconds,
               item.leftAt,
               item.resumeGeneration,
-              currentPageId(sessionStorage),
+              item.pageId,
             )
             const outcome = stopped.status === 'stopped' ? 'stopped' : 'running'
             if (shouldForgetStoredRun(item, outcome, Date.now())) dropped.push(item.id)
-            else recordStopAttempt(localStorage, item.id)
+            else if (outcome === 'running') recordStopAttempt(localStorage, item.id)
           } catch (error) {
             const status = error instanceof SessionRequestError ? error.status : null
             const outcome = status === 404 || status === 409 ? 'gone' : 'retry'
             if (shouldForgetStoredRun(item, outcome, Date.now())) dropped.push(item.id)
-            else recordStopAttempt(localStorage, item.id)
           }
         }),
       ).finally(() => {
@@ -369,7 +372,10 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     const onHide = (event: PageTransitionEvent) => {
       if (shouldKeepSessionOnHide({ persisted: event.persisted, reloadRequested: reloadWasRequested() })) return
       const current = readTabRun(sessionStorage)
-      if (current && runLocksAvailable() && !thisTabHoldsRunLock(current.id)) return
+      if (current && runLocksAvailable() && !thisTabHoldsRunLock(current.id)) {
+        if (lockFailed) stampLeftAt(sessionStorage, localStorage, Date.now())
+        return
+      }
       if (current && sessionStorage.getItem(USER_STOP_KEY) === current.id) {
         const userStop = { ...current }
         delete userStop.leftAt

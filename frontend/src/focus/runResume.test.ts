@@ -283,7 +283,7 @@ describe('pomodoro reload', () => {
     expect(shouldForgetStoredRun(fresh, 'stopped', now)).toBe(true)
     expect(shouldForgetStoredRun(fresh, 'gone', now)).toBe(true)
     expect(shouldForgetStoredRun({ ...fresh, stopAttempts: MAX_STOP_ATTEMPTS - 1 }, 'running', now)).toBe(true)
-    expect(shouldForgetStoredRun({ ...fresh, stopAttempts: MAX_STOP_ATTEMPTS - 1 }, 'retry', now)).toBe(true)
+    expect(shouldForgetStoredRun({ ...fresh, stopAttempts: MAX_STOP_ATTEMPTS - 1 }, 'retry', now)).toBe(false)
     expect(shouldForgetStoredRun({ ...fresh, leftAt: now - MAX_STORED_RUN_AGE_MS - 1 }, 'running', now)).toBe(true)
   })
 })

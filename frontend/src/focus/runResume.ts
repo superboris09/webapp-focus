@@ -46,6 +46,8 @@ export type PersistedRun = {
   resumeGeneration?: number
   /** How many times a later visit has tried to stop this run. */
   stopAttempts?: number
+  /** The page load that owns this run. A later visit sends this id, not its own. */
+  pageId?: string
 }
 
 type StorageLike = {
@@ -96,7 +98,8 @@ export function shouldKeepSessionOnHide(input: { persisted: boolean; reloadReque
 export function stampLeftAt(session: StorageLike, local: StorageLike, now: number): PersistedRun | null {
   const current = readTabRun(session)
   if (!current) return null
-  const next = { ...current, leftAt: now }
+  const page = currentPageId(session)
+  const next = { ...current, leftAt: now, ...(page ? { pageId: page } : {}) }
   writeTabRun(session, local, next)
   return next
 }
@@ -320,8 +323,9 @@ export function shouldForgetStoredRun(
   now: number,
 ): boolean {
   if (outcome === 'stopped' || outcome === 'gone') return true
-  const attempts = (run.stopAttempts ?? 0) + 1
-  return attempts >= MAX_STOP_ATTEMPTS || storedRunIsExpired(run, now)
+  if (storedRunIsExpired(run, now)) return true
+  if (outcome !== 'running') return false
+  return (run.stopAttempts ?? 0) + 1 >= MAX_STOP_ATTEMPTS
 }
 
 export function recordStopAttempt(local: StorageLike, runId: string): void {
@@ -382,6 +386,7 @@ function parseRun(value: unknown): PersistedRun | null {
     typeof record.stopAttempts === 'number' && Number.isInteger(record.stopAttempts) && record.stopAttempts > 0
       ? record.stopAttempts
       : undefined
+  const pageId = typeof record.pageId === 'string' && record.pageId.length > 0 ? record.pageId : undefined
   return {
     tabId: record.tabId,
     id: record.id,
@@ -395,5 +400,6 @@ function parseRun(value: unknown): PersistedRun | null {
     ...(leftAt !== undefined ? { leftAt } : {}),
     ...(resumeGeneration !== undefined ? { resumeGeneration } : {}),
     ...(stopAttempts !== undefined ? { stopAttempts } : {}),
+    ...(pageId !== undefined ? { pageId } : {}),
   }
 }

@@ -11,8 +11,8 @@ export type FocusSessionRow = {
   studentId: string | null
   /** SHA-256 of the client capability, or null when the row has none. */
   capabilityHash: string | null
-  /** `leave` is a tab close. `user` is the Stop button. Null on older rows. */
-  stopReason: 'leave' | 'user' | null
+  /** `leave` is a tab close. `user` is the Stop button. `abandoned` is a row left running past its plan. Null on older rows. */
+  stopReason: 'leave' | 'user' | 'abandoned' | null
   /** Increases each time a reload continues this session. */
   resumeGeneration: number
   /** Which page loads have continued or closed this session. Null until one does. */
@@ -41,7 +41,7 @@ export interface FocusSessionRepository {
     stoppedAt: string,
     elapsedSeconds: number,
     durationSeconds?: number,
-    reason?: 'leave' | 'user',
+    reason?: 'leave' | 'user' | 'abandoned',
   ): number
   /**
    * Continue a reload. Bumps `resume_generation` and may restore `duration_seconds`.

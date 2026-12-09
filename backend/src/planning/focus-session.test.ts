@@ -74,7 +74,7 @@ describe('focus session ownership', () => {
   it('hides an owned session from everyone else and leaves anonymous sessions readable', () => {
     const store = newStore()
     const owned = store.startFocusSession(25, { studentId: 'student-a', now: start })
-    assert.equal(store.getFocusSession(owned.id, { studentId: 'student-a' }).id, owned.id)
+    assert.equal(store.getFocusSession(owned.id, { studentId: 'student-a', now: start }).id, owned.id)
     assert.throws(
       () => store.getFocusSession(owned.id, { studentId: 'student-b' }),
       (error: unknown) => error instanceof FocusSessionError && error.code === 'not_found',
@@ -83,10 +83,10 @@ describe('focus session ownership', () => {
       () => store.endFocusSession(owned.id),
       (error: unknown) => error instanceof FocusSessionError && error.code === 'not_found',
     )
-    assert.equal(store.getFocusSession(owned.id, { studentId: 'student-a' }).status, 'running')
+    assert.equal(store.getFocusSession(owned.id, { studentId: 'student-a', now: start }).status, 'running')
 
     const anon = store.startFocusSession(25, { now: start })
-    assert.equal(store.getFocusSession(anon.id, { studentId: 'student-a' }).id, anon.id)
+    assert.equal(store.getFocusSession(anon.id, { studentId: 'student-a', now: start }).id, anon.id)
     assert.equal(store.endFocusSession(anon.id, { now: new Date('2026-01-01T00:00:04.000Z') }).elapsedSeconds, 4)
   })
 })
@@ -222,7 +222,7 @@ describe('elapsed time on stop', () => {
     const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
     const tomorrow = new Date(start.getTime() + 24 * 60 * 60 * 1000)
     const listed = store.listFocusSessions('week', 'student-a', tomorrow)
-    assert.equal(listed.find((item) => item.id === session.id)?.status, 'running')
+    assert.equal(listed.find((item) => item.id === session.id)?.status, 'stopped')
     assert.equal(listed.find((item) => item.id === session.id)?.elapsedSeconds, duration)
     const stopped = store.endFocusSession(session.id, { studentId: 'student-a', now: tomorrow })
     assert.equal(stopped.elapsedSeconds, duration)
@@ -473,6 +473,96 @@ describe('elapsed time on stop', () => {
     assert.equal(fromOldPage.status, 'running')
     assert.equal(store.getFocusSession(older.id, { studentId: 'student-a', now: leftAt }).status, 'running')
   })
+
+  it('records a later page close on an already stopped row so that page cannot continue', () => {
+    const store = newStore()
+    const pageA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const pageB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const session = store.startFocusSession(300, { studentId: 'student-a', now: start })
+    const firstLeave = new Date(start.getTime() + 6_000)
+    const first = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: firstLeave,
+      leftAt: firstLeave,
+      pageId: pageA,
+    })
+    assert.equal(first.status, 'stopped')
+    assert.equal(first.elapsedSeconds, 6)
+    const secondLeave = new Date(start.getTime() + 37_000)
+    const second = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: secondLeave,
+      leftAt: secondLeave,
+      pageId: pageB,
+    })
+    assert.equal(second.status, 'stopped')
+    assert.equal(second.elapsedSeconds, 6)
+    assert.equal(
+      codeOf(() =>
+        store.continueFocusSession(session.id, {
+          studentId: 'student-a',
+          now: secondLeave,
+          pageId: pageB,
+          previousPageId: pageA,
+          durationSeconds: 300,
+        }),
+      ),
+      'already_stopped',
+    )
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: secondLeave }).status, 'stopped')
+    const listed = store.listFocusSessions('week', 'student-a', secondLeave).find((item) => item.id === session.id)
+    assert.equal(listed?.elapsedSeconds, 6)
+    assert.equal(listed?.status, 'stopped')
+  })
+
+  it('does not let an older page continue take over a newer page', () => {
+    const store = newStore()
+    const page2 = '22222222-2222-4222-8222-222222222222'
+    const page3 = '33333333-3333-4333-8333-333333333333'
+    const session = store.startFocusSession(300, { studentId: 'student-a', now: start })
+    store.continueFocusSession(session.id, { studentId: 'student-a', now: start, pageId: page2 })
+    store.continueFocusSession(session.id, {
+      studentId: 'student-a',
+      now: start,
+      pageId: page3,
+      previousPageId: page2,
+    })
+    const late = store.continueFocusSession(session.id, {
+      studentId: 'student-a',
+      now: start,
+      pageId: page2,
+      previousPageId: page3,
+    })
+    assert.equal(late.status, 'running')
+    const leftAt = new Date(start.getTime() + 10_000)
+    const closed = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: leftAt,
+      leftAt,
+      pageId: page3,
+    })
+    assert.equal(closed.status, 'stopped')
+    assert.equal(closed.elapsedSeconds, 10)
+  })
+
+  it('stops a running session once the plan and a grace period have passed', () => {
+    const store = newStore()
+    const duration = 60
+    const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
+    const overdue = new Date(start.getTime() + (duration + 10 * 60) * 1000 + 1000)
+    const read = store.getFocusSession(session.id, { studentId: 'student-a', now: overdue })
+    assert.equal(read.status, 'stopped')
+    assert.equal(read.remainingSeconds, 0)
+    const listed = store.listFocusSessions('week', 'student-a', overdue).find((item) => item.id === session.id)
+    assert.equal(listed?.status, 'stopped')
+    assert.equal(listed?.elapsedSeconds, duration)
+    const again = store.listFocusSessions('week', 'student-a', new Date(overdue.getTime() + 60_000))
+    assert.equal(again.find((item) => item.id === session.id)?.elapsedSeconds, duration)
+    assert.equal(
+      codeOf(() => store.continueFocusSession(session.id, { studentId: 'student-a', now: overdue, durationSeconds: duration })),
+      'already_stopped',
+    )
+  })
 })
 
 describe('capability ownership', () => {
@@ -536,7 +626,10 @@ describe('cancel before create', () => {
     assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: stranger.capability, now: start })), 'not_found')
     const session = store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 10) })
     assert.equal(session.status, 'running')
-    assert.equal(store.getFocusSession(owner.id, { capability: owner.capability }).status, 'running')
+    assert.equal(
+      store.getFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 10) }).status,
+      'running',
+    )
   })
 
   it('keeps every capability and still cancels the owner when a foreign stop arrived first', () => {
@@ -618,7 +711,10 @@ describe('cancel before create', () => {
       assert.equal(codeOf(() => store.endFocusSession(owner.id, { capability: foreign.capability, now: start })), 'not_found')
     }
     assert.equal(store.startFocusSession(30, { ...owner, now: new Date(start.getTime() + 10) }).status, 'running')
-    assert.equal(store.getFocusSession(owner.id, { capability: owner.capability }).status, 'running')
+    assert.equal(
+      store.getFocusSession(owner.id, { capability: owner.capability, now: new Date(start.getTime() + 10) }).status,
+      'running',
+    )
   })
 
   it('refuses a new id once the cancellation id cap is full and keeps the stored one', () => {
