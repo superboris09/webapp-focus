@@ -30,7 +30,7 @@ export interface FocusSessionRepository {
    * account was never stored can still be stopped after foreign keys are on.
    * Returns the number of rows updated.
    */
-  markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number
+  markStopped(id: string, stoppedAt: string, elapsedSeconds: number, durationSeconds?: number): number
   findById(id: string): FocusSessionRow | null
   listByStudentSince(studentId: string, startedAtInclusive: string): FocusSessionRow[]
   /** Every row for this student. Anonymous rows are not included. */

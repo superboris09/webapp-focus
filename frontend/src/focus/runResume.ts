@@ -255,7 +255,7 @@ export function dropRuns(local: StorageLike, ids: readonly string[]): void {
 }
 
 export function stopKeepalive(run: PersistedRun): void {
-  void stopFocusSession(run.id, undefined, run.capability).catch(() => {
+  void stopFocusSession(run.id, undefined, run.capability, run.durationSeconds).catch(() => {
     /* a later visit stops the same session */
   })
 }

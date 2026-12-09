@@ -126,7 +126,11 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           }
           persistedRef.current = record
           writeTabRun(sessionStorage, localStorage, record)
-          holdRunLock(record.id)
+          try {
+            await holdRunLock(record.id)
+          } catch {
+            /* the session still starts if this browser cannot take the lock */
+          }
           const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
           serverIdRef.current = session.id
           if (meta) attachVisitServerId(meta.localKey, session.id)
@@ -142,7 +146,8 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           }
         },
         async stop(handle) {
-          await stopFocusSession(handle.id, undefined, handle.capability)
+          const duration = persistedRef.current?.durationSeconds ?? runMetaRef.current?.durationSeconds
+          await stopFocusSession(handle.id, undefined, handle.capability, duration)
         },
         async read(handle, signal) {
           await readFocusSession(handle.id, signal, handle.capability)
@@ -209,7 +214,12 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
         return
       }
       try {
-        await stopFocusSession(saved.id, undefined, saved.capability)
+        await stopFocusSession(
+          saved.id,
+          undefined,
+          saved.capability,
+          persistedRef.current?.durationSeconds ?? saved.durationSeconds,
+        )
       } catch {
         /* a missing session is already closed */
       }
@@ -241,7 +251,9 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           (snapshot) => hearRef.current(snapshot),
         )
         if (adopted) {
-          persistedRef.current = saved
+          const { leftAt: _left, ...resumed } = saved
+          persistedRef.current = resumed
+          clearLeftAt(sessionStorage, localStorage)
           runMetaRef.current = {
             localKey: saved.localKey,
             mode: saved.mode,
@@ -259,7 +271,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           setSeconds(String(total % 60))
         }
         // Development runs this effect twice. The second pass finds the timer
-        // already running, so it still has to take the lock and clear leftAt.
+        // already running, so it still takes the lock. leftAt was cleared above.
         if (adopted || run.isRunning()) {
           try {
             await holdRunLock(saved.id)
@@ -267,7 +279,6 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
             /* the countdown still resumes; a later visit can stop a real leave */
           }
           if (!alive) return
-          clearLeftAt(sessionStorage, localStorage)
           void confirmSavedRun(saved, () => alive)
         }
       } else if (plan === 'stop' && saved) {
@@ -282,7 +293,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       void Promise.all(
         stale.map(async (item) => {
           try {
-            await stopFocusSession(item.id, undefined, item.capability)
+            await stopFocusSession(item.id, undefined, item.capability, item.durationSeconds)
           } catch (error) {
             if (error instanceof SessionRequestError && failureKeepsCountdown(error.status)) return
           }

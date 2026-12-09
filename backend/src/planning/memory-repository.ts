@@ -22,12 +22,13 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     this.rows.set(row.id, { ...row })
   }
 
-  markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number {
+  markStopped(id: string, stoppedAt: string, elapsedSeconds: number, durationSeconds?: number): number {
     const row = this.rows.get(id)
     if (!row || row.status !== 'running') return 0
     row.status = 'stopped'
     row.stoppedAt = stoppedAt
     row.elapsedSeconds = elapsedSeconds
+    if (durationSeconds !== undefined) row.durationSeconds = durationSeconds
     return 1
   }
 

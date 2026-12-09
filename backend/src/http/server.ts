@@ -104,17 +104,18 @@ async function dispatch(
 
   const stopMatch = STOP_PATH.exec(pathname)
   if (stopMatch) {
-    req.resume()
     if (req.method !== 'POST') {
+      req.resume()
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
     const id = decodeId(stopMatch[1])
     if (id === null) {
+      req.resume()
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    stopSession(application, id, req, res)
+    await stopSession(application, id, req, res)
     return
   }
 
@@ -351,9 +352,22 @@ function sessionContext(application: App, req: IncomingMessage): FocusSessionCon
   return context
 }
 
-function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
+async function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
   try {
-    const stopped = application.planning.endFocusSession(id, sessionContext(application, req))
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
   } catch (error) {
     writeSessionError(res, error)
@@ -416,6 +430,14 @@ function readCapability(req: IncomingMessage): string | undefined {
   return trimmed
 }
 
+function readClaimedDuration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'durationSeconds')) return undefined
+  const value = (body as { durationSeconds: unknown }).durationSeconds
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  return value
+}
+
 function readDuration(body: unknown): number | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return null
@@ -448,7 +470,7 @@ function readRange(req: IncomingMessage): 'week' | 'month' | null {
   return null
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
+function readJson(req: IncomingMessage, options?: { allowEmpty?: boolean }): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
@@ -475,6 +497,10 @@ function readJson(req: IncomingMessage): Promise<unknown> {
       failed = true
       const raw = Buffer.concat(chunks).toString('utf8').trim()
       if (raw.length === 0) {
+        if (options?.allowEmpty) {
+          resolve(null)
+          return
+        }
         reject(new BodyError('empty'))
         return
       }

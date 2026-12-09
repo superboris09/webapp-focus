@@ -231,6 +231,63 @@ describe('elapsed time on stop', () => {
       duration,
     )
   })
+
+  it('records an extended session in full and does not honor a duration longer than the clock', () => {
+    const store = newStore()
+    const original = 25 * 60
+    const extended = 35 * 60
+    const session = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const atEnd = new Date(start.getTime() + extended * 1000)
+    const stopped = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: atEnd,
+      durationSeconds: extended,
+    })
+    assert.equal(stopped.elapsedSeconds, extended)
+    const saved = store.listFocusSessions('week', 'student-a', atEnd).find((item) => item.id === session.id)
+    assert.equal(saved?.elapsedSeconds, extended)
+    assert.equal(saved?.durationSeconds, extended)
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: atEnd }).durationSeconds, extended)
+
+    const midway = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const atThirty = new Date(start.getTime() + 30 * 60 * 1000)
+    const partial = store.endFocusSession(midway.id, {
+      studentId: 'student-a',
+      now: atThirty,
+      durationSeconds: extended,
+    })
+    assert.equal(partial.elapsedSeconds, 30 * 60)
+
+    const shrunk = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const ignored = store.endFocusSession(shrunk.id, {
+      studentId: 'student-a',
+      now: atEnd,
+      durationSeconds: 1,
+    })
+    assert.equal(ignored.elapsedSeconds, original)
+
+    const early = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const short = store.endFocusSession(early.id, {
+      studentId: 'student-a',
+      now: new Date(start.getTime() + 10_000),
+      durationSeconds: 24 * 60 * 60,
+    })
+    assert.equal(short.elapsedSeconds, 10)
+    assert.equal(store.getFocusSession(early.id, { studentId: 'student-a' }).durationSeconds, original)
+
+    const huge = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const wayLater = new Date(start.getTime() + (MAX_DURATION_SECONDS + 10_000) * 1000)
+    const clamped = store.endFocusSession(huge.id, {
+      studentId: 'student-a',
+      now: wayLater,
+      durationSeconds: MAX_DURATION_SECONDS + 10_000,
+    })
+    assert.equal(clamped.elapsedSeconds, MAX_DURATION_SECONDS)
+    assert.equal(
+      store.getFocusSession(huge.id, { studentId: 'student-a', now: wayLater }).durationSeconds,
+      MAX_DURATION_SECONDS,
+    )
+  })
 })
 
 describe('capability ownership', () => {

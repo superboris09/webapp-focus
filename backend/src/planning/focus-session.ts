@@ -60,6 +60,12 @@ export type FocusSessionContext = {
   /** Client-minted id. Must be sent together with `capability`. */
   id?: string
   capability?: string
+  /**
+   * Length after a client-side extend. Honoured only when it is an integer
+   * at least as long as the stored session and within the timer maximum.
+   * It cannot make the recorded time longer than the clock.
+   */
+  durationSeconds?: number
 }
 
 export type FocusSessionErrorCode =
@@ -205,9 +211,10 @@ export function createFocusSessions(
         if (found.session.status === 'stopped') {
           return { kind: 'stopped', body: toStopped(found.session) }
         }
-        const elapsedSeconds = stoppedElapsedSeconds(found.session.startedAt, now, found.session.durationSeconds)
+        const times = stopTimes(found.session.durationSeconds, context.durationSeconds, found.session.startedAt, now)
+        const elapsedSeconds = times.elapsedSeconds
         const stoppedAt = now.toISOString()
-        const changes = repo.markStopped(found.session.id, stoppedAt, elapsedSeconds)
+        const changes = repo.markStopped(found.session.id, stoppedAt, elapsedSeconds, times.durationSeconds)
         if (changes === 0) {
           const again = repo.findById(found.session.id)
           if (again && again.status === 'stopped' && canSee(again, studentId, context.capability)) {
@@ -426,13 +433,29 @@ function elapsedWholeSeconds(startedAt: string, now: Date): number {
 }
 
 /**
- * Whole seconds to persist when a session stops.
- * Floor would store 0 for a one-second session stopped a few hundred
- * milliseconds before its planned end. Round counts a second once half of it
- * has elapsed, so a stop within the last half-second still records it.
+ * The length to store, and the seconds to record, when a session stops.
+ * Round counts a second once half of it has elapsed, so a stop within the
+ * last half-second of the plan still records that second.
+ * An extend is accepted when it is a whole number of seconds, at least the
+ * original length, and no more than the timer maximum. A longer claim is
+ * clamped to that maximum. Neither the stored length nor the recorded time
+ * can grow past the seconds that actually passed.
  */
-function stoppedElapsedSeconds(startedAt: string, now: Date, durationSeconds: number): number {
-  return cappedElapsedSeconds(startedAt, now, durationSeconds)
+function stopTimes(
+  original: number,
+  claimed: number | undefined,
+  startedAt: string,
+  now: Date,
+): { durationSeconds: number; elapsedSeconds: number } {
+  const elapsedMs = now.getTime() - Date.parse(startedAt)
+  const rounded = !Number.isFinite(elapsedMs) || elapsedMs <= 0 ? 0 : Math.round(elapsedMs / 1000)
+  let plan = original
+  if (claimed !== undefined && Number.isInteger(claimed) && claimed >= original) {
+    plan = Math.min(claimed, MAX_DURATION_SECONDS)
+  }
+  const durationSeconds = Math.min(plan, Math.max(original, rounded))
+  const elapsedSeconds = Math.min(rounded, durationSeconds)
+  return { durationSeconds, elapsedSeconds }
 }
 
 /** Never store or show more focused time than the session was planned to last. */

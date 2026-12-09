@@ -36,12 +36,20 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
     )
   }
 
-  markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number {
+  markStopped(id: string, stoppedAt: string, elapsedSeconds: number, durationSeconds?: number): number {
+    if (durationSeconds === undefined) {
+      return this.db.run(
+        `UPDATE focus_sessions
+         SET status = 'stopped', stopped_at = ?, elapsed_seconds = ?
+         WHERE id = ? AND status = 'running'`,
+        [stoppedAt, elapsedSeconds, id],
+      ).changes
+    }
     return this.db.run(
       `UPDATE focus_sessions
-       SET status = 'stopped', stopped_at = ?, elapsed_seconds = ?
+       SET status = 'stopped', stopped_at = ?, elapsed_seconds = ?, duration_seconds = ?
        WHERE id = ? AND status = 'running'`,
-      [stoppedAt, elapsedSeconds, id],
+      [stoppedAt, elapsedSeconds, durationSeconds, id],
     ).changes
   }
 

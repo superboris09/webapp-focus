@@ -113,11 +113,18 @@ export function startFocusSession(
   )
 }
 
-export function stopFocusSession(id: string, signal?: AbortSignal, capability?: string) {
+export function stopFocusSession(
+  id: string,
+  signal?: AbortSignal,
+  capability?: string,
+  durationSeconds?: number,
+) {
+  const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/stop`, {
     method: 'POST',
     keepalive: true,
     headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
+    ...(extended !== undefined ? { body: JSON.stringify({ durationSeconds: extended }) } : {}),
     signal,
   })
 }

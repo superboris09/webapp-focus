@@ -229,6 +229,32 @@ describe('pomodoro reload', () => {
     await Promise.resolve()
   })
 
+  it('resolves holdRunLock only once the lock is held', async () => {
+    let grant: (() => Promise<unknown>) | null = null
+    const locks = {
+      request(_name: string, callback: () => Promise<unknown>) {
+        grant = callback
+        return new Promise(() => {})
+      },
+      async query() {
+        return { held: [] }
+      },
+    }
+    let resolved = false
+    const pending = holdRunLock('run-hold', locks).then(() => {
+      resolved = true
+    })
+    await Promise.resolve()
+    expect(resolved).toBe(false)
+    expect(grant).toBeTypeOf('function')
+    const held = grant!()
+    await Promise.resolve()
+    expect(resolved).toBe(true)
+    releaseRunLock('run-hold')
+    await held
+    await pending
+  })
+
   it('sends a keepalive stop and does not treat a 401 as success or logout', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 'x' }), { status: 401 }))
     vi.stubGlobal('fetch', fetchMock)

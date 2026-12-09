@@ -17,7 +17,14 @@ const CAPABILITY = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ'
 
 function Probe() {
   const timer = useFocusTimer()
-  return <div data-phase={timer.phase} data-remaining={String(timer.remaining)} data-duration={String(timer.duration)} />
+  return (
+    <>
+      <div data-phase={timer.phase} data-remaining={String(timer.remaining)} data-duration={String(timer.duration)} />
+      <button type="button" onClick={() => timer.extend(5 * 60)}>
+        Extend
+      </button>
+    </>
+  )
 }
 
 function savedRun(patch: Partial<PersistedRun> = {}): PersistedRun {
@@ -91,8 +98,8 @@ async function until(read: () => boolean) {
 }
 
 function probe(): HTMLElement {
-  const node = host?.querySelector('div')
-  if (!node) throw new Error('timer probe is missing')
+  const node = host?.querySelector('[data-phase]')
+  if (!(node instanceof HTMLElement)) throw new Error('timer probe is missing')
   return node
 }
 
@@ -133,6 +140,26 @@ describe('focus timer resume', () => {
     expect(Number(probe().dataset.remaining)).toBeLessThanOrEqual(50)
     expect(readTabRun(sessionStorage)?.leftAt).toBeUndefined()
     expect(stopCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('does not put leftAt back when a resumed timer is extended', async () => {
+    navigation('reload')
+    mockFetch()
+    writeTabRun(sessionStorage, localStorage, savedRun({ leftAt: Date.now() }))
+
+    await mount(true)
+    await until(() => probe().dataset.phase === 'running' && readTabRun(sessionStorage)?.leftAt === undefined)
+
+    await act(async () => {
+      host?.querySelector('button')?.click()
+    })
+    await until(() => Number(probe().dataset.duration) === 50 + 5 * 60)
+
+    const sessionRaw = sessionStorage.getItem('focus.liveRun') ?? ''
+    const localRaw = localStorage.getItem('focus.liveRuns') ?? ''
+    expect(sessionRaw).not.toContain('leftAt')
+    expect(localRaw).not.toContain('leftAt')
+    expect(readTabRun(sessionStorage)?.durationSeconds).toBe(350)
   })
 
   it('stops a stored run that was left without a reload', async () => {
