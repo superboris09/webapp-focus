@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
 import { visibleCheckIns } from '../check-in'
-import { noteSignedOut, ownerForSave, readPresence, viewerFor, type Viewer } from '../device'
+import { ownerForSave, readPresence, signedOutForCertain, viewerFor, type Viewer } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import { shortDate } from '../insights/domain/dates'
@@ -124,8 +124,7 @@ export default function ReflectionPage() {
       if (!active || token !== generation.current) return
       let shown = viewer
       if (!loaded.ok) {
-        if (loaded.status === 401) {
-          noteSignedOut(localStorage)
+        if (loaded.status === 401 && (await signedOutForCertain(localStorage))) {
           shown = 'guest'
           setMode('guest')
           userIdRef.current = null
@@ -133,7 +132,11 @@ export default function ReflectionPage() {
         } else {
           setMode('offline')
           setSummary(local)
-          setProblem(loaded.message || LOAD_FAILED)
+          setProblem(
+            loaded.status === 401
+              ? 'The account could not be reached. Your reflection is still on this page.'
+              : loaded.message || LOAD_FAILED,
+          )
         }
       } else {
         setMode('student')

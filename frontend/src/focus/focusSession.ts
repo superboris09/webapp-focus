@@ -1,4 +1,15 @@
 export const FOCUS_CAPABILITY_HEADER = 'Focus-Capability'
+
+/** `status` is null when the network failed. A 401 is not a signed-out proof. */
+export class SessionRequestError extends Error {
+  readonly status: number | null
+
+  constructor(status: number | null) {
+    super(status === null ? 'Session request failed' : `Session request failed (${status})`)
+    this.name = 'SessionRequestError'
+    this.status = status
+  }
+}
 const CAPABILITY_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
@@ -56,13 +67,19 @@ async function request(path: string, init: RequestInit = {}, timeoutMs = DEFAULT
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'include',
-    headers,
-    signal: requestSignal(init.signal ?? undefined, timeoutMs),
-  })
-  if (!response.ok) throw new Error(`Session request failed (${response.status})`)
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      credentials: 'include',
+      headers,
+      signal: requestSignal(init.signal ?? undefined, timeoutMs),
+    })
+  } catch (error) {
+    if (isAbort(error)) throw error
+    throw new SessionRequestError(null)
+  }
+  if (!response.ok) throw new SessionRequestError(response.status)
   let body: unknown
   try {
     body = await response.json()
@@ -119,13 +136,19 @@ export function readFocusSession(id: string, signal?: AbortSignal, capability?: 
  * page can keep a visit-local timelapse.
  */
 export async function listFocusSessions(range: HistoryRange, signal?: AbortSignal): Promise<ListedFocusSession[]> {
-  const response = await fetch(`/api/focus-sessions?range=${range}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-    signal: requestSignal(signal, DEFAULT_TIMEOUT_MS),
-  })
-  if (!response.ok) throw new Error(`Session list failed (${response.status})`)
+  let response: Response
+  try {
+    response = await fetch(`/api/focus-sessions?range=${range}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: requestSignal(signal, DEFAULT_TIMEOUT_MS),
+    })
+  } catch (error) {
+    if (isAbort(error)) throw error
+    throw new SessionRequestError(null)
+  }
+  if (!response.ok) throw new SessionRequestError(response.status)
   let body: unknown
   try {
     body = await response.json()
@@ -170,6 +193,10 @@ function parseListedSession(row: unknown): ListedFocusSession | null {
     stoppedAt: typeof record.stoppedAt === 'string' ? record.stoppedAt : null,
     status,
   }
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
 }
 
 function encodeBase64Url(bytes: Uint8Array): string {

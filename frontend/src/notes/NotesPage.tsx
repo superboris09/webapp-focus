@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { signedOutForCertain } from '../device'
 import { readCurrentStudent } from '../identity/accountClient'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import SiteFooter from '../shell/SiteFooter'
@@ -117,7 +118,7 @@ export default function NotesPage() {
     const timer = window.setInterval(() => {
       void listDocuments(filterRef.current).then((result) => {
         if (result.ok) setDocuments(result.data)
-        else if (result.kind === 'unauthenticated') setPrincipal('guest')
+        else if (result.kind === 'unauthenticated') void dropToGuestIfConfirmed()
       })
     }, 2000)
     return () => window.clearInterval(timer)
@@ -136,7 +137,7 @@ export default function NotesPage() {
     }
     if (principal !== 'student') return
     let active = true
-    void getDocument(routeId).then((result) => {
+    void getDocument(routeId).then(async (result) => {
       if (!active) return
       if (result.ok) {
         setOpened(result.data)
@@ -144,8 +145,7 @@ export default function NotesPage() {
         return
       }
       if (result.kind === 'unauthenticated') {
-        setPrincipal('guest')
-        setSignIn(true)
+        await dropToGuestIfConfirmed()
         return
       }
       setOpened(null)
@@ -163,15 +163,14 @@ export default function NotesPage() {
       loadStudyWeek(),
     ])
     if (!topicResult.ok && topicResult.kind === 'unauthenticated') {
-      setPrincipal('guest')
-      setSignIn(true)
-      setWeek(emptyWeekPoints())
-      setLastWeek(emptyWeekPoints())
+      if (await dropToGuestIfConfirmed()) {
+        setWeek(emptyWeekPoints())
+        setLastWeek(emptyWeekPoints())
+      }
       return false
     }
     if (!documentResult.ok && documentResult.kind === 'unauthenticated') {
-      setPrincipal('guest')
-      setSignIn(true)
+      await dropToGuestIfConfirmed()
       return false
     }
     setTopics(topicResult.ok ? topicResult.data : [])
@@ -201,6 +200,16 @@ export default function NotesPage() {
 
   const needSignIn = () => setSignIn(true)
 
+  const dropToGuestIfConfirmed = async () => {
+    if (await signedOutForCertain(localStorage)) {
+      setPrincipal('guest')
+      needSignIn()
+      return true
+    }
+    setBanner('The account could not be reached. Your notes were not discarded.')
+    return false
+  }
+
   const ensureStudent = () => {
     if (!writesRequireSignIn(principal)) return true
     needSignIn()
@@ -221,8 +230,7 @@ export default function NotesPage() {
     )
     if (!result.ok) {
       if (result.kind === 'unauthenticated') {
-        setPrincipal('guest')
-        needSignIn()
+        await dropToGuestIfConfirmed()
         return
       }
       setFileErrors([...checked.rejected, ...(result.errors ?? [])])
@@ -239,8 +247,7 @@ export default function NotesPage() {
     if (!ensureStudent()) return
     const results = await Promise.all(ids.map((id) => updateDocument(id, { topicId })))
     if (results.some((result) => !result.ok && result.kind === 'unauthenticated')) {
-      setPrincipal('guest')
-      needSignIn()
+      await dropToGuestIfConfirmed()
       return
     }
     const failed = results.find((result) => !result.ok)
@@ -263,8 +270,7 @@ export default function NotesPage() {
     const result = ids.length === 1 ? await deleteDocument(ids[0] ?? '') : await deleteDocuments(ids)
     if (!result.ok) {
       if (result.kind === 'unauthenticated') {
-        setPrincipal('guest')
-        needSignIn()
+        await dropToGuestIfConfirmed()
         return
       }
       setBanner(result.kind === 'not_found' ? 'Those notes could not be deleted.' : result.message)
@@ -312,8 +318,7 @@ export default function NotesPage() {
               void createTopic(name).then(async (result) => {
                 if (!result.ok) {
                   if (result.kind === 'unauthenticated') {
-                    setPrincipal('guest')
-                    needSignIn()
+                    await dropToGuestIfConfirmed()
                     return
                   }
                   setBanner(result.message)
@@ -327,8 +332,7 @@ export default function NotesPage() {
               void updateTopic(id, { name }).then(async (result) => {
                 if (!result.ok) {
                   if (result.kind === 'unauthenticated') {
-                    setPrincipal('guest')
-                    needSignIn()
+                    await dropToGuestIfConfirmed()
                     return
                   }
                   setBanner(result.message)
@@ -342,8 +346,7 @@ export default function NotesPage() {
               void deleteTopic(topic.id).then(async (result) => {
                 if (!result.ok) {
                   if (result.kind === 'unauthenticated') {
-                    setPrincipal('guest')
-                    needSignIn()
+                    await dropToGuestIfConfirmed()
                     return
                   }
                   setBanner(result.message)
@@ -437,8 +440,7 @@ export default function NotesPage() {
                   }}
                   onShareClose={() => setShareId(null)}
                   onNeedSignIn={() => {
-                    setPrincipal('guest')
-                    needSignIn()
+                    void dropToGuestIfConfirmed()
                   }}
                 />
               ) : null}

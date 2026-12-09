@@ -219,7 +219,12 @@ export type DocumentView = {
   updatedAt: string
 }
 
-export type UploadFileErrorCode = 'unsupported_type' | 'too_large' | 'quota_exceeded' | 'too_many_files'
+export type UploadFileErrorCode =
+  | 'unsupported_type'
+  | 'too_large'
+  | 'quota_exceeded'
+  | 'too_many_files'
+  | 'image_too_large'
 
 export type UploadFileError = {
   name: string

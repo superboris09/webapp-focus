@@ -17,6 +17,7 @@ import {
   type Extension,
   type UploadFileError,
 } from './domain.js'
+import { MAX_IMAGE_BYTES, imageIsAllowed, isDecodedImage } from './image-limits.js'
 import { magicMatches } from './sniff.js'
 import { createIncomingDir, readHeader, removeIncomingDir } from './storage.js'
 
@@ -191,6 +192,14 @@ async function acceptFile(
   if (!magicMatches(ext, header)) {
     errors.push({ index, name: displayNameFromFilename(filename, ext), error: 'unsupported_type' })
     return
+  }
+  if (isDecodedImage(ext)) {
+    const sample =
+      saved.size > header.length && saved.size <= MAX_IMAGE_BYTES ? await readHeader(tempPath, saved.size) : header
+    if (!imageIsAllowed(ext, sample, saved.size)) {
+      errors.push({ index, name: displayNameFromFilename(filename, ext), error: 'image_too_large' })
+      return
+    }
   }
   candidates.push({
     index,

@@ -8,6 +8,7 @@ import {
   SIGNUP_UNAVAILABLE,
   assessLogin,
   assessLoginAttempt,
+  SIGNUP_EXISTING,
   assessSignup,
   idleAccount,
   readCurrentStudent,
@@ -100,6 +101,24 @@ describe('account client', () => {
       credentials: 'include',
       body: JSON.stringify({ username: 'ada', email: 'Ada@Example.com', password: '  long-enough  ' }),
     }))
+  })
+
+  it('does not say an email is taken when signup does not open a session', async () => {
+    let calls = 0
+    mockFetch((url) => {
+      calls += 1
+      if (url === '/api/me') return jsonResponse(401, { error: 'unauthenticated', message: 'Sign in to continue.' })
+      return jsonResponse(201, ada)
+    })
+
+    const result = await requestSignup(validSignup())
+
+    expect(calls).toBe(2)
+    expect(result.state).toBe('invalid')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe(SIGNUP_EXISTING)
+    expect(result.message.toLowerCase()).not.toContain('already exists')
+    expect(result.message.toLowerCase()).not.toContain('email')
   })
 
   it('shows the login rejection and does not sign in on 401', async () => {

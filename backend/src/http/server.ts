@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { App } from '../app.js'
 import { IdentityError } from '../identity/index.js'
 import { clientAddress } from './client-address.js'
+import { requestIsSecure } from './request-security.js'
+import { applySecurityHeaders } from './security-headers.js'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
@@ -43,6 +45,7 @@ export function startHttpServer(application: App, options?: { trustProxyHops?: n
         res.end()
         return
       }
+      applySecurityHeaders((name, value) => res.setHeader(name, value))
       sendJson(res, 500, { error: 'internal' })
     })
   })
@@ -54,6 +57,7 @@ async function dispatch(
   res: ServerResponse,
   trustProxyHops: number,
 ): Promise<void> {
+  applySecurityHeaders((name, value) => res.setHeader(name, value))
   if (req.method === 'OPTIONS') {
     req.resume()
     writeCors(res)
@@ -229,7 +233,7 @@ async function dispatchAccount(
       return
     }
     application.identity.logout(cookieHeader(req))
-    sendJson(res, 200, { ok: true }, application.identity.clearSessionCookie())
+    sendJson(res, 200, { ok: true }, application.identity.clearSessionCookie(requestIsSecure(req, trustProxyHops)))
     return
   }
 
@@ -243,7 +247,7 @@ async function dispatchAccount(
   if (body === undefined) return
 
   try {
-    const client = { ip: clientAddress(req, trustProxyHops) }
+    const client = { ip: clientAddress(req, trustProxyHops), secure: requestIsSecure(req, trustProxyHops) }
     const result =
       pathname === '/api/signup'
         ? await application.identity.signup(body, cookieHeader(req), client)

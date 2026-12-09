@@ -1,6 +1,7 @@
 import { deflateSync, inflateSync } from 'node:zlib'
 
 import { THUMB_MAX_SIDE } from './domain.js'
+import { ImageLimitError, MAX_IMAGE_BYTES, boundsAreAllowed, pngRawByteLimit } from './image-limits.js'
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -86,6 +87,7 @@ export function encodePng(width: number, height: number, rgba: Uint8Array): Buff
 }
 
 export function decodePng(bytes: Buffer): { width: number; height: number; rgba: Uint8Array } {
+  if (bytes.length > MAX_IMAGE_BYTES) throw new ImageLimitError()
   if (bytes.length < 8 || !bytes.subarray(0, 8).equals(SIGNATURE)) {
     throw new Error('not a png')
   }
@@ -122,8 +124,17 @@ export function decodePng(bytes: Buffer): { width: number; height: number; rgba:
   if (width < 1 || height < 1 || bitDepth !== 8 || interlace !== 0) {
     throw new Error('unsupported png encoding')
   }
+  if (!boundsAreAllowed(width, height)) throw new ImageLimitError()
   const bpp = bytesPerPixel(colorType)
-  const inflated = inflateSync(Buffer.concat(idat))
+  const rawLimit = pngRawByteLimit(width, height, bpp)
+  let inflated: Buffer
+  try {
+    inflated = inflateSync(Buffer.concat(idat), { maxOutputLength: rawLimit })
+  } catch (error) {
+    if (isInflateCap(error)) throw new ImageLimitError()
+    throw error
+  }
+  if (inflated.length > rawLimit) throw new ImageLimitError()
   const stride = width * bpp
   const rgba = new Uint8Array(width * height * 4)
   let previous = Buffer.alloc(stride)
@@ -247,6 +258,10 @@ function crc32(buf: Buffer): number {
     }
   }
   return (crc ^ 0xffffffff) >>> 0
+}
+
+function isInflateCap(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE')
 }
 
 function bytesPerPixel(colorType: number): number {

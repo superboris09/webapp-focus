@@ -71,7 +71,12 @@ const WEEKDAY_ALIASES: Record<string, Weekday> = {
 
 export type DocumentStatus = 'processing' | 'ready' | 'preview_failed'
 export type PreviewSource = 'pdf' | 'libreoffice' | 'iwork_embedded' | 'image' | 'text' | 'none'
-export type UploadErrorCode = 'unsupported_type' | 'too_large' | 'quota_exceeded' | 'too_many_files'
+export type UploadErrorCode =
+  | 'unsupported_type'
+  | 'too_large'
+  | 'quota_exceeded'
+  | 'too_many_files'
+  | 'image_too_large'
 export type ViewerKind = 'pdf' | 'image' | 'text' | 'markdown' | 'unavailable'
 export type TopicFilter = 'all' | 'uncategorized' | string
 export type SidebarState = 'open' | 'collapsed'
@@ -196,6 +201,8 @@ export function uploadErrorMessage(code: string): string {
       return 'This file would go over your storage.'
     case 'too_many_files':
       return 'Only 20 files can be uploaded at a time.'
+    case 'image_too_large':
+      return 'This image is too large to open. Try a smaller one.'
     default:
       return 'This file was not uploaded.'
   }

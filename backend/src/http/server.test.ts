@@ -56,6 +56,16 @@ function cookiePair(cookies: string[]): string {
   return pair
 }
 
+function cookieFlags(cookies: string[]): string[] {
+  const header = cookies[0]
+  assert.ok(header)
+  return header
+    .split(';')
+    .map((part) => part.trim())
+    .slice(1)
+    .sort()
+}
+
 function studentOf(body: unknown): { id: string; username: string; email: string } {
   assert.ok(body && typeof body === 'object')
   const student = body as { id?: unknown; username?: unknown; email?: unknown; password?: unknown }
@@ -94,6 +104,10 @@ describe('http api', { concurrency: false }, () => {
     const apiHealth = await api('/api/health')
     assert.equal(apiHealth.status, 200)
     assert.deepEqual(apiHealth.body, { status: 'ok' })
+    assert.equal(apiHealth.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(apiHealth.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+    assert.equal(apiHealth.headers.get('x-frame-options'), 'DENY')
+    assert.match(apiHealth.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/)
 
     const options = await api('/api/signup', { method: 'OPTIONS' })
     assert.equal(options.status, 204)
@@ -193,15 +207,35 @@ describe('http api', { concurrency: false }, () => {
       message: 'Check the highlighted fields.',
     })
 
+    const fresh = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'brand_new', email: 'brand-new@example.com', password: 'correct horse' }),
+    })
+    assert.equal(fresh.status, 201)
     const sameEmail = await api('/api/signup', {
       method: 'POST',
       body: JSON.stringify({ username: 'ada_two', email: 'Taken@Example.com', password: 'correct horse' }),
     })
-    assert.equal(sameEmail.status, 409)
-    assert.deepEqual(
-      (sameEmail.body as { errors?: unknown }).errors,
-      { email: 'An account with that email already exists.' },
-    )
+    assert.equal(sameEmail.status, fresh.status)
+    const echoed = studentOf(sameEmail.body)
+    const createdStudent = studentOf(fresh.body)
+    assert.equal(echoed.username, 'ada_two')
+    assert.equal(echoed.email, 'Taken@Example.com')
+    assert.notEqual(echoed.id, createdStudent.id)
+    assert.equal(JSON.stringify(sameEmail.body).includes('already exists'), false)
+    assert.deepEqual(cookieFlags(sameEmail.cookies), cookieFlags(fresh.cookies))
+    assert.equal((await api('/api/me', { cookie: cookiePair(sameEmail.cookies) })).status, 401)
+    const freshCookie = cookiePair(fresh.cookies)
+    assert.equal((await api('/api/me', { cookie: freshCookie })).status, 200)
+    const whileSignedIn = await api('/api/signup', {
+      method: 'POST',
+      cookie: freshCookie,
+      body: JSON.stringify({ username: 'ada_three', email: 'Taken@Example.com', password: 'correct horse' }),
+    })
+    assert.equal(whileSignedIn.status, 201)
+    assert.equal(whileSignedIn.cookies.length, 0)
+    assert.equal(JSON.stringify(whileSignedIn.body).includes('already exists'), false)
+    assert.equal((await api('/api/me', { cookie: freshCookie })).status, 200)
 
     const rejected = await api('/api/login', {
       method: 'POST',

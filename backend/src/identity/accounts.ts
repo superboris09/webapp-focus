@@ -20,13 +20,16 @@ export type StudentView = {
 
 export type AuthResult = {
   student: StudentView
-  setCookie: string
+  /** Absent when this browser should keep the session cookie it already has. */
+  setCookie?: string
 }
 
 export type AccountErrorCode = 'invalid' | 'unauthenticated' | 'rate_limited'
 
 export type AuthClient = {
   ip: string
+  /** True when the browser connection is HTTPS. Local HTTP stays false. */
+  secure?: boolean
 }
 
 export class IdentityError extends Error {
@@ -57,7 +60,7 @@ export type IdentityService = {
   logout(cookieHeader: string | undefined): void
   currentStudent(cookieHeader: string | undefined): StudentView | null
   requireStudent(cookieHeader: string | undefined): StudentView
-  clearSessionCookie(): string
+  clearSessionCookie(secure?: boolean): string
   malformedAccountRequest(): IdentityError
 }
 
@@ -86,7 +89,9 @@ export function createIdentity(
     requireStudent(cookieHeader) {
       return requireStudent(accounts, sessions, cookieHeader)
     },
-    clearSessionCookie,
+    clearSessionCookie(secure) {
+      return clearSessionCookie(secure === true)
+    },
     malformedAccountRequest,
   }
 }
@@ -106,18 +111,24 @@ async function signup(
   const parsed = parseSignup(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
 
-  const passwordHash = await hashPassword(parsed.value.password)
+  // One scrypt either way, so a taken email does not answer faster or slower
+  // than a new one. The reply for a taken email matches a new account.
+  const existing = accounts.findByEmailKey(parsed.value.emailKey)
+  const usernameTaken = accounts.findByUsernameKey(parsed.value.usernameKey) !== null
+  const passwordHash = existing
+    ? ''
+    : await hashPassword(parsed.value.password)
+  if (existing) await verifyPassword(parsed.value.password, existing.passwordHash)
+  if (usernameTaken) throw usernameTakenError()
+
+  const secure = client?.secure === true
+  if (existing) return decoySignup(accounts, sessions, parsed.value, cookieHeader, secure)
+
   return accounts.transaction(() => {
-    const errors: Record<string, string> = {}
-    if (accounts.findByUsernameKey(parsed.value.usernameKey)) {
-      errors.username = 'That username is already taken.'
-    }
     if (accounts.findByEmailKey(parsed.value.emailKey)) {
-      errors.email = 'An account with that email already exists.'
+      return decoySignup(accounts, sessions, parsed.value, cookieHeader, secure)
     }
-    if (Object.keys(errors).length > 0) {
-      throw new IdentityError(409, 'invalid', errors, INVALID_MESSAGE)
-    }
+    if (accounts.findByUsernameKey(parsed.value.usernameKey)) throw usernameTakenError()
 
     const student: AccountRecord = {
       id: randomUUID(),
@@ -131,10 +142,15 @@ async function signup(
     try {
       accounts.insert(student)
     } catch (error) {
-      if (error instanceof UniqueConstraintError) throw conflictFromUnique(accounts, parsed.value)
+      if (error instanceof UniqueConstraintError) {
+        if (accounts.findByEmailKey(parsed.value.emailKey)) {
+          return decoySignup(accounts, sessions, parsed.value, cookieHeader, secure)
+        }
+        throw conflictFromUnique(accounts, parsed.value)
+      }
       throw error
     }
-    return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader) }
+    return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader, secure) }
   })
 }
 
@@ -162,7 +178,7 @@ async function login(
   }
 
   limits.recordLoginSuccess(parsed.value.emailKey, ip)
-  return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader) }
+  return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader, client?.secure === true) }
 }
 
 function tooManyAttempts(retryAfterSeconds: number): IdentityError {
@@ -212,11 +228,41 @@ function requireStudent(
   return student
 }
 
-function clearSessionCookie(): string {
-  return `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+function clearSessionCookie(secure: boolean): string {
+  return `${SESSION_COOKIE}=; ${cookieFlags(secure)}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
 }
 
-function openSession(sessions: SessionRepository, studentId: string, cookieHeader: string | undefined): string {
+function usernameTakenError(): IdentityError {
+  return new IdentityError(409, 'invalid', { username: 'That username is already taken.' }, INVALID_MESSAGE)
+}
+
+/**
+ * Same status and JSON keys as a new account.
+ * The cookie is not a session, so it does not open the existing account.
+ * A browser that is already signed in keeps that cookie.
+ */
+function decoySignup(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  input: SignupInput,
+  cookieHeader: string | undefined,
+  secure: boolean,
+): AuthResult {
+  const student = {
+    id: randomUUID(),
+    username: input.username,
+    email: input.email,
+  }
+  if (currentStudent(accounts, sessions, cookieHeader)) return { student }
+  return { student, setCookie: sessionCookie(randomBytes(32).toString('base64url'), secure) }
+}
+
+function openSession(
+  sessions: SessionRepository,
+  studentId: string,
+  cookieHeader: string | undefined,
+  secure: boolean,
+): string {
   const previous = readSessionToken(cookieHeader)
   const token = randomBytes(32).toString('base64url')
   const now = new Date()
@@ -230,21 +276,20 @@ function openSession(sessions: SessionRepository, studentId: string, cookieHeade
       createdAt: now.toISOString(),
     })
   })
-  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE_SECONDS}`
+  return sessionCookie(token, secure)
+}
+
+function sessionCookie(token: string, secure: boolean): string {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; ${cookieFlags(secure)}; Max-Age=${SESSION_MAX_AGE_SECONDS}`
+}
+
+function cookieFlags(secure: boolean): string {
+  return `HttpOnly; SameSite=Lax; Path=/${secure ? '; Secure' : ''}`
 }
 
 function conflictFromUnique(accounts: AccountRepository, input: SignupInput): IdentityError {
-  const errors: Record<string, string> = {}
-  if (accounts.findByUsernameKey(input.usernameKey)) {
-    errors.username = 'That username is already taken.'
-  }
-  if (accounts.findByEmailKey(input.emailKey)) {
-    errors.email = 'An account with that email already exists.'
-  }
-  if (Object.keys(errors).length === 0) {
-    throw new Error('unique constraint failed without a matching account')
-  }
-  return new IdentityError(409, 'invalid', errors, INVALID_MESSAGE)
+  if (accounts.findByUsernameKey(input.usernameKey)) return usernameTakenError()
+  throw new Error('unique constraint failed without a matching account')
 }
 
 function readSessionToken(cookieHeader: string | undefined): string | null {

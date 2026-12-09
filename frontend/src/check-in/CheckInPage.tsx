@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { guestItems } from '../brain-dump/actions'
 import { listBrainItems } from '../brain-dump/client'
-import { noteSignedOut, readPresence, viewerFor } from '../device'
+import { readPresence, signedOutForCertain, viewerFor } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
@@ -102,15 +102,17 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           resolved = 'student'
           nextItems = mergeHeldCheckIns(listed.items, visibleCheckIns(localStorage, presence.userId))
           guests = pendingGuestCount(localStorage, Date.now())
-        } else if (listed.status === 401) {
-          noteSignedOut(localStorage)
+        } else if (listed.status === 401 && (await signedOutForCertain(localStorage))) {
           resolved = 'guest'
           userIdRef.current = null
           nextItems = visibleCheckIns(localStorage, 'guest')
         } else {
           resolved = 'offline'
           nextItems = local
-          problem = listed.message
+          problem =
+            listed.status === 401
+              ? 'The account could not be reached. Your check-in is still on this page.'
+              : listed.message
         }
       }
       if (!active) return

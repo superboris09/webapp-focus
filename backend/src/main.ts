@@ -1,5 +1,6 @@
 import { createApp } from './app.js'
 import { readTrustProxyHops } from './http/client-address.js'
+import { warnIfProductionOmitsTrustProxy } from './http/request-security.js'
 import { startHttpServer } from './http/server.js'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
 import { readDatabaseConfig } from './storage/config.js'
@@ -12,6 +13,7 @@ const host = process.env.HOST ?? '127.0.0.1'
 const port = Number(process.env.PORT ?? 3001)
 
 async function main(): Promise<void> {
+  warnIfProductionOmitsTrustProxy(process.env)
   const trustProxyHops = readTrustProxyHops(process.env)
   const config = readDatabaseConfig(process.env)
   const db = openSqliteDatabase(config.filename)

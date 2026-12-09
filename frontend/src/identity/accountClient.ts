@@ -32,6 +32,9 @@ const LOGIN_REJECTED = 'The email or password does not match an account.'
 
 const SIGNUP_REJECTED = 'The account could not be created.'
 
+/** Shown when signup answered like a new account but did not open a session. It does not say whether the email is already in use. */
+export const SIGNUP_EXISTING = 'If you already have an account, log in. A new one was not opened.'
+
 const ACCOUNT_TIMEOUT_MS = 15_000
 
 export const idleAccount: AccountResult = { state: 'idle', errors: {}, message: '' }
@@ -77,8 +80,8 @@ export function requestLogin(email: string, password: string): Promise<AccountRe
   })
 }
 
-export function requestSignup(input: AccountInput): Promise<AccountResult> {
-  return postAccount(
+export async function requestSignup(input: AccountInput): Promise<AccountResult> {
+  const created = await postAccount(
     '/api/signup',
     {
       username: input.username.trim(),
@@ -87,6 +90,12 @@ export function requestSignup(input: AccountInput): Promise<AccountResult> {
     },
     { unavailable: SIGNUP_UNAVAILABLE, rejected: SIGNUP_REJECTED },
   )
+  if (created.state !== 'authenticated') return created
+  const session = await readAccountSession()
+  if (session.state === 'out') {
+    return { state: 'invalid', errors: {}, message: SIGNUP_EXISTING }
+  }
+  return created
 }
 
 export type AccountSession =

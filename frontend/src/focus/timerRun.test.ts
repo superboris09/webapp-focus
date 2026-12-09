@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SessionRequestError } from './focusSession'
 import {
   TimerRun,
   deadlineFromSession,
@@ -243,6 +244,39 @@ describe('TimerRun', () => {
     for (const item of pending) item.resolve({} as StartedSession)
     await flush()
     expect(new Set(stopped)).toEqual(new Set(pending.map((item) => item.id)))
+  })
+
+  it('resumes a saved session without starting another one', async () => {
+    const now = { value: 1_000 }
+    const { run, stops, snapshots, hear } = harness(now)
+    const handle = { id: '11111111-1111-4111-8111-111111111111', capability: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ' }
+    expect(run.adopt({ handle, deadlineMs: 61_000, remaining: 60 }, hear)).toBe(true)
+    expect(snapshots.at(-1)?.phase).toBe('running')
+    expect(snapshots.at(-1)?.save).toBe('running-saved')
+    expect(stops).toHaveLength(0)
+    now.value = 61_000
+    expect(run.shouldFinish(now.value)).toBe(true)
+    run.abandon(hear)
+    expect(snapshots.at(-1)?.phase).toBe('idle')
+    expect(stops).toHaveLength(0)
+  })
+
+  it('keeps the countdown when start fails with 401 or the network', async () => {
+    for (const error of [new SessionRequestError(401), new SessionRequestError(null)]) {
+      const snapshots: TimerRunSnapshot[] = []
+      const run = new TimerRun({
+        start() {
+          return Promise.reject(error)
+        },
+        async stop() {},
+        async read() {},
+      }, () => 0)
+      run.begin(30, (snapshot) => snapshots.push(snapshot))
+      await flush()
+      expect(snapshots.at(-1)?.phase).toBe('running')
+      expect(snapshots.at(-1)?.save).toBe('running-local')
+      expect(snapshots.at(-1)?.remaining).toBe(30)
+    }
   })
 
   it('stops an in-flight session when the page releases it', async () => {
