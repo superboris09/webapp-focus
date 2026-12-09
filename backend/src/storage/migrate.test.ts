@@ -45,6 +45,7 @@ describe('migrations', () => {
       '0010_transition_warnings.sql',
       '0011_auth_rate_limits.sql',
       '0012_check_in_updated_at.sql',
+      '0013_focus_stop_reason.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -68,6 +69,7 @@ describe('migrations', () => {
         '0010_transition_warnings',
         '0011_auth_rate_limits',
         '0012_check_in_updated_at',
+        '0013_focus_stop_reason',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -85,6 +87,7 @@ describe('migrations', () => {
           '0010_transition_warnings',
           '0011_auth_rate_limits',
           '0012_check_in_updated_at',
+          '0013_focus_stop_reason',
         ],
       )
 
