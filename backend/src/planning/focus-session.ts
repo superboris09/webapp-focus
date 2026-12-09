@@ -205,7 +205,7 @@ export function createFocusSessions(
         if (found.session.status === 'stopped') {
           return { kind: 'stopped', body: toStopped(found.session) }
         }
-        const elapsedSeconds = stoppedElapsedSeconds(found.session.startedAt, now)
+        const elapsedSeconds = stoppedElapsedSeconds(found.session.startedAt, now, found.session.durationSeconds)
         const stoppedAt = now.toISOString()
         const changes = repo.markStopped(found.session.id, stoppedAt, elapsedSeconds)
         if (changes === 0) {
@@ -382,7 +382,7 @@ function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem
     elapsedSeconds:
       session.status === 'stopped'
         ? (session.elapsedSeconds ?? 0)
-        : elapsedWholeSeconds(session.startedAt, now),
+        : cappedElapsedSeconds(session.startedAt, now, session.durationSeconds),
     startedAt: session.startedAt,
     stoppedAt: session.stoppedAt,
     status: session.status,
@@ -431,10 +431,17 @@ function elapsedWholeSeconds(startedAt: string, now: Date): number {
  * milliseconds before its planned end. Round counts a second once half of it
  * has elapsed, so a stop within the last half-second still records it.
  */
-function stoppedElapsedSeconds(startedAt: string, now: Date): number {
+function stoppedElapsedSeconds(startedAt: string, now: Date, durationSeconds: number): number {
+  return cappedElapsedSeconds(startedAt, now, durationSeconds)
+}
+
+/** Never store or show more focused time than the session was planned to last. */
+function cappedElapsedSeconds(startedAt: string, now: Date, durationSeconds: number): number {
   const elapsedMs = now.getTime() - Date.parse(startedAt)
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0
-  return Math.round(elapsedMs / 1000)
+  const rounded = Math.round(elapsedMs / 1000)
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 0) return rounded
+  return Math.min(rounded, durationSeconds)
 }
 
 function remainingSeconds(session: FocusSessionRow, now: Date): number {

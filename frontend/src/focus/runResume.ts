@@ -16,6 +16,8 @@ export type PersistedRun = {
   startedAt: string
   deadlineMs: number
   updatedAt: number
+  /** Set when the page hides without a confirmed reload. Cleared when that same tab resumes. */
+  leftAt?: number
 }
 
 type StorageLike = {
@@ -54,18 +56,41 @@ export function readNavigationType(): string | undefined {
 }
 
 /**
- * Keep the running timer across a reload. Closing the tab or leaving the site
- * hides the page before pagehide, so those still stop the timer.
- * A reload button does not send a key, and it often does not emit a navigation
- * event before pagehide, but the page is still visible.
+ * Keep the running timer only for a confirmed reload (F5, Cmd+R, or a navigation
+ * event) or when the browser is freezing the page to come back. A reload button
+ * looks the same as closing the tab here: the page is still visible, and there
+ * is no reload flag. That case is marked with leftAt instead of stopped immediately.
  */
-export function shouldKeepSessionOnHide(input: {
-  persisted: boolean
-  reloadRequested: boolean
-  visibility: string
-}): boolean {
-  if (input.persisted || input.reloadRequested) return true
-  return input.visibility === 'visible'
+export function shouldKeepSessionOnHide(input: { persisted: boolean; reloadRequested: boolean }): boolean {
+  return input.persisted || input.reloadRequested
+}
+
+export function stampLeftAt(session: StorageLike, local: StorageLike, now: number): PersistedRun | null {
+  const current = readTabRun(session)
+  if (!current) return null
+  const next = { ...current, leftAt: now }
+  writeTabRun(session, local, next)
+  return next
+}
+
+export function clearLeftAt(session: StorageLike, local: StorageLike): void {
+  const current = readTabRun(session)
+  if (!current || current.leftAt === undefined) return
+  const next = { ...current }
+  delete next.leftAt
+  writeTabRun(session, local, next)
+}
+
+/** What to do with a run found in this tab when the page loads. */
+export function planStoredRun(
+  saved: PersistedRun | null,
+  now: number,
+  reloaded: boolean,
+): 'resume' | 'stop' | 'none' {
+  if (!saved) return 'none'
+  if (!(saved.deadlineMs > now)) return 'stop'
+  if (saved.leftAt !== undefined && !reloaded) return 'stop'
+  return 'resume'
 }
 
 export function resetLeaveForTests(): void {
@@ -142,22 +167,32 @@ type RunLockClient = {
 
 /**
  * Hold this run's lock until the tab releases it or the page goes away.
+ * Resolves once this tab holds the lock, not when the lock is later released.
  * Another tab can see the lock. A hidden tab does not need a timer to keep it.
  */
-export function holdRunLock(runId: string, locks: RunLockClient | undefined = browserLocks()): void {
-  if (!locks || releases.has(runId)) return
+export function holdRunLock(runId: string, locks: RunLockClient | undefined = browserLocks()): Promise<void> {
+  if (!locks || releases.has(runId)) return Promise.resolve()
   let release: () => void = () => {}
   const untilRelease = new Promise<void>((resolve) => {
     release = resolve
   })
   releases.set(runId, release)
-  try {
-    void Promise.resolve(locks.request(pomodoroLockName(runId), () => untilRelease)).catch(() => {
+  return new Promise((resolve, reject) => {
+    try {
+      void Promise.resolve(
+        locks.request(pomodoroLockName(runId), () => {
+          resolve()
+          return untilRelease
+        }),
+      ).catch((error: unknown) => {
+        releases.delete(runId)
+        reject(error instanceof Error ? error : new Error('pomodoro lock failed'))
+      })
+    } catch (error) {
       releases.delete(runId)
-    })
-  } catch {
-    releases.delete(runId)
-  }
+      reject(error instanceof Error ? error : new Error('pomodoro lock failed'))
+    }
+  })
 }
 
 export function releaseRunLock(runId: string): void {
@@ -168,11 +203,11 @@ export function releaseRunLock(runId: string): void {
 }
 
 /**
- * Another tab's run is abandoned only when its lock is gone and the countdown
- * ended a short while ago. The grace covers the moment a reload drops the lock
- * before the same tab picks it up again. A lock that is still held is never
- * abandoned, so a live timer in another tab stays running.
- * Without Web Locks, the same deadline grace is the only signal.
+ * Another tab's run is abandoned when its lock is free and either the countdown
+ * ended a short while ago, or the page was hidden without a confirmed reload
+ * and that grace has passed. A lock that is still held is never abandoned.
+ * The grace also covers the moment a reload drops the lock before the same tab
+ * picks it up again.
  */
 export async function abandonedRuns(
   local: StorageLike,
@@ -181,17 +216,21 @@ export async function abandonedRuns(
   locks: Pick<RunLockClient, 'query'> | null | undefined = browserLocks(),
 ): Promise<PersistedRun[]> {
   const others = readLocalRuns(local).filter((run) => run.tabId !== thisTab)
-  const finished = others.filter((run) => pastDeadline(run, now))
-  if (!locks) return finished
+  const due = others.filter((run) => runIsDue(run, now))
+  if (!locks) return due
   try {
     const snapshot = await locks.query()
     const held = new Set(
       (snapshot.held ?? []).map((lock) => lock.name).filter((name): name is string => typeof name === 'string'),
     )
-    return finished.filter((run) => !held.has(pomodoroLockName(run.id)))
+    return due.filter((run) => !held.has(pomodoroLockName(run.id)))
   } catch {
-    return finished
+    return due
   }
+}
+
+function runIsDue(run: PersistedRun, now: number): boolean {
+  return pastDeadline(run, now) || (typeof run.leftAt === 'number' && now > run.leftAt + POMODORO_STALE_MS)
 }
 
 function pastDeadline(run: PersistedRun, now: number): boolean {
@@ -258,6 +297,7 @@ function parseRun(value: unknown): PersistedRun | null {
   if (!Number.isFinite(record.durationSeconds) || !Number.isFinite(record.deadlineMs) || !Number.isFinite(record.updatedAt)) {
     return null
   }
+  const leftAt = typeof record.leftAt === 'number' && Number.isFinite(record.leftAt) ? record.leftAt : undefined
   return {
     tabId: record.tabId,
     id: record.id,
@@ -268,5 +308,6 @@ function parseRun(value: unknown): PersistedRun | null {
     startedAt: record.startedAt,
     deadlineMs: record.deadlineMs as number,
     updatedAt: record.updatedAt as number,
+    ...(leftAt !== undefined ? { leftAt } : {}),
   }
 }

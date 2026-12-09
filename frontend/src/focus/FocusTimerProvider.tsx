@@ -5,15 +5,18 @@ import { attachVisitServerId, canChooseSessionMode, commitVisitSession } from '.
 import { readFocusSession, SessionRequestError, startFocusSession, stopFocusSession, type SessionMode } from './focusSession'
 import {
   abandonedRuns,
+  clearLeftAt,
   clearTabRun,
   dropRuns,
   failureKeepsCountdown,
   holdRunLock,
   loadWasReload,
+  planStoredRun,
   readTabRun,
   releaseRunLock,
   reloadWasRequested,
   shouldKeepSessionOnHide,
+  stampLeftAt,
   stopKeepalive,
   tabId,
   watchLeave,
@@ -225,43 +228,56 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     providerMounts += 1
     let alive = true
     const tab = tabId(sessionStorage)
-    const saved = readTabRun(sessionStorage)
-    // A reload keeps the saved run. The new page sees navigation type "reload"
-    // even when the reload button never told the previous page.
-    const resumeSaved = Boolean(saved && saved.deadlineMs > Date.now() && (loadWasReload() || saved.tabId === tab))
-    if (resumeSaved && saved) {
-      const remaining = remainingWholeSeconds(saved.deadlineMs, Date.now())
-      const adopted = run.adopt(
-        { handle: { id: saved.id, capability: saved.capability }, deadlineMs: saved.deadlineMs, remaining },
-        (snapshot) => hearRef.current(snapshot),
-      )
-      if (adopted) {
-        persistedRef.current = saved
-        runMetaRef.current = {
-          localKey: saved.localKey,
-          mode: saved.mode,
-          startedAt: saved.startedAt,
-          durationSeconds: saved.durationSeconds,
+    void (async () => {
+      const saved = readTabRun(sessionStorage)
+      // A reload keeps the saved run. The new page sees navigation type "reload"
+      // even when the reload button never told the previous page. A page that
+      // hid without that confirmation left leftAt behind, and is stopped.
+      const plan = planStoredRun(saved, Date.now(), loadWasReload())
+      if (plan === 'resume' && saved) {
+        const remaining = remainingWholeSeconds(saved.deadlineMs, Date.now())
+        const adopted = run.adopt(
+          { handle: { id: saved.id, capability: saved.capability }, deadlineMs: saved.deadlineMs, remaining },
+          (snapshot) => hearRef.current(snapshot),
+        )
+        if (adopted) {
+          persistedRef.current = saved
+          runMetaRef.current = {
+            localKey: saved.localKey,
+            mode: saved.mode,
+            startedAt: saved.startedAt,
+            durationSeconds: saved.durationSeconds,
+          }
+          serverIdRef.current = saved.id
+          committedRef.current = false
+          const total = saved.durationSeconds
+          setMode(saved.mode)
+          setRunId(saved.localKey)
+          setDuration(total)
+          setHours(String(Math.floor(total / 3600)))
+          setMinutes(String(Math.floor((total % 3600) / 60)))
+          setSeconds(String(total % 60))
         }
-        serverIdRef.current = saved.id
-        committedRef.current = false
-        const total = saved.durationSeconds
-        setMode(saved.mode)
-        setRunId(saved.localKey)
-        setDuration(total)
-        setHours(String(Math.floor(total / 3600)))
-        setMinutes(String(Math.floor((total % 3600) / 60)))
-        setSeconds(String(total % 60))
-        holdRunLock(saved.id)
-        void confirmSavedRun(saved, () => alive)
+        // Development runs this effect twice. The second pass finds the timer
+        // already running, so it still has to take the lock and clear leftAt.
+        if (adopted || run.isRunning()) {
+          try {
+            await holdRunLock(saved.id)
+          } catch {
+            /* the countdown still resumes; a later visit can stop a real leave */
+          }
+          if (!alive) return
+          clearLeftAt(sessionStorage, localStorage)
+          void confirmSavedRun(saved, () => alive)
+        }
+      } else if (plan === 'stop' && saved) {
+        stopKeepalive(saved)
+        clearTabRun(sessionStorage, localStorage, tab)
+        persistedRef.current = null
+        releaseRunLock(saved.id)
       }
-    } else if (saved) {
-      stopKeepalive(saved)
-      clearTabRun(sessionStorage, localStorage, tab)
-      persistedRef.current = null
-      releaseRunLock(saved.id)
-    }
-    void abandonedRuns(localStorage, tab, Date.now()).then((stale) => {
+      if (!alive) return
+      const stale = await abandonedRuns(localStorage, tab, Date.now())
       if (!alive || stale.length === 0) return
       void Promise.all(
         stale.map(async (item) => {
@@ -274,24 +290,11 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       ).finally(() => {
         if (alive) dropRuns(localStorage, stale.map((item) => item.id))
       })
-    })
+    })()
     const unwatch = watchLeave(window)
     const onHide = (event: PageTransitionEvent) => {
-      if (
-        shouldKeepSessionOnHide({
-          persisted: event.persisted,
-          reloadRequested: reloadWasRequested(),
-          visibility: document.visibilityState,
-        })
-      ) {
-        return
-      }
-      const current = readTabRun(sessionStorage)
-      if (!current) return
-      stopKeepalive(current)
-      clearTabRun(sessionStorage, localStorage, tab)
-      persistedRef.current = null
-      releaseRunLock(current.id)
+      if (shouldKeepSessionOnHide({ persisted: event.persisted, reloadRequested: reloadWasRequested() })) return
+      stampLeftAt(sessionStorage, localStorage, Date.now())
     }
     window.addEventListener('pagehide', onHide)
     return () => {
@@ -301,7 +304,6 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('pagehide', onHide)
       queueMicrotask(() => {
         if (providerMounts > 0 || reloadWasRequested()) return
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') return
         if (run.isRunning()) commitRun(run.sampleRemaining())
         run.release()
       })

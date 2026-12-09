@@ -215,6 +215,22 @@ describe('elapsed time on stop', () => {
     const half = store.startFocusSession(1, { now: start })
     assert.equal(store.endFocusSession(half.id, { now: new Date(start.getTime() + 600) }).elapsedSeconds, 1)
   })
+
+  it('does not record more than the planned length when a stop arrives long after the end', () => {
+    const store = newStore()
+    const duration = 120
+    const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
+    const tomorrow = new Date(start.getTime() + 24 * 60 * 60 * 1000)
+    const listed = store.listFocusSessions('week', 'student-a', tomorrow)
+    assert.equal(listed.find((item) => item.id === session.id)?.status, 'running')
+    assert.equal(listed.find((item) => item.id === session.id)?.elapsedSeconds, duration)
+    const stopped = store.endFocusSession(session.id, { studentId: 'student-a', now: tomorrow })
+    assert.equal(stopped.elapsedSeconds, duration)
+    assert.equal(
+      store.listFocusSessions('week', 'student-a', tomorrow).find((item) => item.id === session.id)?.elapsedSeconds,
+      duration,
+    )
+  })
 })
 
 describe('capability ownership', () => {

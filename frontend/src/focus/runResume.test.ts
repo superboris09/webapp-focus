@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stopFocusSession } from './focusSession'
 import {
   abandonedRuns,
+  clearLeftAt,
   clearTabRun,
   failureKeepsCountdown,
   holdRunLock,
   loadWasReload,
   noteOtherNavigation,
   noteReload,
+  planStoredRun,
   POMODORO_STALE_MS,
   pomodoroLockName,
   readTabRun,
@@ -15,6 +17,7 @@ import {
   reloadWasRequested,
   resetLeaveForTests,
   shouldKeepSessionOnHide,
+  stampLeftAt,
   tabId,
   writeTabRun,
   type PersistedRun,
@@ -127,22 +130,76 @@ describe('pomodoro reload', () => {
     expect((await abandonedRuns(local, 'tab-b', afterDeadline, locks)).map((item) => item.id)).toEqual([live.id])
   })
 
-  it('keeps a timer on reload and stops it when the tab is closed', () => {
+  it('does not stop another tab that still holds the lock, even after it was marked left', async () => {
+    const local = memory()
+    const now = Date.now()
+    const live = {
+      ...run('tab-a', now - 60_000),
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+      leftAt: now - POMODORO_STALE_MS - 1,
+    }
+    writeTabRun(memory(), local, live)
+    const locks = {
+      async query() {
+        return { held: [{ name: pomodoroLockName(live.id) }] }
+      },
+    }
+    expect(await abandonedRuns(local, 'tab-b', now, locks)).toEqual([])
+  })
+
+  it('a visible pagehide with no reload flag is a tab close and later stops the session', async () => {
     expect(loadWasReload('reload')).toBe(true)
     expect(loadWasReload('navigate')).toBe(false)
-    expect(loadWasReload(undefined)).toBe(false)
-    expect(
-      shouldKeepSessionOnHide({ persisted: false, reloadRequested: true, visibility: 'hidden' }),
-    ).toBe(true)
-    expect(
-      shouldKeepSessionOnHide({ persisted: false, reloadRequested: false, visibility: 'visible' }),
-    ).toBe(true)
-    expect(
-      shouldKeepSessionOnHide({ persisted: true, reloadRequested: false, visibility: 'hidden' }),
-    ).toBe(true)
-    expect(
-      shouldKeepSessionOnHide({ persisted: false, reloadRequested: false, visibility: 'hidden' }),
-    ).toBe(false)
+    expect(shouldKeepSessionOnHide({ persisted: false, reloadRequested: true })).toBe(true)
+    expect(shouldKeepSessionOnHide({ persisted: true, reloadRequested: false })).toBe(true)
+    // Chrome reports the page as visible for a reload button, a link, and a
+    // foreground tab close. Visibility is not a reload, so the run is marked.
+    expect(shouldKeepSessionOnHide({ persisted: false, reloadRequested: false })).toBe(false)
+
+    const session = memory()
+    const local = memory()
+    const now = Date.now()
+    const live = {
+      ...run('closing-tab', now),
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+    }
+    writeTabRun(session, local, live)
+    const stamped = stampLeftAt(session, local, now)
+    expect(stamped?.leftAt).toBe(now)
+    expect(readTabRun(session)?.id).toBe(live.id)
+
+    const locks = {
+      async query() {
+        return { held: [] as { name?: string }[] }
+      },
+    }
+    expect(await abandonedRuns(local, 'other-tab', now + 1_000, locks)).toEqual([])
+    const later = now + POMODORO_STALE_MS + 1
+    expect((await abandonedRuns(local, 'other-tab', later, locks)).map((item) => item.id)).toEqual([live.id])
+    expect((await abandonedRuns(local, 'other-tab', later, null)).map((item) => item.id)).toEqual([live.id])
+  })
+
+  it('resumes a reload that left a stamp and stops a return that is not a reload', () => {
+    const session = memory()
+    const local = memory()
+    const now = Date.now()
+    const saved = {
+      ...run('tab', now),
+      deadlineMs: now + 50_000,
+      leftAt: now,
+    }
+    writeTabRun(session, local, saved)
+    expect(planStoredRun(saved, now + 10, true)).toBe('resume')
+    expect(planStoredRun(saved, now + 10, false)).toBe('stop')
+    const fresh = { ...saved, leftAt: undefined }
+    expect(planStoredRun(fresh, now + 10, false)).toBe('resume')
+    expect(planStoredRun({ ...saved, deadlineMs: now - 1 }, now, true)).toBe('stop')
+    expect(planStoredRun(null, now, true)).toBe('none')
+    clearLeftAt(session, local)
+    expect(readTabRun(session)?.leftAt).toBeUndefined()
+    expect(readTabRun(session)?.id).toBe(saved.id)
   })
 
   it('holds one lock for a run until that run is released', async () => {
