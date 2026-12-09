@@ -288,6 +288,42 @@ describe('elapsed time on stop', () => {
       MAX_DURATION_SECONDS,
     )
   })
+
+  it('records about ten seconds when a tab closes then, not the planned length', () => {
+    const store = newStore()
+    const plan = 5 * 60
+    const session = store.startFocusSession(plan, { studentId: 'student-a', now: start })
+    const leftAt = new Date(start.getTime() + 10_000)
+    const closed = store.endFocusSession(session.id, { studentId: 'student-a', now: leftAt, leftAt })
+    assert.equal(closed.status, 'stopped')
+    assert.equal(closed.elapsedSeconds, 10)
+    assert.notEqual(closed.elapsedSeconds, plan)
+    const listed = store.listFocusSessions('week', 'student-a', leftAt).find((item) => item.id === session.id)
+    assert.equal(listed?.elapsedSeconds, 10)
+
+    const futureLeave = store.startFocusSession(plan, { studentId: 'student-a', now: start })
+    const tooSoon = new Date(start.getTime() + 10_000)
+    const inflated = store.endFocusSession(futureLeave.id, {
+      studentId: 'student-a',
+      now: tooSoon,
+      leftAt: new Date(start.getTime() + 60 * 60 * 1000),
+    })
+    assert.equal(inflated.elapsedSeconds, 10)
+
+    const earlyLeave = store.startFocusSession(plan, { studentId: 'student-a', now: start })
+    const beforeStart = store.endFocusSession(earlyLeave.id, {
+      studentId: 'student-a',
+      now: tooSoon,
+      leftAt: new Date(start.getTime() - 60_000),
+    })
+    assert.equal(beforeStart.elapsedSeconds, 10)
+
+    const reopened = store.continueFocusSession(session.id, { studentId: 'student-a', now: leftAt })
+    assert.equal(reopened.status, 'running')
+    const stale = store.endFocusSession(session.id, { studentId: 'student-a', now: leftAt, leftAt })
+    assert.equal(stale.status, 'running')
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: leftAt }).status, 'running')
+  })
 })
 
 describe('capability ownership', () => {

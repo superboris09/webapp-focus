@@ -118,14 +118,27 @@ export function stopFocusSession(
   signal?: AbortSignal,
   capability?: string,
   durationSeconds?: number,
+  leftAt?: number,
 ) {
   const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
+  const leave = typeof leftAt === 'number' && Number.isFinite(leftAt) ? new Date(leftAt).toISOString() : undefined
+  const payload: { durationSeconds?: number; leftAt?: string } = {}
+  if (extended !== undefined) payload.durationSeconds = extended
+  if (leave !== undefined) payload.leftAt = leave
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/stop`, {
     method: 'POST',
     keepalive: true,
     headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
-    ...(extended !== undefined ? { body: JSON.stringify({ durationSeconds: extended }) } : {}),
+    ...(Object.keys(payload).length > 0 ? { body: JSON.stringify(payload) } : {}),
     signal,
+  })
+}
+
+/** Tell the server this reload is still the same timer, after a pagehide stop. */
+export function continueFocusSession(id: string, capability?: string) {
+  return request(`/api/focus-sessions/${encodeURIComponent(id)}/continue`, {
+    method: 'POST',
+    headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
   })
 }
 

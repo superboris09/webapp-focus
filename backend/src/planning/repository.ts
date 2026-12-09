@@ -31,6 +31,8 @@ export interface FocusSessionRepository {
    * Returns the number of rows updated.
    */
   markStopped(id: string, stoppedAt: string, elapsedSeconds: number, durationSeconds?: number): number
+  /** Put a stopped row back to running. Returns the number of rows updated. */
+  markRunning(id: string): number
   findById(id: string): FocusSessionRow | null
   listByStudentSince(studentId: string, startedAtInclusive: string): FocusSessionRow[]
   /** Every row for this student. Anonymous rows are not included. */

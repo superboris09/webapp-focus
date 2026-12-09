@@ -175,10 +175,19 @@ describe('focus timer resume', () => {
     expect(readTabRun(sessionStorage)).toBeNull()
   })
 
-  it('a visible pagehide with no reload flag marks the run and does not stop it yet', async () => {
+  it('a visible pagehide sends the leave time so a short close is not the whole plan', async () => {
     navigation('navigate')
     const fetchMock = mockFetch()
-    writeTabRun(sessionStorage, localStorage, savedRun())
+    const startedAt = new Date(Date.now() - 10_000).toISOString()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        startedAt,
+        durationSeconds: 5 * 60,
+        deadlineMs: Date.now() + 290_000,
+      }),
+    )
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
 
     await mount()
@@ -190,11 +199,69 @@ describe('focus timer resume', () => {
     await act(async () => {
       window.dispatchEvent(event)
     })
+    await until(() => stopCalls(fetchMock).length > 0)
 
     expect(document.visibilityState).toBe('visible')
-    expect(readTabRun(sessionStorage)?.leftAt).toEqual(expect.any(Number))
+    const init = (stopCalls(fetchMock)[0] as unknown as [string, RequestInit])[1]
+    const body = JSON.parse(String(init.body)) as { durationSeconds?: number; leftAt?: string }
+    expect(body.durationSeconds).toBe(5 * 60)
+    expect(body.leftAt).toEqual(expect.any(String))
+    const openMs = Date.parse(body.leftAt ?? '') - Date.parse(startedAt)
+    expect(openMs).toBeGreaterThan(8_000)
+    expect(openMs).toBeLessThan(20_000)
     expect(probe().dataset.phase).toBe('running')
-    expect(stopCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('keeps a closed tab for another try when the stop does not succeed', async () => {
+    navigation('navigate')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/stop')) return new Response(JSON.stringify({ error: 'unavailable' }), { status: 500 })
+      return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', durationSeconds: 50 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const now = Date.now()
+    const closed = savedRun({
+      tabId: '11111111-1111-4111-8111-222222222222',
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+      leftAt: now - POMODORO_STALE_MS - 1,
+    })
+    writeTabRun(sessionStorage, localStorage, closed)
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => stopCalls(fetchMock).length > 0)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(localStorage.getItem('focus.liveRuns')).toContain(ID)
+  })
+
+  it('forgets a closed tab when the server says that session is already gone', async () => {
+    navigation('navigate')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/stop')) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })
+      return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', durationSeconds: 50 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const now = Date.now()
+    const closed = savedRun({
+      tabId: '11111111-1111-4111-8111-222222222222',
+      deadlineMs: now + 25 * 60 * 1000,
+      durationSeconds: 25 * 60,
+      leftAt: now - POMODORO_STALE_MS - 1,
+    })
+    writeTabRun(sessionStorage, localStorage, closed)
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => !localStorage.getItem('focus.liveRuns')?.includes(ID))
+
+    expect(stopCalls(fetchMock).length).toBeGreaterThan(0)
+    expect(localStorage.getItem('focus.liveRuns') ?? '').not.toContain(ID)
   })
 
   it('a later visit stops a tab that was closed while the page still looked visible', async () => {

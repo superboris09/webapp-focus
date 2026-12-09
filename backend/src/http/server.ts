@@ -20,6 +20,7 @@ const MAX_BODY_BYTES = 16 * 1024
 const CAPABILITY_HEADER = 'focus-capability'
 
 const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
+const CONTINUE_PATH = /^\/api\/focus-sessions\/([^/]+)\/continue$/
 const SESSION_PATH = /^\/api\/focus-sessions\/([^/]+)$/
 
 class BodyError extends Error {
@@ -116,6 +117,22 @@ async function dispatch(
       return
     }
     await stopSession(application, id, req, res)
+    return
+  }
+
+  const continueMatch = CONTINUE_PATH.exec(pathname)
+  if (continueMatch) {
+    req.resume()
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const id = decodeId(continueMatch[1])
+    if (id === null) {
+      sendJson(res, 400, { error: 'invalid_path' })
+      return
+    }
+    continueSession(application, id, req, res)
     return
   }
 
@@ -367,8 +384,19 @@ async function stopSession(application: App, id: string, req: IncomingMessage, r
     const context = sessionContext(application, req)
     const claimed = readClaimedDuration(body)
     if (claimed !== undefined) context.durationSeconds = claimed
+    const leftAt = readLeftAt(body)
+    if (leftAt) context.leftAt = leftAt
     const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
+  } catch (error) {
+    writeSessionError(res, error)
+  }
+}
+
+function continueSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
+  try {
+    const session = application.planning.continueFocusSession(id, sessionContext(application, req))
+    sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
   }
@@ -428,6 +456,16 @@ function readCapability(req: IncomingMessage): string | undefined {
   const trimmed = value.trim()
   if (trimmed.length === 0 || trimmed.length > 256) return undefined
   return trimmed
+}
+
+function readLeftAt(body: unknown): Date | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'leftAt')) return undefined
+  const value = (body as { leftAt: unknown }).leftAt
+  if (typeof value !== 'string') return undefined
+  const parsed = Date.parse(value)
+  if (!Number.isFinite(parsed)) return undefined
+  return new Date(parsed)
 }
 
 function readClaimedDuration(body: unknown): number | undefined {

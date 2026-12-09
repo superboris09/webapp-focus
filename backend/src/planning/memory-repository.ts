@@ -32,6 +32,15 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     return 1
   }
 
+  markRunning(id: string): number {
+    const row = this.rows.get(id)
+    if (!row || row.status !== 'stopped') return 0
+    row.status = 'running'
+    row.stoppedAt = null
+    row.elapsedSeconds = null
+    return 1
+  }
+
   findById(id: string): FocusSessionRow | null {
     const row = this.rows.get(id)
     return row ? { ...row } : null

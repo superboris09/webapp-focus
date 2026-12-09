@@ -53,6 +53,15 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
     ).changes
   }
 
+  markRunning(id: string): number {
+    return this.db.run(
+      `UPDATE focus_sessions
+       SET status = 'running', stopped_at = NULL, elapsed_seconds = NULL
+       WHERE id = ? AND status = 'stopped'`,
+      [id],
+    ).changes
+  }
+
   findById(id: string): FocusSessionRow | null {
     const row = this.db.get(`SELECT ${COLUMNS} FROM focus_sessions WHERE id = ?`, [id])
     return row ? mapRow(row) : null

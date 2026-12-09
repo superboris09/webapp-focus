@@ -70,6 +70,7 @@ export function createPlanning(
     commands: planningCommands,
     startFocusSession: store.startFocusSession,
     endFocusSession: store.endFocusSession,
+    continueFocusSession: store.continueFocusSession,
     getFocusSession: store.getFocusSession,
     listFocusSessions: store.listFocusSessions,
     handleStudyRequest(

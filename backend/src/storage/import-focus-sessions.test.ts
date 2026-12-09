@@ -139,6 +139,7 @@ describe('legacy focus session import', () => {
           throw new Error('boom')
         },
         markStopped: (id, stoppedAt, elapsedSeconds) => repo.markStopped(id, stoppedAt, elapsedSeconds),
+        markRunning: (id) => repo.markRunning(id),
         findById: (id) => repo.findById(id),
         listByStudentSince: (studentId, startedAtInclusive) => repo.listByStudentSince(studentId, startedAtInclusive),
         listByStudent: (studentId) => repo.listByStudent(studentId),

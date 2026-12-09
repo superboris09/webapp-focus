@@ -2,7 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { suggestedClock } from '../check-in/model'
 import { resolveDuration } from './duration'
 import { attachVisitServerId, canChooseSessionMode, commitVisitSession } from './focusHistory'
-import { readFocusSession, SessionRequestError, startFocusSession, stopFocusSession, type SessionMode } from './focusSession'
+import {
+  continueFocusSession,
+  readFocusSession,
+  SessionRequestError,
+  startFocusSession,
+  stopFocusSession,
+  type SessionMode,
+} from './focusSession'
 import {
   abandonedRuns,
   clearLeftAt,
@@ -196,6 +203,20 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   }
 
   async function confirmSavedRun(saved: PersistedRun, stillAlive: () => boolean) {
+    if (loadWasReload()) {
+      try {
+        const continued = await continueFocusSession(saved.id, saved.capability)
+        if (!stillAlive()) return
+        if (continued.status === 'running') return
+      } catch (error) {
+        if (!stillAlive()) return
+        const status = error instanceof SessionRequestError ? error.status : null
+        if (failureKeepsCountdown(status)) {
+          setSave('running-local')
+          return
+        }
+      }
+    }
     try {
       const session = await readFocusSession(saved.id, undefined, saved.capability)
       if (!stillAlive()) return
@@ -290,22 +311,26 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       if (!alive) return
       const stale = await abandonedRuns(localStorage, tab, Date.now())
       if (!alive || stale.length === 0) return
+      const dropped: string[] = []
       void Promise.all(
         stale.map(async (item) => {
           try {
-            await stopFocusSession(item.id, undefined, item.capability, item.durationSeconds)
+            await stopFocusSession(item.id, undefined, item.capability, item.durationSeconds, item.leftAt)
+            dropped.push(item.id)
           } catch (error) {
-            if (error instanceof SessionRequestError && failureKeepsCountdown(error.status)) return
+            const status = error instanceof SessionRequestError ? error.status : null
+            if (status === 404 || status === 409) dropped.push(item.id)
           }
         }),
       ).finally(() => {
-        if (alive) dropRuns(localStorage, stale.map((item) => item.id))
+        if (alive && dropped.length > 0) dropRuns(localStorage, dropped)
       })
     })()
     const unwatch = watchLeave(window)
     const onHide = (event: PageTransitionEvent) => {
       if (shouldKeepSessionOnHide({ persisted: event.persisted, reloadRequested: reloadWasRequested() })) return
-      stampLeftAt(sessionStorage, localStorage, Date.now())
+      const stamped = stampLeftAt(sessionStorage, localStorage, Date.now())
+      if (stamped) stopKeepalive(stamped)
     }
     window.addEventListener('pagehide', onHide)
     return () => {
