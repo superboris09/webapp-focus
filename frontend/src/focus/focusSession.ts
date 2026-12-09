@@ -33,6 +33,7 @@ export type FocusSession = {
   status?: string
   remainingSeconds?: number
   elapsedSeconds?: number
+  resumeGeneration?: number
 }
 
 export type ListedFocusSession = {
@@ -119,12 +120,18 @@ export function stopFocusSession(
   capability?: string,
   durationSeconds?: number,
   leftAt?: number,
+  resumeGeneration?: number,
 ) {
   const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
   const leave = typeof leftAt === 'number' && Number.isFinite(leftAt) ? new Date(leftAt).toISOString() : undefined
-  const payload: { durationSeconds?: number; leftAt?: string } = {}
+  const generation =
+    typeof resumeGeneration === 'number' && Number.isInteger(resumeGeneration) && resumeGeneration >= 0
+      ? resumeGeneration
+      : undefined
+  const payload: { durationSeconds?: number; leftAt?: string; resumeGeneration?: number } = {}
   if (extended !== undefined) payload.durationSeconds = extended
   if (leave !== undefined) payload.leftAt = leave
+  if (generation !== undefined) payload.resumeGeneration = generation
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/stop`, {
     method: 'POST',
     keepalive: true,
@@ -135,10 +142,12 @@ export function stopFocusSession(
 }
 
 /** Tell the server this reload is still the same timer, after a pagehide stop. */
-export function continueFocusSession(id: string, capability?: string) {
+export function continueFocusSession(id: string, capability?: string, durationSeconds?: number) {
+  const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/continue`, {
     method: 'POST',
     headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
+    ...(extended !== undefined ? { body: JSON.stringify({ durationSeconds: extended }) } : {}),
   })
 }
 

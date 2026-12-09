@@ -18,6 +18,8 @@ export type PersistedRun = {
   updatedAt: number
   /** Set when the page hides without a confirmed reload. Cleared when that same tab resumes. */
   leftAt?: number
+  /** Generation returned when a reload continued this session. Sent with the next leave-stop. */
+  resumeGeneration?: number
 }
 
 type StorageLike = {
@@ -255,7 +257,7 @@ export function dropRuns(local: StorageLike, ids: readonly string[]): void {
 }
 
 export function stopKeepalive(run: PersistedRun): void {
-  void stopFocusSession(run.id, undefined, run.capability, run.durationSeconds, run.leftAt).catch(() => {
+  void stopFocusSession(run.id, undefined, run.capability, run.durationSeconds, run.leftAt, run.resumeGeneration).catch(() => {
     /* a later visit stops the same session */
   })
 }
@@ -298,6 +300,10 @@ function parseRun(value: unknown): PersistedRun | null {
     return null
   }
   const leftAt = typeof record.leftAt === 'number' && Number.isFinite(record.leftAt) ? record.leftAt : undefined
+  const resumeGeneration =
+    typeof record.resumeGeneration === 'number' && Number.isInteger(record.resumeGeneration) && record.resumeGeneration >= 0
+      ? record.resumeGeneration
+      : undefined
   return {
     tabId: record.tabId,
     id: record.id,
@@ -309,5 +315,6 @@ function parseRun(value: unknown): PersistedRun | null {
     deadlineMs: record.deadlineMs as number,
     updatedAt: record.updatedAt as number,
     ...(leftAt !== undefined ? { leftAt } : {}),
+    ...(resumeGeneration !== undefined ? { resumeGeneration } : {}),
   }
 }

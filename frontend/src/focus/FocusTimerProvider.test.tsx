@@ -212,6 +212,59 @@ describe('focus timer resume', () => {
     expect(probe().dataset.phase).toBe('running')
   })
 
+  it('continues an extended session after a leave past the original length', async () => {
+    navigation('navigate')
+    const fetchMock = mockFetch()
+    const now = Date.now()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        durationSeconds: 25 * 60,
+        startedAt: new Date(now - 24 * 60 * 1000).toISOString(),
+        deadlineMs: now + 60_000,
+      }),
+    )
+
+    await mount()
+    await until(() => probe().dataset.phase === 'running')
+    await act(async () => {
+      host?.querySelector('button')?.click()
+    })
+    await until(() => Number(probe().dataset.duration) === 30 * 60)
+
+    const event = new Event('pagehide')
+    Object.defineProperty(event, 'persisted', { value: false })
+    await act(async () => {
+      window.dispatchEvent(event)
+    })
+    await until(() => stopCalls(fetchMock).length > 0)
+    const stopBody = JSON.parse(String((stopCalls(fetchMock)[0] as unknown as [string, RequestInit])[1].body)) as {
+      durationSeconds?: number
+      leftAt?: string
+    }
+    expect(stopBody.durationSeconds).toBe(30 * 60)
+    expect(stopBody.leftAt).toEqual(expect.any(String))
+
+    await act(async () => {
+      root?.unmount()
+      await Promise.resolve()
+    })
+    root = null
+    navigation('reload')
+    await mount()
+    await until(() => Number(probe().dataset.remaining) < 10 * 60 && probe().dataset.phase === 'running')
+
+    const continueCall = fetchMock.mock.calls.find((call) => String(call[0]).includes('/continue')) as
+      | [string, RequestInit]
+      | undefined
+    const continueBody = JSON.parse(String(continueCall?.[1].body)) as { durationSeconds?: number }
+    expect(continueBody.durationSeconds).toBe(30 * 60)
+    expect(Number(probe().dataset.duration)).toBe(30 * 60)
+    expect(Number(probe().dataset.remaining)).toBeGreaterThan(3 * 60)
+    expect(Number(probe().dataset.remaining)).toBeLessThanOrEqual(6 * 60)
+  })
+
   it('keeps a closed tab for another try when the stop does not succeed', async () => {
     navigation('navigate')
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -283,5 +336,65 @@ describe('focus timer resume', () => {
     expect(stopCalls(fetchMock).length).toBeGreaterThan(0)
     expect(String(stopCalls(fetchMock)[0]?.[0])).toContain(ID)
     expect(probe().dataset.phase).toBe('idle')
+  })
+
+  it('forgets a closed tab when the server says the stop is already finished', async () => {
+    navigation('navigate')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/stop')) return new Response(JSON.stringify({ error: 'already_stopped' }), { status: 409 })
+      return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', durationSeconds: 50 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const now = Date.now()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        tabId: '11111111-1111-4111-8111-222222222222',
+        deadlineMs: now + 25 * 60 * 1000,
+        durationSeconds: 25 * 60,
+        leftAt: now - POMODORO_STALE_MS - 1,
+      }),
+    )
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => !localStorage.getItem('focus.liveRuns')?.includes(ID))
+
+    expect(stopCalls(fetchMock).length).toBeGreaterThan(0)
+    expect(localStorage.getItem('focus.liveRuns') ?? '').not.toContain(ID)
+  })
+
+  it('keeps a closed tab when the server says the session is still running', async () => {
+    navigation('navigate')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/stop')) {
+        return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', elapsedSeconds: 0 }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ id: ID, status: 'running', mode: 'work', durationSeconds: 50 }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const now = Date.now()
+    writeTabRun(
+      sessionStorage,
+      localStorage,
+      savedRun({
+        tabId: '11111111-1111-4111-8111-222222222222',
+        deadlineMs: now + 25 * 60 * 1000,
+        durationSeconds: 25 * 60,
+        leftAt: now - POMODORO_STALE_MS - 1,
+      }),
+    )
+    sessionStorage.removeItem('focus.liveRun')
+
+    await mount()
+    await until(() => stopCalls(fetchMock).length > 0)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(localStorage.getItem('focus.liveRuns')).toContain(ID)
   })
 })

@@ -122,17 +122,18 @@ async function dispatch(
 
   const continueMatch = CONTINUE_PATH.exec(pathname)
   if (continueMatch) {
-    req.resume()
     if (req.method !== 'POST') {
+      req.resume()
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
     const id = decodeId(continueMatch[1])
     if (id === null) {
+      req.resume()
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    continueSession(application, id, req, res)
+    await continueSession(application, id, req, res)
     return
   }
 
@@ -386,6 +387,8 @@ async function stopSession(application: App, id: string, req: IncomingMessage, r
     if (claimed !== undefined) context.durationSeconds = claimed
     const leftAt = readLeftAt(body)
     if (leftAt) context.leftAt = leftAt
+    const generation = readResumeGeneration(body)
+    if (generation !== undefined) context.resumeGeneration = generation
     const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
   } catch (error) {
@@ -393,9 +396,22 @@ async function stopSession(application: App, id: string, req: IncomingMessage, r
   }
 }
 
-function continueSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
+async function continueSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
   try {
-    const session = application.planning.continueFocusSession(id, sessionContext(application, req))
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const session = application.planning.continueFocusSession(id, context)
     sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
@@ -456,6 +472,14 @@ function readCapability(req: IncomingMessage): string | undefined {
   const trimmed = value.trim()
   if (trimmed.length === 0 || trimmed.length > 256) return undefined
   return trimmed
+}
+
+function readResumeGeneration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'resumeGeneration')) return undefined
+  const value = (body as { resumeGeneration: unknown }).resumeGeneration
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined
+  return value
 }
 
 function readLeftAt(body: unknown): Date | undefined {

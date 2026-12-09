@@ -33,6 +33,7 @@ import {
 import { remainingWholeSeconds, TimerRun, type Phase, type SaveState, type TimerRunSnapshot } from './timerRun'
 
 const EXTEND_SECONDS = 5 * 60
+const USER_STOP_KEY = 'focus.userStop'
 let providerMounts = 0
 const MAX_RUN_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 
@@ -205,9 +206,21 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   async function confirmSavedRun(saved: PersistedRun, stillAlive: () => boolean) {
     if (loadWasReload()) {
       try {
-        const continued = await continueFocusSession(saved.id, saved.capability)
+        const continued = await continueFocusSession(saved.id, saved.capability, saved.durationSeconds)
         if (!stillAlive()) return
-        if (continued.status === 'running') return
+        if (continued.status === 'running') {
+          const stored = persistedRef.current
+          if (stored && typeof continued.resumeGeneration === 'number') {
+            const next = {
+              ...stored,
+              resumeGeneration: continued.resumeGeneration,
+              durationSeconds: continued.durationSeconds ?? stored.durationSeconds,
+            }
+            persistedRef.current = next
+            writeTabRun(sessionStorage, localStorage, next)
+          }
+          return
+        }
       } catch (error) {
         if (!stillAlive()) return
         const status = error instanceof SessionRequestError ? error.status : null
@@ -264,7 +277,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       // A reload keeps the saved run. The new page sees navigation type "reload"
       // even when the reload button never told the previous page. A page that
       // hid without that confirmation left leftAt behind, and is stopped.
-      const plan = planStoredRun(saved, Date.now(), loadWasReload())
+      const plan = sessionStorage.getItem(USER_STOP_KEY) === saved?.id ? 'stop' : planStoredRun(saved, Date.now(), loadWasReload())
       if (plan === 'resume' && saved) {
         const remaining = remainingWholeSeconds(saved.deadlineMs, Date.now())
         const adopted = run.adopt(
@@ -303,7 +316,9 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           void confirmSavedRun(saved, () => alive)
         }
       } else if (plan === 'stop' && saved) {
-        stopKeepalive(saved)
+        const stopping = { ...saved }
+        if (sessionStorage.getItem(USER_STOP_KEY) === saved.id) delete stopping.leftAt
+        stopKeepalive(stopping)
         clearTabRun(sessionStorage, localStorage, tab)
         persistedRef.current = null
         releaseRunLock(saved.id)
@@ -315,8 +330,15 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       void Promise.all(
         stale.map(async (item) => {
           try {
-            await stopFocusSession(item.id, undefined, item.capability, item.durationSeconds, item.leftAt)
-            dropped.push(item.id)
+            const stopped = await stopFocusSession(
+              item.id,
+              undefined,
+              item.capability,
+              item.durationSeconds,
+              item.leftAt,
+              item.resumeGeneration,
+            )
+            if (stopped.status === 'stopped') dropped.push(item.id)
           } catch (error) {
             const status = error instanceof SessionRequestError ? error.status : null
             if (status === 404 || status === 409) dropped.push(item.id)
@@ -329,6 +351,13 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     const unwatch = watchLeave(window)
     const onHide = (event: PageTransitionEvent) => {
       if (shouldKeepSessionOnHide({ persisted: event.persisted, reloadRequested: reloadWasRequested() })) return
+      const current = readTabRun(sessionStorage)
+      if (current && sessionStorage.getItem(USER_STOP_KEY) === current.id) {
+        const userStop = { ...current }
+        delete userStop.leftAt
+        stopKeepalive(userStop)
+        return
+      }
       const stamped = stampLeftAt(sessionStorage, localStorage, Date.now())
       if (stamped) stopKeepalive(stamped)
     }
@@ -414,6 +443,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       startedAt: new Date().toISOString(),
       durationSeconds: from,
     }
+    sessionStorage.removeItem(USER_STOP_KEY)
     setRunId(localKey)
     setExtendGeneration(0)
     setDuration(parsed.total)
@@ -422,6 +452,8 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   }, [hours, minutes, seconds, remaining])
 
   const stop = useCallback(() => {
+    const id = persistedRef.current?.id
+    if (id) sessionStorage.setItem(USER_STOP_KEY, id)
     engine().end('stopped', (snapshot) => hearRef.current(snapshot))
   }, [])
 

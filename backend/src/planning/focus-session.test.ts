@@ -324,6 +324,92 @@ describe('elapsed time on stop', () => {
     assert.equal(stale.status, 'running')
     assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: leftAt }).status, 'running')
   })
+
+  it('continues an extended session that was left after the original length', () => {
+    const store = newStore()
+    const original = 25 * 60
+    const extended = 30 * 60
+    const session = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const at26 = new Date(start.getTime() + 26 * 60 * 1000)
+    const left = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: at26,
+      leftAt: at26,
+      durationSeconds: extended,
+    })
+    assert.equal(left.status, 'stopped')
+    assert.equal(left.elapsedSeconds, 26 * 60)
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: at26 }).durationSeconds, extended)
+    const continued = store.continueFocusSession(session.id, {
+      studentId: 'student-a',
+      now: at26,
+      durationSeconds: extended,
+    })
+    assert.equal(continued.status, 'running')
+    assert.equal(continued.durationSeconds, extended)
+    assert.equal(continued.resumeGeneration, 1)
+    const skewed = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: new Date(at26.getTime() + 1_000),
+      leftAt: new Date(at26.getTime() + 60_000),
+      resumeGeneration: 0,
+      durationSeconds: extended,
+    })
+    assert.equal(skewed.status, 'running')
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: at26 }).status, 'running')
+    const closedAgain = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: new Date(at26.getTime() + 2_000),
+      leftAt: new Date(at26.getTime() + 2_000),
+      resumeGeneration: 1,
+      durationSeconds: extended,
+    })
+    assert.equal(closedAgain.status, 'stopped')
+    assert.equal(closedAgain.elapsedSeconds, 26 * 60 + 2)
+  })
+
+  it('does not continue a deliberate stop, a finished session, a late reload, or the wrong owner', () => {
+    const store = newStore()
+    const owner = mintFocusCredentials()
+    const other = mintFocusCredentials()
+    const deliberate = store.startFocusSession(5 * 60, { ...owner, studentId: 'student-a', now: start })
+    const leftAt = new Date(start.getTime() + 10_000)
+    store.endFocusSession(deliberate.id, { ...owner, studentId: 'student-a', now: leftAt })
+    assert.equal(
+      codeOf(() => store.continueFocusSession(deliberate.id, { ...owner, studentId: 'student-a', now: leftAt })),
+      'already_stopped',
+    )
+
+    const leaveOwner = mintFocusCredentials()
+    const leave = store.startFocusSession(5 * 60, { ...leaveOwner, studentId: 'student-a', now: start })
+    store.endFocusSession(leave.id, { ...leaveOwner, studentId: 'student-a', now: leftAt, leftAt })
+    assert.equal(
+      codeOf(() => store.continueFocusSession(leave.id, { ...leaveOwner, studentId: 'student-b', now: leftAt })),
+      'not_found',
+    )
+    assert.equal(
+      codeOf(() =>
+        store.continueFocusSession(leave.id, { capability: other.capability, studentId: 'student-a', now: leftAt }),
+      ),
+      'not_found',
+    )
+    assert.equal(
+      codeOf(() =>
+        store.continueFocusSession(leave.id, {
+          ...leaveOwner,
+          studentId: 'student-a',
+          now: new Date(leftAt.getTime() + 121_000),
+          durationSeconds: 5 * 60,
+        }),
+      ),
+      'already_stopped',
+    )
+
+    const done = store.startFocusSession(60, { studentId: 'student-a', now: start })
+    const end = new Date(start.getTime() + 60_000)
+    store.endFocusSession(done.id, { studentId: 'student-a', now: end, leftAt: end })
+    assert.equal(codeOf(() => store.continueFocusSession(done.id, { studentId: 'student-a', now: end })), 'already_stopped')
+  })
 })
 
 describe('capability ownership', () => {
