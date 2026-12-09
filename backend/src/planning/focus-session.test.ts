@@ -222,7 +222,7 @@ describe('elapsed time on stop', () => {
     const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
     const tomorrow = new Date(start.getTime() + 24 * 60 * 60 * 1000)
     const listed = store.listFocusSessions('week', 'student-a', tomorrow)
-    assert.equal(listed.find((item) => item.id === session.id)?.status, 'stopped')
+    assert.equal(listed.find((item) => item.id === session.id)?.status, 'running')
     assert.equal(listed.find((item) => item.id === session.id)?.elapsedSeconds, duration)
     const stopped = store.endFocusSession(session.id, { studentId: 'student-a', now: tomorrow })
     assert.equal(stopped.elapsedSeconds, duration)
@@ -545,23 +545,108 @@ describe('elapsed time on stop', () => {
     assert.equal(closed.elapsedSeconds, 10)
   })
 
-  it('stops a running session once the plan and a grace period have passed', () => {
+  it('keeps a session running after the stored plan when the client has extended it', () => {
+    const store = newStore()
+    const original = 25 * 60
+    const extended = 40 * 60
+    const session = store.startFocusSession(original, { studentId: 'student-a', now: start })
+    const at36 = new Date(start.getTime() + 36 * 60 * 1000)
+    const listed = store.listFocusSessions('week', 'student-a', at36).find((item) => item.id === session.id)
+    assert.equal(listed?.status, 'running')
+    assert.equal(listed?.elapsedSeconds, original)
+    const read = store.getFocusSession(session.id, { studentId: 'student-a', now: at36 })
+    assert.equal(read.status, 'running')
+    assert.equal(read.remainingSeconds, 0)
+    const at40 = new Date(start.getTime() + extended * 1000)
+    const stopped = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: at40,
+      durationSeconds: extended,
+    })
+    assert.equal(stopped.elapsedSeconds, extended)
+    const saved = store.listFocusSessions('week', 'student-a', at40).find((item) => item.id === session.id)
+    assert.equal(saved?.status, 'stopped')
+    assert.equal(saved?.elapsedSeconds, extended)
+    assert.equal(saved?.durationSeconds, extended)
+  })
+
+  it('persists a session left running past the timer maximum and a grace period', () => {
     const store = newStore()
     const duration = 60
     const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
-    const overdue = new Date(start.getTime() + (duration + 10 * 60) * 1000 + 1000)
-    const read = store.getFocusSession(session.id, { studentId: 'student-a', now: overdue })
+    const beyond = new Date(start.getTime() + (MAX_DURATION_SECONDS + 10 * 60) * 1000 + 1000)
+    const read = store.getFocusSession(session.id, { studentId: 'student-a', now: beyond })
     assert.equal(read.status, 'stopped')
     assert.equal(read.remainingSeconds, 0)
-    const listed = store.listFocusSessions('week', 'student-a', overdue).find((item) => item.id === session.id)
+    const listed = store.listFocusSessions('week', 'student-a', beyond).find((item) => item.id === session.id)
     assert.equal(listed?.status, 'stopped')
     assert.equal(listed?.elapsedSeconds, duration)
-    const again = store.listFocusSessions('week', 'student-a', new Date(overdue.getTime() + 60_000))
+    const again = store.listFocusSessions('week', 'student-a', new Date(beyond.getTime() + 60_000))
     assert.equal(again.find((item) => item.id === session.id)?.elapsedSeconds, duration)
+    const repeated = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: beyond,
+      durationSeconds: MAX_DURATION_SECONDS,
+    })
+    assert.equal(repeated.elapsedSeconds, duration)
     assert.equal(
-      codeOf(() => store.continueFocusSession(session.id, { studentId: 'student-a', now: overdue, durationSeconds: duration })),
+      codeOf(() =>
+        store.continueFocusSession(session.id, { studentId: 'student-a', now: beyond, durationSeconds: duration }),
+      ),
       'already_stopped',
     )
+  })
+
+  it('keeps a user stop when it races the abandoned close', () => {
+    const store = newStore()
+    const duration = 60
+    const session = store.startFocusSession(duration, { studentId: 'student-a', now: start })
+    const userStopped = store.endFocusSession(session.id, {
+      studentId: 'student-a',
+      now: new Date(start.getTime() + 10_000),
+    })
+    assert.equal(userStopped.elapsedSeconds, 10)
+    const beyond = new Date(start.getTime() + (MAX_DURATION_SECONDS + 10 * 60) * 1000 + 1000)
+    assert.equal(
+      store.listFocusSessions('week', 'student-a', beyond).find((item) => item.id === session.id)?.elapsedSeconds,
+      10,
+    )
+    assert.equal(store.getFocusSession(session.id, { studentId: 'student-a', now: beyond }).status, 'stopped')
+
+    const racing = new MemoryFocusSessionRepository()
+    const wrapped = createFocusSessions({
+      transaction: (fn) => racing.transaction(fn),
+      insert: (row) => racing.insert(row),
+      upsert: (row) => racing.upsert(row),
+      markStopped(id, stoppedAt, elapsedSeconds, durationSeconds, reason) {
+        if (reason === 'abandoned') {
+          racing.markStopped(id, stoppedAt, 10, durationSeconds, 'user')
+          return 0
+        }
+        return racing.markStopped(id, stoppedAt, elapsedSeconds, durationSeconds, reason)
+      },
+      markContinued: (id, durationSeconds) => racing.markContinued(id, durationSeconds),
+      setPageTrack: (id, pageTrack) => racing.setPageTrack(id, pageTrack),
+      findById: (id) => racing.findById(id),
+      listByStudentSince: (studentId, startedAtInclusive) => racing.listByStudentSince(studentId, startedAtInclusive),
+      listByStudent: (studentId) => racing.listByStudent(studentId),
+      count: () => racing.count(),
+      purgeCancellations: (nowIso) => racing.purgeCancellations(nowIso),
+      findCancellation: (sessionId, capabilityHash, nowIso) => racing.findCancellation(sessionId, capabilityHash, nowIso),
+      touchCancellation: (sessionId, capabilityHash, expiresAt) => racing.touchCancellation(sessionId, capabilityHash, expiresAt),
+      insertCancellation: (row) => racing.insertCancellation(row),
+      countRecentCancellationInserts: (sinceIso) => racing.countRecentCancellationInserts(sinceIso),
+      countCancellationIds: (nowIso) => racing.countCancellationIds(nowIso),
+      hasLiveCancellation: (sessionId, nowIso) => racing.hasLiveCancellation(sessionId, nowIso),
+    })
+    const live = wrapped.startFocusSession(duration, { studentId: 'student-a', now: start })
+    const closed = wrapped.getFocusSession(live.id, { studentId: 'student-a', now: beyond })
+    assert.equal(closed.status, 'stopped')
+    assert.equal(
+      wrapped.listFocusSessions('week', 'student-a', beyond).find((item) => item.id === live.id)?.elapsedSeconds,
+      10,
+    )
+    assert.equal(wrapped.endFocusSession(live.id, { studentId: 'student-a', now: beyond }).elapsedSeconds, 10)
   })
 })
 

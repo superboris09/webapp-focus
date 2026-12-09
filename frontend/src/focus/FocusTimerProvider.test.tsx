@@ -23,6 +23,9 @@ function Probe() {
       <button type="button" onClick={() => timer.extend(5 * 60)}>
         Extend
       </button>
+      <button type="button" data-action="start" onClick={() => timer.start()}>
+        Start
+      </button>
     </>
   )
 }
@@ -524,6 +527,39 @@ describe('focus timer resume', () => {
     )
 
     await mount()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const event = new Event('pagehide')
+    Object.defineProperty(event, 'persisted', { value: false })
+    await act(async () => {
+      window.dispatchEvent(event)
+    })
+
+    expect(stopCalls(fetchMock)).toHaveLength(0)
+    expect(typeof readTabRun(sessionStorage)?.leftAt).toBe('number')
+  })
+
+  it('stamps the leave time when a session started on this page cannot take the lock', async () => {
+    navigation('navigate')
+    const fetchMock = mockFetch()
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request() {
+          return Promise.reject(new Error('lock failed'))
+        },
+        async query() {
+          return { held: [] }
+        },
+      },
+    })
+
+    await mount()
+    await act(async () => {
+      host?.querySelector<HTMLButtonElement>('[data-action="start"]')?.click()
+    })
+    await until(() => probe().dataset.phase === 'running' && readTabRun(sessionStorage) !== null)
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })

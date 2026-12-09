@@ -11,7 +11,7 @@ export type FocusSessionRow = {
   studentId: string | null
   /** SHA-256 of the client capability, or null when the row has none. */
   capabilityHash: string | null
-  /** `leave` is a tab close. `user` is the Stop button. `abandoned` is a row left running past its plan. Null on older rows. */
+  /** `leave` is a tab close. `user` is the Stop button. `abandoned` is a row left running past the timer maximum. Null on older rows. */
   stopReason: 'leave' | 'user' | 'abandoned' | null
   /** Increases each time a reload continues this session. */
   resumeGeneration: number

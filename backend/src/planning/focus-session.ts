@@ -53,7 +53,11 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
 /** A reload can undo a tab-close stop for this long, then the close stands. */
 const RELOAD_REOPEN_MS = 120_000
-/** After the planned end, a still-running row is closed on the next read. */
+/**
+ * A row still marked running this long after the timer maximum is closed for good.
+ * The maximum is the same cap an extended session can claim, so a live +5 minutes
+ * cannot be closed early. A read does not write anything shorter than that.
+ */
 const ABANDON_GRACE_MS = 10 * 60 * 1000
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 /** 32 bytes, base64url, no padding. Same shape `crypto.randomBytes` produces. */
@@ -317,14 +321,11 @@ export function createFocusSessions(
 
     getFocusSession(id, context = {}) {
       const now = context.now ?? new Date()
-      const session = repo.transaction(() => {
-        const found = findSession(repo, id).session
-        if (!found || !canSee(found, context.studentId ?? null, context.capability)) return null
-        return abandonIfOverdue(repo, found, now)
-      })
-      if (!session || !canSee(session, context.studentId ?? null, context.capability)) {
+      const found = findSession(repo, id).session
+      if (!found || !canSee(found, context.studentId ?? null, context.capability)) {
         throw new FocusSessionError('not_found')
       }
+      const session = persistAbandonedIfUnrecoverable(repo, found, now)
       return {
         id: session.id,
         mode: session.mode,
@@ -337,12 +338,9 @@ export function createFocusSessions(
 
     listFocusSessions(range, studentId, now = new Date()) {
       const cutoff = new Date(now.getTime() - (range === 'week' ? WEEK_MS : MONTH_MS)).toISOString()
-      const rows = repo.transaction(() =>
-        repo
-          .listByStudentSince(studentId, cutoff)
-          .map((session) => abandonIfOverdue(repo, session, now)),
-      )
-      return rows
+      return repo
+        .listByStudentSince(studentId, cutoff)
+        .map((session) => persistAbandonedIfUnrecoverable(repo, session, now))
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id))
         .map((session) => toHistory(session, now))
     },
@@ -355,32 +353,43 @@ export function listOwnedFocusHistory(
   studentId: string,
   now = new Date(),
 ): FocusSessionHistoryItem[] {
-  const rows = repo.transaction(() =>
-    repo.listByStudent(studentId).map((session) => abandonIfOverdue(repo, session, now)),
-  )
-  return rows
+  return repo
+    .listByStudent(studentId)
+    .map((session) => persistAbandonedIfUnrecoverable(repo, session, now))
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
     .map((session) => toHistory(session, now))
 }
 
-/** Close a running row that is past its plan plus a grace period. A second call leaves it as it is. */
-function abandonIfOverdue(repo: FocusSessionRepository, session: FocusSessionRow, now: Date): FocusSessionRow {
+/**
+ * Close a running row only once it is past the timer maximum plus a grace period.
+ * Anything shorter stays running: the stored length does not include +5 minutes
+ * until the client stops or continues. A stop that wins the race is left as it is.
+ */
+function persistAbandonedIfUnrecoverable(
+  repo: FocusSessionRepository,
+  session: FocusSessionRow,
+  now: Date,
+): FocusSessionRow {
   if (session.status !== 'running') return session
   const startedMs = Date.parse(session.startedAt)
   if (!Number.isFinite(startedMs)) return session
-  if (now.getTime() <= startedMs + session.durationSeconds * 1000 + ABANDON_GRACE_MS) return session
-  const elapsed = session.durationSeconds
-  const changes = repo.markStopped(session.id, now.toISOString(), elapsed, session.durationSeconds, 'abandoned')
-  if (changes === 0) return repo.findById(session.id) ?? session
-  return (
-    repo.findById(session.id) ?? {
-      ...session,
-      status: 'stopped',
-      stoppedAt: now.toISOString(),
-      elapsedSeconds: elapsed,
-      stopReason: 'abandoned',
-    }
-  )
+  if (now.getTime() <= startedMs + MAX_DURATION_SECONDS * 1000 + ABANDON_GRACE_MS) return session
+  return repo.transaction(() => {
+    const current = repo.findById(session.id)
+    if (!current || current.status !== 'running') return current ?? session
+    const elapsed = current.durationSeconds
+    const changes = repo.markStopped(current.id, now.toISOString(), elapsed, current.durationSeconds, 'abandoned')
+    if (changes === 0) return repo.findById(current.id) ?? current
+    return (
+      repo.findById(current.id) ?? {
+        ...current,
+        status: 'stopped',
+        stoppedAt: now.toISOString(),
+        elapsedSeconds: elapsed,
+        stopReason: 'abandoned',
+      }
+    )
+  })
 }
 
 function resumeOrRefuse(
@@ -495,14 +504,21 @@ function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem
     id: session.id,
     mode: session.mode,
     durationSeconds: session.durationSeconds,
-    elapsedSeconds:
-      session.status === 'stopped'
-        ? (session.elapsedSeconds ?? 0)
-        : cappedElapsedSeconds(session.startedAt, now, session.durationSeconds),
+    elapsedSeconds: reportedElapsedSeconds(session, now),
     startedAt: session.startedAt,
     stoppedAt: session.stoppedAt,
     status: session.status,
   }
+}
+
+/**
+ * A running row is still running. The time shown for it stops at the stored
+ * plan, which is the only length the server knows until the client says otherwise.
+ * A stopped row keeps the time already recorded, including a leave that was shorter.
+ */
+function reportedElapsedSeconds(session: FocusSessionRow, now: Date): number {
+  if (session.status === 'stopped') return session.elapsedSeconds ?? 0
+  return cappedElapsedSeconds(session.startedAt, now, session.durationSeconds)
 }
 
 function clientId(id: string): string | null {

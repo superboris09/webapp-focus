@@ -109,6 +109,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const committedRef = useRef(false)
   const engineRef = useRef<TimerRun | null>(null)
   const persistedRef = useRef<PersistedRun | null>(null)
+  const lockFailedRef = useRef(false)
   const hearRef = useRef<(snapshot: TimerRunSnapshot) => void>(() => {})
 
   phaseRef.current = phase
@@ -143,8 +144,9 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           writeTabRun(sessionStorage, localStorage, record)
           try {
             await holdRunLock(record.id)
+            lockFailedRef.current = false
           } catch {
-            /* the session still starts if this browser cannot take the lock */
+            lockFailedRef.current = true
           }
           const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
           serverIdRef.current = session.id
@@ -285,7 +287,6 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     run.arm()
     providerMounts += 1
     let alive = true
-    let lockFailed = false
     const tab = tabId(sessionStorage)
     currentPageId(sessionStorage)
     void (async () => {
@@ -325,8 +326,9 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
         if (adopted || run.isRunning()) {
           try {
             await holdRunLock(saved.id)
+            lockFailedRef.current = false
           } catch {
-            lockFailed = true
+            lockFailedRef.current = true
           }
           if (!alive) return
           void confirmSavedRun(saved, () => alive)
@@ -373,7 +375,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       if (shouldKeepSessionOnHide({ persisted: event.persisted, reloadRequested: reloadWasRequested() })) return
       const current = readTabRun(sessionStorage)
       if (current && runLocksAvailable() && !thisTabHoldsRunLock(current.id)) {
-        if (lockFailed) stampLeftAt(sessionStorage, localStorage, Date.now())
+        if (lockFailedRef.current) stampLeftAt(sessionStorage, localStorage, Date.now())
         return
       }
       if (current && sessionStorage.getItem(USER_STOP_KEY) === current.id) {
