@@ -3,7 +3,8 @@ import type { SqlDatabase, SqlRow } from '../storage/sql.js'
 import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } from './repository.js'
 
 const COLUMNS = `
-  id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash
+  id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash,
+  stop_reason, resume_generation, page_track
 `
 
 export class SqliteFocusSessionRepository implements FocusSessionRepository {
@@ -15,14 +16,14 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
 
   insert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parameters(row),
     )
   }
 
   upsert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          mode = excluded.mode,
          duration_seconds = excluded.duration_seconds,
@@ -31,18 +32,49 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
          stopped_at = excluded.stopped_at,
          elapsed_seconds = excluded.elapsed_seconds,
          student_id = excluded.student_id,
-         capability_hash = excluded.capability_hash`,
+         capability_hash = excluded.capability_hash,
+         stop_reason = excluded.stop_reason,
+         resume_generation = excluded.resume_generation,
+         page_track = excluded.page_track`,
       parameters(row),
     )
   }
 
-  markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number {
+  markStopped(
+    id: string,
+    stoppedAt: string,
+    elapsedSeconds: number,
+    durationSeconds?: number,
+    reason: 'leave' | 'user' | 'abandoned' = 'user',
+  ): number {
     return this.db.run(
       `UPDATE focus_sessions
-       SET status = 'stopped', stopped_at = ?, elapsed_seconds = ?
+       SET status = 'stopped', stopped_at = ?, elapsed_seconds = ?,
+           duration_seconds = COALESCE(?, duration_seconds), stop_reason = ?
        WHERE id = ? AND status = 'running'`,
-      [stoppedAt, elapsedSeconds, id],
+      [stoppedAt, elapsedSeconds, durationSeconds ?? null, reason, id],
     ).changes
+  }
+
+  markContinued(id: string, durationSeconds: number): number {
+    const running = this.db.run(
+      `UPDATE focus_sessions
+       SET duration_seconds = ?, resume_generation = resume_generation + 1
+       WHERE id = ? AND status = 'running'`,
+      [durationSeconds, id],
+    ).changes
+    if (running > 0) return running
+    return this.db.run(
+      `UPDATE focus_sessions
+       SET status = 'running', stopped_at = NULL, elapsed_seconds = NULL, stop_reason = NULL,
+           duration_seconds = ?, resume_generation = resume_generation + 1
+       WHERE id = ? AND status = 'stopped' AND stop_reason = 'leave'`,
+      [durationSeconds, id],
+    ).changes
+  }
+
+  setPageTrack(id: string, pageTrack: string): void {
+    this.db.run(`UPDATE focus_sessions SET page_track = ? WHERE id = ?`, [pageTrack, id])
   }
 
   findById(id: string): FocusSessionRow | null {
@@ -136,6 +168,12 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
   }
 }
 
+function readStopReason(row: SqlRow): 'leave' | 'user' | 'abandoned' | null {
+  const value = optionalText(row, 'stop_reason')
+  if (value === 'leave' || value === 'user' || value === 'abandoned') return value
+  return null
+}
+
 function parameters(row: FocusSessionRow): Array<string | number | null> {
   return [
     row.id,
@@ -147,6 +185,9 @@ function parameters(row: FocusSessionRow): Array<string | number | null> {
     row.elapsedSeconds,
     row.studentId,
     row.capabilityHash,
+    row.stopReason,
+    row.resumeGeneration,
+    row.pageTrack,
   ]
 }
 
@@ -165,5 +206,8 @@ function mapRow(row: SqlRow): FocusSessionRow {
     elapsedSeconds: optionalInteger(row, 'elapsed_seconds'),
     studentId: optionalText(row, 'student_id'),
     capabilityHash: optionalText(row, 'capability_hash'),
+    stopReason: readStopReason(row),
+    resumeGeneration: optionalInteger(row, 'resume_generation') ?? 0,
+    pageTrack: optionalText(row, 'page_track'),
   }
 }

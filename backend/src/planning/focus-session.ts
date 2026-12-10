@@ -15,6 +15,8 @@ export type RunningFocusSession = {
   status: 'running'
   /** Echoed only when this create carried a client capability. */
   capability?: string
+  /** Present after a reload continues the session. The next leave-stop must echo it. */
+  resumeGeneration?: number
 }
 
 export type StoppedFocusSession = {
@@ -49,6 +51,14 @@ export const MAX_DURATION_SECONDS = 99 * 60 * 60 + 59 * 60 + 59
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+/** A reload can undo a tab-close stop for this long, then the close stands. */
+const RELOAD_REOPEN_MS = 120_000
+/**
+ * A row still marked running this long after the timer maximum is closed for good.
+ * The maximum is the same cap an extended session can claim, so a live +5 minutes
+ * cannot be closed early. A read does not write anything shorter than that.
+ */
+const ABANDON_GRACE_MS = 10 * 60 * 1000
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 /** 32 bytes, base64url, no padding. Same shape `crypto.randomBytes` produces. */
 const CAPABILITY = /^[A-Za-z0-9_-]{43}$/
@@ -60,6 +70,20 @@ export type FocusSessionContext = {
   /** Client-minted id. Must be sent together with `capability`. */
   id?: string
   capability?: string
+  /**
+   * Length after a client-side extend. Honoured only when it is an integer
+   * at least as long as the stored session and within the timer maximum.
+   * It cannot make the recorded time longer than the clock.
+   */
+  durationSeconds?: number
+  /** When the tab left, if this stop is a close rather than the Stop button. */
+  leftAt?: Date
+  /** Generation this client continued under. An older leave-stop is ignored. */
+  resumeGeneration?: number
+  /** This document load. A close from an older load is ignored. */
+  pageId?: string
+  /** The page load this one replaced, when the user reloaded. */
+  previousPageId?: string
 }
 
 export type FocusSessionErrorCode =
@@ -104,9 +128,19 @@ export const defaultCancellationLimits: CancellationLimits = {
   maxCancellationInsertsPerWindow: 100_000,
 }
 
+/** A leave-stop that arrived after this reload already continued the session. */
+export type KeptFocusSession = {
+  id: string
+  mode: FocusSessionMode
+  status: 'running'
+  elapsedSeconds: number
+}
+
 export type FocusSessionStore = {
   startFocusSession(durationSeconds: number, context?: FocusSessionContext): RunningFocusSession
-  endFocusSession(id: string, context?: FocusSessionContext): StoppedFocusSession
+  endFocusSession(id: string, context?: FocusSessionContext): StoppedFocusSession | KeptFocusSession
+  /** A reloaded page is still here. Reopen a stop from the moment the page hid, for a short while. */
+  continueFocusSession(id: string, context?: FocusSessionContext): RunningFocusSession
   getFocusSession(id: string, context?: FocusSessionContext): FocusSessionSnapshot
   listFocusSessions(range: FocusSessionRange, studentId: string, now?: Date): FocusSessionHistoryItem[]
 }
@@ -123,7 +157,11 @@ type MissingStop = {
   recorded: 'stored' | 'rate_limited' | 'over_capacity' | 'absent'
 }
 
-type StopOutcome = MissingStop | { kind: 'stopped'; body: StoppedFocusSession } | { kind: 'failed' }
+type StopOutcome =
+  | MissingStop
+  | { kind: 'stopped'; body: StoppedFocusSession }
+  | { kind: 'kept'; body: KeptFocusSession }
+  | { kind: 'failed' }
 
 /**
  * Focus timers for one repository. A row started while a student is signed in
@@ -169,6 +207,9 @@ export function createFocusSessions(
           elapsedSeconds: null,
           studentId,
           capabilityHash: credentials.capability ? hashCapability(credentials.capability) : null,
+          stopReason: null,
+          resumeGeneration: 0,
+          pageTrack: null,
         }
         try {
           repo.insert(session)
@@ -203,11 +244,34 @@ export function createFocusSessions(
           }
         }
         if (found.session.status === 'stopped') {
+          if (context.leftAt && context.pageId) {
+            repo.setPageTrack(found.session.id, noteClose(found.session.pageTrack, context.pageId))
+          }
           return { kind: 'stopped', body: toStopped(found.session) }
         }
-        const elapsedSeconds = stoppedElapsedSeconds(found.session.startedAt, now)
+        if (context.leftAt && leaveStopIsStale(found.session, context)) {
+          return {
+            kind: 'kept',
+            body: { id: found.session.id, mode: found.session.mode, status: 'running', elapsedSeconds: 0 },
+          }
+        }
+        const times = stopTimes(
+          found.session.durationSeconds,
+          context.durationSeconds,
+          found.session.startedAt,
+          now,
+          context.leftAt,
+        )
+        const elapsedSeconds = times.elapsedSeconds
         const stoppedAt = now.toISOString()
-        const changes = repo.markStopped(found.session.id, stoppedAt, elapsedSeconds)
+        const reason = context.leftAt ? 'leave' : 'user'
+        const changes = repo.markStopped(
+          found.session.id,
+          stoppedAt,
+          elapsedSeconds,
+          times.durationSeconds,
+          reason,
+        )
         if (changes === 0) {
           const again = repo.findById(found.session.id)
           if (again && again.status === 'stopped' && canSee(again, studentId, context.capability)) {
@@ -215,11 +279,13 @@ export function createFocusSessions(
           }
           return { kind: 'failed' }
         }
+        if (context.pageId) repo.setPageTrack(found.session.id, noteClose(found.session.pageTrack, context.pageId))
         return {
           kind: 'stopped',
           body: { id: found.session.id, mode: found.session.mode, status: 'stopped' as const, elapsedSeconds },
         }
       })
+      if (outcome.kind === 'kept') return outcome.body
       if (outcome.kind === 'failed') throw new Error('focus session stop did not persist')
       if (outcome.kind === 'missing') {
         if (outcome.recorded === 'rate_limited' || outcome.recorded === 'over_capacity') {
@@ -230,12 +296,36 @@ export function createFocusSessions(
       return outcome.body
     },
 
-    getFocusSession(id, context = {}) {
-      const session = findSession(repo, id).session
-      if (!session || !canSee(session, context.studentId ?? null, context.capability)) {
+    continueFocusSession(id, context = {}) {
+      const now = context.now ?? new Date()
+      const studentId = context.studentId ?? null
+      const session = repo.transaction(() => {
+        const found = findSession(repo, id).session
+        if (!found || !canSee(found, studentId, context.capability)) return null
+        if (context.pageId && closeIsFromOlderPage(found.pageTrack, context.pageId)) return found
+        if (context.pageId && pageAlreadyClosed(found.pageTrack, context.pageId)) return found
+        if (found.status === 'stopped' && !canReopen(found, now, context.durationSeconds)) return found
+        const plan = acceptedPlan(found.durationSeconds, context.durationSeconds)
+        if (context.pageId) {
+          repo.setPageTrack(found.id, noteContinue(found.pageTrack, context.pageId, context.previousPageId))
+        }
+        if (repo.markContinued(found.id, plan) === 0) return found
+        return repo.findById(found.id) ?? found
+      })
+      if (!session || !canSee(session, studentId, context.capability)) {
         throw new FocusSessionError('not_found')
       }
+      if (session.status === 'stopped') throw new FocusSessionError('already_stopped')
+      return toRunning(session, null)
+    },
+
+    getFocusSession(id, context = {}) {
       const now = context.now ?? new Date()
+      const found = findSession(repo, id).session
+      if (!found || !canSee(found, context.studentId ?? null, context.capability)) {
+        throw new FocusSessionError('not_found')
+      }
+      const session = persistAbandonedIfUnrecoverable(repo, found, now)
       return {
         id: session.id,
         mode: session.mode,
@@ -250,6 +340,7 @@ export function createFocusSessions(
       const cutoff = new Date(now.getTime() - (range === 'week' ? WEEK_MS : MONTH_MS)).toISOString()
       return repo
         .listByStudentSince(studentId, cutoff)
+        .map((session) => persistAbandonedIfUnrecoverable(repo, session, now))
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id))
         .map((session) => toHistory(session, now))
     },
@@ -264,8 +355,41 @@ export function listOwnedFocusHistory(
 ): FocusSessionHistoryItem[] {
   return repo
     .listByStudent(studentId)
+    .map((session) => persistAbandonedIfUnrecoverable(repo, session, now))
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))
     .map((session) => toHistory(session, now))
+}
+
+/**
+ * Close a running row only once it is past the timer maximum plus a grace period.
+ * Anything shorter stays running: the stored length does not include +5 minutes
+ * until the client stops or continues. A stop that wins the race is left as it is.
+ */
+function persistAbandonedIfUnrecoverable(
+  repo: FocusSessionRepository,
+  session: FocusSessionRow,
+  now: Date,
+): FocusSessionRow {
+  if (session.status !== 'running') return session
+  const startedMs = Date.parse(session.startedAt)
+  if (!Number.isFinite(startedMs)) return session
+  if (now.getTime() <= startedMs + MAX_DURATION_SECONDS * 1000 + ABANDON_GRACE_MS) return session
+  return repo.transaction(() => {
+    const current = repo.findById(session.id)
+    if (!current || current.status !== 'running') return current ?? session
+    const elapsed = current.durationSeconds
+    const changes = repo.markStopped(current.id, now.toISOString(), elapsed, current.durationSeconds, 'abandoned')
+    if (changes === 0) return repo.findById(current.id) ?? current
+    return (
+      repo.findById(current.id) ?? {
+        ...current,
+        status: 'stopped',
+        stoppedAt: now.toISOString(),
+        elapsedSeconds: elapsed,
+        stopReason: 'abandoned',
+      }
+    )
+  })
 }
 
 function resumeOrRefuse(
@@ -361,6 +485,7 @@ function toRunning(session: FocusSessionRow, capability: string | null): Running
     startedAt: session.startedAt,
     status: 'running',
   }
+  if (session.resumeGeneration > 0) running.resumeGeneration = session.resumeGeneration
   if (capability) running.capability = capability
   return running
 }
@@ -379,14 +504,21 @@ function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem
     id: session.id,
     mode: session.mode,
     durationSeconds: session.durationSeconds,
-    elapsedSeconds:
-      session.status === 'stopped'
-        ? (session.elapsedSeconds ?? 0)
-        : elapsedWholeSeconds(session.startedAt, now),
+    elapsedSeconds: reportedElapsedSeconds(session, now),
     startedAt: session.startedAt,
     stoppedAt: session.stoppedAt,
     status: session.status,
   }
+}
+
+/**
+ * A running row is still running. The time shown for it stops at the stored
+ * plan, which is the only length the server knows until the client says otherwise.
+ * A stopped row keeps the time already recorded, including a leave that was shorter.
+ */
+function reportedElapsedSeconds(session: FocusSessionRow, now: Date): number {
+  if (session.status === 'stopped') return session.elapsedSeconds ?? 0
+  return cappedElapsedSeconds(session.startedAt, now, session.durationSeconds)
 }
 
 function clientId(id: string): string | null {
@@ -426,15 +558,143 @@ function elapsedWholeSeconds(startedAt: string, now: Date): number {
 }
 
 /**
- * Whole seconds to persist when a session stops.
- * Floor would store 0 for a one-second session stopped a few hundred
- * milliseconds before its planned end. Round counts a second once half of it
- * has elapsed, so a stop within the last half-second still records it.
+ * The length to store, and the seconds to record, when a session stops.
+ * Round counts a second once half of it has elapsed, so a stop within the
+ * last half-second of the plan still records that second.
+ * An extend is accepted when it is a whole number of seconds, at least the
+ * original length, and no more than the timer maximum. A longer claim is
+ * clamped to that maximum.
+ * A leave time is used only when it falls on or after the start and on or
+ * before the server clock. Credit is the shorter of that leave, the clock,
+ * and the planned length, so a closed tab is not saved as the whole plan
+ * and a leave time cannot add time that has not passed.
  */
-function stoppedElapsedSeconds(startedAt: string, now: Date): number {
+function stopTimes(
+  original: number,
+  claimed: number | undefined,
+  startedAt: string,
+  now: Date,
+  leftAt?: Date,
+): { durationSeconds: number; elapsedSeconds: number } {
+  const startedMs = Date.parse(startedAt)
+  const nowMs = now.getTime()
+  const realMs = Number.isFinite(startedMs) ? Math.max(0, nowMs - startedMs) : 0
+  let creditMs = realMs
+  if (leftAt && Number.isFinite(startedMs)) {
+    const leaveMs = leftAt.getTime()
+    if (Number.isFinite(leaveMs) && leaveMs >= startedMs && leaveMs <= nowMs) creditMs = leaveMs - startedMs
+  }
+  const rounded = Math.round(creditMs / 1000)
+  const realRounded = Math.round(realMs / 1000)
+  const credited = Math.min(rounded, realRounded)
+  const plan = acceptedPlan(original, claimed)
+  // Keep the extended plan once the tab has passed the original length.
+  // Shrinking the stored length down to the elapsed time makes a later reload
+  // look like the session already finished.
+  const durationSeconds = credited > original ? plan : original
+  const elapsedSeconds = Math.min(credited, durationSeconds)
+  return { durationSeconds, elapsedSeconds }
+}
+
+function acceptedPlan(original: number, claimed: number | undefined): number {
+  if (claimed === undefined || !Number.isInteger(claimed) || claimed < original) return original
+  return Math.min(claimed, MAX_DURATION_SECONDS)
+}
+
+type PageTrack = { active: string | null; older: string[]; closed: string[] }
+
+const PAGE_IDS_KEPT = 8
+
+function emptyTrack(): PageTrack {
+  return { active: null, older: [], closed: [] }
+}
+
+function readTrack(raw: string | null): PageTrack {
+  if (!raw) return emptyTrack()
+  try {
+    const parsed = JSON.parse(raw) as Partial<PageTrack>
+    const ids = (value: unknown) =>
+      Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').slice(-PAGE_IDS_KEPT) : []
+    return {
+      active: typeof parsed.active === 'string' ? parsed.active : null,
+      older: ids(parsed.older),
+      closed: ids(parsed.closed),
+    }
+  } catch {
+    return emptyTrack()
+  }
+}
+
+function writeTrack(track: PageTrack): string {
+  return JSON.stringify({
+    active: track.active,
+    older: track.older.slice(-PAGE_IDS_KEPT),
+    closed: track.closed.slice(-PAGE_IDS_KEPT),
+  })
+}
+
+function pushPage(list: string[], pageId: string): string[] {
+  return [...list.filter((item) => item !== pageId), pageId].slice(-PAGE_IDS_KEPT)
+}
+
+function noteContinue(raw: string | null, pageId: string, previousPageId?: string): string {
+  const track = readTrack(raw)
+  let older = track.older.filter((item) => item !== pageId)
+  if (previousPageId && previousPageId !== pageId) older = pushPage(older, previousPageId)
+  if (track.active && track.active !== pageId) older = pushPage(older, track.active)
+  return writeTrack({ active: pageId, older, closed: track.closed })
+}
+
+function noteClose(raw: string | null, pageId: string): string {
+  const track = readTrack(raw)
+  return writeTrack({
+    active: track.active === pageId ? null : track.active,
+    older: track.older,
+    closed: pushPage(track.closed, pageId),
+  })
+}
+
+function pageAlreadyClosed(raw: string | null, pageId: string): boolean {
+  return readTrack(raw).closed.includes(pageId)
+}
+
+function closeIsFromOlderPage(raw: string | null, pageId: string): boolean {
+  return readTrack(raw).older.includes(pageId)
+}
+
+/**
+ * A leave-stop from an older page load is ignored. A close from the current
+ * page, or from a page that has not continued yet, always wins.
+ * Without a page id, an older resume generation is the fallback.
+ * A Stop-button stop is never stale.
+ */
+function leaveStopIsStale(session: FocusSessionRow, context: FocusSessionContext): boolean {
+  if (context.pageId) return closeIsFromOlderPage(session.pageTrack, context.pageId)
+  const generation =
+    typeof context.resumeGeneration === 'number' && Number.isInteger(context.resumeGeneration) && context.resumeGeneration >= 0
+      ? context.resumeGeneration
+      : 0
+  return generation < session.resumeGeneration
+}
+
+function canReopen(session: FocusSessionRow, now: Date, claimed: number | undefined): boolean {
+  if (session.status !== 'stopped' || session.stopReason !== 'leave' || session.stoppedAt === null) return false
+  const stoppedMs = Date.parse(session.stoppedAt)
+  if (!Number.isFinite(stoppedMs) || now.getTime() - stoppedMs > RELOAD_REOPEN_MS) return false
+  const plan = acceptedPlan(session.durationSeconds, claimed)
+  if ((session.elapsedSeconds ?? 0) >= plan) return false
+  const startedMs = Date.parse(session.startedAt)
+  if (!Number.isFinite(startedMs)) return false
+  return now.getTime() < startedMs + plan * 1000
+}
+
+/** Never store or show more focused time than the session was planned to last. */
+function cappedElapsedSeconds(startedAt: string, now: Date, durationSeconds: number): number {
   const elapsedMs = now.getTime() - Date.parse(startedAt)
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0
-  return Math.round(elapsedMs / 1000)
+  const rounded = Math.round(elapsedMs / 1000)
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 0) return rounded
+  return Math.min(rounded, durationSeconds)
 }
 
 function remainingSeconds(session: FocusSessionRow, now: Date): number {

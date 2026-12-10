@@ -33,6 +33,7 @@ export type FocusSession = {
   status?: string
   remainingSeconds?: number
   elapsedSeconds?: number
+  resumeGeneration?: number
 }
 
 export type ListedFocusSession = {
@@ -113,12 +114,52 @@ export function startFocusSession(
   )
 }
 
-export function stopFocusSession(id: string, signal?: AbortSignal, capability?: string) {
+export function stopFocusSession(
+  id: string,
+  signal?: AbortSignal,
+  capability?: string,
+  durationSeconds?: number,
+  leftAt?: number,
+  resumeGeneration?: number,
+  pageId?: string,
+) {
+  const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
+  const leave = typeof leftAt === 'number' && Number.isFinite(leftAt) ? new Date(leftAt).toISOString() : undefined
+  const generation =
+    typeof resumeGeneration === 'number' && Number.isInteger(resumeGeneration) && resumeGeneration >= 0
+      ? resumeGeneration
+      : undefined
+  const payload: { durationSeconds?: number; leftAt?: string; resumeGeneration?: number; pageId?: string } = {}
+  if (extended !== undefined) payload.durationSeconds = extended
+  if (leave !== undefined) payload.leftAt = leave
+  if (generation !== undefined) payload.resumeGeneration = generation
+  if (pageId) payload.pageId = pageId
   return request(`/api/focus-sessions/${encodeURIComponent(id)}/stop`, {
     method: 'POST',
     keepalive: true,
     headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
+    ...(Object.keys(payload).length > 0 ? { body: JSON.stringify(payload) } : {}),
     signal,
+  })
+}
+
+/** Tell the server this reload is still the same timer, after a pagehide stop. */
+export function continueFocusSession(
+  id: string,
+  capability?: string,
+  durationSeconds?: number,
+  pageId?: string,
+  previousPageId?: string,
+) {
+  const extended = Number.isInteger(durationSeconds) ? durationSeconds : undefined
+  const payload: { durationSeconds?: number; pageId?: string; previousPageId?: string } = {}
+  if (extended !== undefined) payload.durationSeconds = extended
+  if (pageId) payload.pageId = pageId
+  if (previousPageId) payload.previousPageId = previousPageId
+  return request(`/api/focus-sessions/${encodeURIComponent(id)}/continue`, {
+    method: 'POST',
+    headers: capability ? { [FOCUS_CAPABILITY_HEADER]: capability } : undefined,
+    ...(Object.keys(payload).length > 0 ? { body: JSON.stringify(payload) } : {}),
   })
 }
 

@@ -20,6 +20,7 @@ const MAX_BODY_BYTES = 16 * 1024
 const CAPABILITY_HEADER = 'focus-capability'
 
 const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
+const CONTINUE_PATH = /^\/api\/focus-sessions\/([^/]+)\/continue$/
 const SESSION_PATH = /^\/api\/focus-sessions\/([^/]+)$/
 
 class BodyError extends Error {
@@ -104,17 +105,35 @@ async function dispatch(
 
   const stopMatch = STOP_PATH.exec(pathname)
   if (stopMatch) {
-    req.resume()
     if (req.method !== 'POST') {
+      req.resume()
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
     const id = decodeId(stopMatch[1])
     if (id === null) {
+      req.resume()
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    stopSession(application, id, req, res)
+    await stopSession(application, id, req, res)
+    return
+  }
+
+  const continueMatch = CONTINUE_PATH.exec(pathname)
+  if (continueMatch) {
+    if (req.method !== 'POST') {
+      req.resume()
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const id = decodeId(continueMatch[1])
+    if (id === null) {
+      req.resume()
+      sendJson(res, 400, { error: 'invalid_path' })
+      return
+    }
+    await continueSession(application, id, req, res)
     return
   }
 
@@ -351,10 +370,55 @@ function sessionContext(application: App, req: IncomingMessage): FocusSessionCon
   return context
 }
 
-function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
+async function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
   try {
-    const stopped = application.planning.endFocusSession(id, sessionContext(application, req))
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const leftAt = readLeftAt(body)
+    if (leftAt) context.leftAt = leftAt
+    const generation = readResumeGeneration(body)
+    if (generation !== undefined) context.resumeGeneration = generation
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
+    const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
+  } catch (error) {
+    writeSessionError(res, error)
+  }
+}
+
+async function continueSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
+  try {
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
+    const previousPageId = readPageId(body, 'previousPageId')
+    if (previousPageId) context.previousPageId = previousPageId
+    const session = application.planning.continueFocusSession(id, context)
+    sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
   }
@@ -416,6 +480,42 @@ function readCapability(req: IncomingMessage): string | undefined {
   return trimmed
 }
 
+function readPageId(body: unknown, key: 'pageId' | 'previousPageId'): string | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, key)) return undefined
+  const value = (body as Record<string, unknown>)[key]
+  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+    return undefined
+  }
+  return value
+}
+
+function readResumeGeneration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'resumeGeneration')) return undefined
+  const value = (body as { resumeGeneration: unknown }).resumeGeneration
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined
+  return value
+}
+
+function readLeftAt(body: unknown): Date | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'leftAt')) return undefined
+  const value = (body as { leftAt: unknown }).leftAt
+  if (typeof value !== 'string') return undefined
+  const parsed = Date.parse(value)
+  if (!Number.isFinite(parsed)) return undefined
+  return new Date(parsed)
+}
+
+function readClaimedDuration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'durationSeconds')) return undefined
+  const value = (body as { durationSeconds: unknown }).durationSeconds
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  return value
+}
+
 function readDuration(body: unknown): number | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return null
@@ -448,7 +548,7 @@ function readRange(req: IncomingMessage): 'week' | 'month' | null {
   return null
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
+function readJson(req: IncomingMessage, options?: { allowEmpty?: boolean }): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
@@ -475,6 +575,10 @@ function readJson(req: IncomingMessage): Promise<unknown> {
       failed = true
       const raw = Buffer.concat(chunks).toString('utf8').trim()
       if (raw.length === 0) {
+        if (options?.allowEmpty) {
+          resolve(null)
+          return
+        }
         reject(new BodyError('empty'))
         return
       }

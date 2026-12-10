@@ -22,13 +22,44 @@ export class MemoryFocusSessionRepository implements FocusSessionRepository {
     this.rows.set(row.id, { ...row })
   }
 
-  markStopped(id: string, stoppedAt: string, elapsedSeconds: number): number {
+  markStopped(
+    id: string,
+    stoppedAt: string,
+    elapsedSeconds: number,
+    durationSeconds?: number,
+    reason: 'leave' | 'user' | 'abandoned' = 'user',
+  ): number {
     const row = this.rows.get(id)
     if (!row || row.status !== 'running') return 0
     row.status = 'stopped'
     row.stoppedAt = stoppedAt
     row.elapsedSeconds = elapsedSeconds
+    if (durationSeconds !== undefined) row.durationSeconds = durationSeconds
+    row.stopReason = reason
     return 1
+  }
+
+  markContinued(id: string, durationSeconds: number): number {
+    const row = this.rows.get(id)
+    if (!row) return 0
+    if (row.status === 'running') {
+      row.durationSeconds = durationSeconds
+      row.resumeGeneration += 1
+      return 1
+    }
+    if (row.status !== 'stopped' || row.stopReason !== 'leave') return 0
+    row.status = 'running'
+    row.stoppedAt = null
+    row.elapsedSeconds = null
+    row.stopReason = null
+    row.durationSeconds = durationSeconds
+    row.resumeGeneration += 1
+    return 1
+  }
+
+  setPageTrack(id: string, pageTrack: string): void {
+    const row = this.rows.get(id)
+    if (row) row.pageTrack = pageTrack
   }
 
   findById(id: string): FocusSessionRow | null {
