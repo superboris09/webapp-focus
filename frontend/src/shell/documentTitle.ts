@@ -1,4 +1,5 @@
 const TITLES: Record<string, string> = {
+  '/flashcards': 'Karteikarten · Focus',
   '/study': 'Studium · Focus',
   '/': 'Focus',
   '/dashboard': 'Dashboard · Focus',

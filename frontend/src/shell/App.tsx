@@ -25,6 +25,7 @@ import StudyPage from '../study/StudyPage'
 
 // Load the presentation page and its animation dependencies only on the home route.
 const IntroPage = lazy(() => import('../public/IntroPage'))
+const FlashcardsPage = lazy(() => import('../flashcards/FlashcardsPage'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/study" element={<StudyPage />} />
+        <Route path="/flashcards" element={<Suspense fallback={<main className="route-loading" role="status">Karteikarten werden geladen …</main>}><FlashcardsPage /></Suspense>} />
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
         <Route path="/signup" element={<SignupPage />} />

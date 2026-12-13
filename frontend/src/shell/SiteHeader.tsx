@@ -114,6 +114,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/study" aria-current={pathname === '/study' ? 'page' : undefined}>
           Studium
         </Link>
+        <Link className="text-link" to="/flashcards" aria-current={pathname === '/flashcards' ? 'page' : undefined}>
+          Karteikarten
+        </Link>
         {student ? (
           <>
             <span className="header-student">
