@@ -9,6 +9,7 @@ import { sessionStatus } from '../sessions/selectors'
 import { statusLabels } from '../sessions/editor'
 import SessionForm from '../sessions/SessionForm'
 import SessionSummary from '../sessions/SessionSummary'
+import PlanningFlashcards from '../../flashcards/PlanningFlashcards'
 
 export default function LearningBlockDetails({ block, onEdit, onClose, timeZone = browserTimeZone(), planningInstant }: {
   block: LearningBlock; onEdit: () => void; onClose: () => void; timeZone?: string; planningInstant?: string
@@ -51,6 +52,7 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
     <p>{displayDate(block.date)} · {block.startTime}–{block.endTime} Uhr</p>
     <p className="session-status">Status: {status}</p>
     <p><strong>Lernziel:</strong> {block.goal || 'Kein Lernziel eingetragen.'}</p>
+    <PlanningFlashcards moduleId={block.moduleId} timeZone={timeZone} />
     {!module && <p>Der Lernblock bleibt erhalten, auch wenn sein Modul gelöscht wurde.</p>}
     {effective && !feedback && <SessionSummary session={effective} modules={modules} />}
     {success && <p role="status">{success}</p>}

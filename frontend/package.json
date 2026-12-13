@@ -12,7 +12,8 @@
     "test:vitest": "vitest run",
     "test:flashcards:browser": "node scripts/flashcards.browser.mjs",
     "test:flashcards:learning:browser": "node scripts/flashcards-learning.browser.mjs",
-    "test:flashcards:port:browser": "node scripts/flashcards-port.browser.mjs"
+    "test:flashcards:port:browser": "node scripts/flashcards-port.browser.mjs",
+    "test:flashcards:planning:browser": "node scripts/flashcards-planning.browser.mjs"
   },
   "dependencies": {
     "@fontsource/newsreader": "^5.2.8",

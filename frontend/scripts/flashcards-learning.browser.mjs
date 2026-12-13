@@ -88,8 +88,8 @@ try {
   await page.getByRole('button', { name: 'Antwort anzeigen' }).waitFor()
   data = await read(); assert.equal(data.state.reviews.length, 1); assert.equal(data.state.sessions.length, 1)
   assert.equal(data.state.visit.currentCardId, 2); assert.equal(data.state.reviews[0].id, 273); assert.equal(data.state.sessions[0].id, 66)
-  await page.reload({ waitUntil: 'domcontentloaded' }); await deckButton().click()
-  await page.getByRole('button', { name: 'Sitzung fortsetzen', exact: true }).click()
+  // Active direct URLs resume the same visit after reload without another start click.
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Antwort anzeigen' }).click()
   await page.getByRole('button', { name: 'Nochmals', exact: true }).click()
   await page.getByRole('button', { name: 'Antwort anzeigen' }).click()

@@ -175,6 +175,60 @@ export class FlashcardsRepository {
     })
   }
 
+  /** Display only: never initializes learning rows or upgrades/creates a database. */
+  async readPlanningSnapshot(): Promise<{ states: LearningDeck[]; links: ModuleLink[] }> {
+    const db = await new Promise<IDBDatabase | null>((resolve, reject) => {
+      if (!this.factory) { reject(new Error('Karteikarten sind in diesem Browser nicht verfügbar.')); return }
+      const request = this.factory.open(this.databaseName)
+      let absent = false, blocked = false
+      request.onupgradeneeded = () => { absent = true; request.transaction!.abort() }
+      request.onerror = () => absent ? resolve(null) : reject(storageError(request.error))
+      request.onblocked = () => { blocked = true; reject(new Error('Karteikarten sind gerade in einem anderen Tab geöffnet. Bitte erneut laden.')) }
+      request.onsuccess = () => {
+        if (blocked) { request.result.close(); return }
+        request.result.onversionchange = () => request.result.close(); resolve(request.result)
+      }
+    })
+    if (!db) return { states: [], links: [] }
+    try {
+      return await new Promise((resolve, reject) => {
+        const names = ['imports', 'archives', 'moduleLinks', 'learning'].filter(name => db.objectStoreNames.contains(name))
+        if (!names.includes('imports') || !names.includes('archives')) { reject(new Error('Die gespeicherten Karteikarten konnten nicht vollständig gelesen werden.')); return }
+        const tx = db.transaction(names, 'readonly')
+        const manifests = tx.objectStore('imports').getAll()
+        const learning = names.includes('learning') ? tx.objectStore('learning').getAll() : null
+        const links = names.includes('moduleLinks') ? tx.objectStore('moduleLinks').getAll() : null
+        const states: LearningDeck[] = []
+        let failure: unknown
+        let collected = false
+        const collect = () => {
+          if (collected || manifests.readyState !== 'done' || learning?.readyState === 'pending') return
+          collected = true
+          try {
+            const saved = (learning?.result ?? []) as LearningDeck[]
+            for (const entry of manifests.result as ImportSummary[]) {
+              const missing = entry.decks.filter(deck => !saved.some(row => row.importId === entry.id && row.deckId === deck.id))
+              states.push(...saved.filter(row => row.importId === entry.id))
+              if (!missing.length) continue
+              const archive = tx.objectStore('archives').get(entry.id)
+              archive.onsuccess = () => {
+                try {
+                  if (!archive.result) throw new Error('Das Originalbackup eines Stapels fehlt.')
+                  for (const deck of missing) states.push(seedLearning(entry.id, (archive.result as StoredImport).backup, deck.id))
+                } catch (cause) { failure = cause; tx.abort() }
+              }
+            }
+          } catch (cause) { failure = cause; tx.abort() }
+        }
+        manifests.onsuccess = collect
+        if (learning) learning.onsuccess = collect
+        tx.oncomplete = () => resolve({ states, links: links?.result ?? [] })
+        tx.onabort = () => reject(storageError(failure ?? tx.error))
+        tx.onerror = () => { failure ??= tx.error }
+      })
+    } finally { db.close() }
+  }
+
   setModuleLink(link: ModuleLink): Promise<void> {
     return this.transaction(['imports', 'moduleLinks'], 'readwrite', (tx, done, fail) => {
       const request = tx.objectStore('imports').get(link.importId)
@@ -258,6 +312,8 @@ export class FlashcardsRepository {
   }
 
   async catalogCommand(importId: string, deckId: number, command: CatalogCommand): Promise<{ state: LearningDeck; inserted: number }> {
+    // Initialization belongs to an explicit edit, never to the display path.
+    await this.readLearning(importId, deckId)
     const archive = await this.readCurrent(importId)
     if (!archive) throw new Error('Der Datenbestand wurde nicht gefunden.')
     if (command.kind === 'import-cards') await verifyImages({ media: command.media })

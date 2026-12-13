@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useMemo, useRef, useState } from 'react'
 import { useModules } from '../modules/useModules'
 import { useSessionActivities, useSessionInstant, browserTimeZone } from './sessions/useSessionActivities'
@@ -16,6 +16,7 @@ import './sessions/sessions.css'
 import FeedbackMessage from './ui/FeedbackMessage'
 import CompactList from './ui/CompactList'
 import { countLabel } from './ui/countLabel'
+import PlanningFlashcards from '../flashcards/PlanningFlashcards'
 
 export function todayOverview(blocks: readonly LearningBlock[], sessions: readonly StudySession[], today: string, now: string, timeZone: string) {
   const entries = blocks.map(block => {
@@ -59,6 +60,7 @@ export default function TodayPage() {
           <p><strong>{modules.find(module => module.id === overview.next!.block.moduleId)?.name ?? 'Gelöschtes Modul'}</strong> · {displayDate(overview.next.block.date)} · {overview.next.block.startTime}–{overview.next.block.endTime}</p>
           {overview.next.block.goal && <p>{overview.next.block.goal}</p>}
           <Link className="module-button" to="/timer">Lernen starten</Link>
+          <PlanningFlashcards moduleId={overview.next.block.moduleId} timeZone={timeZone} />
           <details className="today-extra"><summary>Timer und Rückmeldung</summary><p>Der Timer läuft unabhängig vom Lernblock. Deine Rückmeldung erfasst du anschließend hier.</p></details>
         </> : <><p>Keine weitere Lerneinheit geplant.</p><Link className="module-button" to="/timetable/calendar" onClick={calendar}>Lerneinheit planen</Link></>}
       </div>
@@ -84,5 +86,6 @@ export default function TodayPage() {
         {editing?.id === block.id && <SessionForm key={editing.id} block={editing} existing={activity.document?.sessions.find(session => session.kind === 'planned' && session.planned.blockId === editing.id)} timeZone={timeZone} onSaved={() => close(true)} onCancel={() => close()} />}
       </li>} />}
     </>}
+    <PlanningFlashcards timeZone={timeZone} />
   </section>
 }

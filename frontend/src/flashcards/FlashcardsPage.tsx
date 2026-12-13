@@ -12,6 +12,8 @@ import DeckTools, { CardEditor, ProgressPanel, Field } from './DeckTools'
 import { HistoryPanel, ExamPanel } from './PracticeExam'
 import { activeCards, activeDeck, examPriorities } from './catalog'
 import WorkspaceTransfer from './WorkspaceTransfer'
+import { Link, useSearchParams } from 'react-router-dom'
+import { deckTarget, enterStudy } from './navigation'
 
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'Die Datei konnte nicht verarbeitet werden.'
 const date = (timestamp: number | string | null) => timestamp === null ? 'Nicht vorhanden' : new Date(timestamp).toLocaleString('de-DE')
@@ -150,6 +152,9 @@ function DeckDetails({ archive, deckId, repository, state, showCards = false, on
 }
 
 export default function FlashcardsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const search = searchParams.toString()
+  const handledSearch = useRef<string | null>(null)
   const [repository] = useState(() => new FlashcardsRepository())
   const [imports, setImports] = useState<ImportSummary[]>([])
   const [learning, setLearning] = useState<LearningDeck[]>([])
@@ -168,8 +173,8 @@ export default function FlashcardsPage() {
   const importLock = useRef(false)
   const studyLock = useRef(false)
   async function load() {
-    const [entries, states] = await Promise.all([repository.list(), repository.listLearning()])
-    setImports(entries); setLearning(states); setLoaded(true)
+    const [entries, snapshot] = await Promise.all([repository.list(), repository.readPlanningSnapshot()])
+    setImports(entries); setLearning(snapshot.states); setLoaded(true)
   }
   useEffect(() => { void load().catch(cause => setError(message(cause))) }, [repository])
   useEffect(() => {
@@ -177,6 +182,38 @@ export default function FlashcardsPage() {
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [repository])
+  useEffect(() => {
+    if (handledSearch.current === search) return
+    handledSearch.current = search
+    const current = ++selectionGeneration.current
+    let target: ReturnType<typeof deckTarget>
+    try { target = deckTarget(search) }
+    catch (cause) { setSelection(null); setView('deck'); setBusy(false); setError(message(cause)); return }
+    setSelection(null); setView('deck'); setBusy(false)
+    if (!target) return
+    const selected = target
+    // Consume a start intent before any async work. Reload/back can only resume, never restart.
+    if (selected.action && selected.action !== 'resume') {
+      const safe = new URLSearchParams({ import: selected.importId, deck: String(selected.deckId), study: 'resume' })
+      handledSearch.current = safe.toString()
+      setSearchParams(safe, { replace: true })
+    }
+    setError(''); setBusy(true)
+    void (async () => {
+      const snapshot = await repository.readPlanningSnapshot()
+      const found = snapshot.states.find(state => state.importId === selected.importId && state.deckId === selected.deckId && !state.deleted)
+      if (!found) throw new Error('Dieser Stapel ist nicht mehr verfügbar. Bitte wähle einen Stapel aus der Übersicht.')
+      const archive = await repository.readCurrent(selected.importId)
+      if (!archive) throw new Error('Das Backup dieses Stapels ist nicht mehr verfügbar.')
+      if (current !== selectionGeneration.current) return
+      const state = selected.action ? await enterStudy(repository, found, selected.action) : found
+      if (current !== selectionGeneration.current) return
+      setSelection({ archive, deckId: selected.deckId, state })
+      setView(selected.action && state.visit ? 'learn' : 'deck')
+      if (selected.action && !state.visit) setNotice('Zurzeit gibt es für diese Auswahl keine lernbaren Karten oder keine Sitzung zum Fortsetzen.')
+    })().catch(cause => { if (current === selectionGeneration.current) setError(message(cause)) })
+      .finally(() => { if (current === selectionGeneration.current) setBusy(false) })
+  }, [repository, search, setSearchParams])
   async function select(file: File | undefined) {
     const current = ++generation.current
     setCandidate(null); setConfirmed(false); setError(''); setNotice('')
@@ -201,23 +238,29 @@ export default function FlashcardsPage() {
     finally { importLock.current = false; setBusy(false) }
   }
   async function open(importId: string, deckId: number) {
+    setBusy(false)
+    const params = new URLSearchParams({ import: importId, deck: String(deckId) })
+    handledSearch.current = params.toString(); setSearchParams(params)
     const current = ++selectionGeneration.current
     setError(''); setSelection(null)
     try {
-      const [archive, state] = await Promise.all([repository.readCurrent(importId), repository.readLearning(importId, deckId)])
+      const [archive, snapshot] = await Promise.all([repository.readCurrent(importId), repository.readPlanningSnapshot()])
       if (!archive) throw new Error('Der Import wurde nicht gefunden. Bitte die Übersicht neu laden.')
+      const state = snapshot.states.find(row => row.importId === importId && row.deckId === deckId && !row.deleted)
+      if (!state) throw new Error('Dieser Stapel ist nicht mehr verfügbar.')
       if (current === selectionGeneration.current) { setSelection({ archive, deckId, state }); setView('deck') }
     } catch (cause) { if (current === selectionGeneration.current) setError(message(cause)) }
   }
   async function startLearning(scope: StudyScope) {
     if (!selection || studyLock.current) return
+    const current = selectionGeneration.current
     studyLock.current = true; setBusy(true); setError('')
     try {
-      const latest = await repository.readLearning(selection.archive.fingerprint, selection.deckId)
-      if (!latest.visit && scope === 'review' && learningStats(latest, Date.now()).dueNow === 0) { setView('history'); return }
-      const state = await repository.studyCommand(latest.importId, latest.deckId, latest.visit
-        ? { kind: 'resume', expectedRevision: latest.revision, visitId: latest.visit.id }
-        : { kind: 'start', expectedRevision: latest.revision, visitId: crypto.randomUUID(), scope, sourceFlow: true })
+      const state = await enterStudy(repository, selection.state, scope)
+      if (current !== selectionGeneration.current) return
+      if (!state.visit) { setNotice('Zurzeit gibt es für diese Auswahl keine lernbaren Karten.'); return }
+      const params = new URLSearchParams({ import: state.importId, deck: String(state.deckId), study: 'resume' })
+      handledSearch.current = params.toString(); setSearchParams(params, { replace: true })
       setSelection({ ...selection, state }); setView('learn')
     } catch (cause) { setError(message(cause)) }
     finally { studyLock.current = false; setBusy(false) }
@@ -228,6 +271,7 @@ export default function FlashcardsPage() {
     void load().catch(cause => setError(message(cause)))
   }
   if (selection && view !== 'deck') return <div className="cards-shell"><SiteHeader /><main className="cards-page" lang="de">
+    <Link to="/timetable">Zurück zu Heute</Link>{error && <p role="alert">{error}</p>}
     {view === 'learn' ? <LearningSession initial={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
       : view === 'history' ? <HistoryPanel state={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
       : view === 'exam' ? <ExamPanel state={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
@@ -235,6 +279,7 @@ export default function FlashcardsPage() {
   </main></div>
   return <div className="cards-shell"><SiteHeader /><main className="cards-page" lang="de">
     <header><p>Karteikarten 1.1</p><h1>Karteikarten</h1><p>Deine Stapel und Lernstände aus der iPhone-App.</p></header>
+    <Link to="/timetable">Zurück zu Heute</Link>
     <aside className="cards-warning"><strong>Lokal in diesem Browser</strong><p>Keine Kontozuordnung oder Synchronisierung. Bewahre dein mobiles Backup auf: Beim Löschen der Browserdaten gehen auch diese Karteikarten verloren.</p></aside>
     <button type="button" onClick={() => setCreating(!creating)}>Neuen Stapel erstellen</button>
     <button type="button" onClick={() => { void repository.exportWorkspace().then(source => {
