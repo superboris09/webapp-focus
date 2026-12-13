@@ -154,14 +154,15 @@ describe('Einbindung in die Focus-Navigation', () => {
     expect(render(createElement(ModulesPage))).toContain('Ohne Termin')
   })
 
-  it('zeigt Timetable im echten Dashboard als verfügbar und Notes weiterhin gesperrt', () => {
+  it('zeigt Timetable und die integrierten Notes im echten Dashboard als verfügbar', () => {
     vi.spyOn(reducedMotion, 'usePrefersReducedMotion').mockReturnValue(true)
     const html = render(createElement(App), '/dashboard')
     const timetable = html.match(/<button\b[^>]*id="feature-option-timetable"[^>]*>/)?.[0]
     const notes = html.match(/<button\b[^>]*id="feature-option-notes"[^>]*>/)?.[0]
     expect(timetable).toBeDefined()
     expect(timetable).not.toContain('aria-disabled="true"')
-    expect(notes).toContain('aria-disabled="true"')
+    expect(notes).toBeDefined()
+    expect(notes).not.toContain('aria-disabled="true"')
     expect(html).toContain('Open Timetable')
     expect(html).toContain('Open timer')
   })

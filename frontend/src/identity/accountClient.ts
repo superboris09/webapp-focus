@@ -4,8 +4,9 @@ import { loginErrors, signupErrors, type AccountInput } from './accountFields'
  * `submitting` means the field shape is acceptable and a request is in flight.
  * `authenticated` means the account service accepted the attempt and set a session.
  * `unavailable` means the service did not answer, so nothing was signed in or created.
+ * `limited` means the service asked the student to wait before trying again.
  */
-export type AccountState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'authenticated'
+export type AccountState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'authenticated' | 'limited'
 
 export type AccountResult = {
   state: AccountState
@@ -31,9 +32,19 @@ const LOGIN_REJECTED = 'The email or password does not match an account.'
 
 const SIGNUP_REJECTED = 'The account could not be created.'
 
+/** Shown when signup answered like a new account but did not open a session. It does not say whether the email is already in use. */
+export const SIGNUP_EXISTING = 'If you already have an account, log in. A new one was not opened.'
+
 const ACCOUNT_TIMEOUT_MS = 15_000
 
 export const idleAccount: AccountResult = { state: 'idle', errors: {}, message: '' }
+
+const LIMITED_FALLBACK = 'Too many attempts. Please try again later.'
+
+/** The existing form alert shows invalid, unavailable, and limited results. */
+export function showsAccountAlert(result: AccountResult): boolean {
+  return result.state === 'invalid' || result.state === 'unavailable' || result.state === 'limited'
+}
 
 export function assessLogin(email: string, password: string): AccountResult {
   const errors = loginErrors(email, password)
@@ -52,16 +63,25 @@ export function assessSignup(input: AccountInput): AccountResult {
  * httpOnly session cookie. The account service does not allow credentialed
  * cross-origin calls, so the browser must stay on the Vite proxy.
  */
-export function requestLogin(email: string, password: string): Promise<AccountResult> {
-  return postAccount(
-    '/api/login',
-    { email: email.trim(), password },
-    { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED },
-  )
+const STALE_SESSION = 'Sign in to continue.'
+
+/** A stale signed-out answer and an empty leftover draft do not block the next attempt. */
+export function assessLoginAttempt(email: string, password: string, _previous?: AccountResult): AccountResult {
+  return assessLogin(email, password)
 }
 
-export function requestSignup(input: AccountInput): Promise<AccountResult> {
-  return postAccount(
+export function requestLogin(email: string, password: string): Promise<AccountResult> {
+  const body = { email: email.trim(), password }
+  const copy = { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED }
+  return postAccount('/api/login', body, copy).then(async (result) => {
+    if (result.state !== 'invalid' || result.message !== STALE_SESSION) return result
+    await requestLogout()
+    return postAccount('/api/login', body, copy)
+  })
+}
+
+export async function requestSignup(input: AccountInput): Promise<AccountResult> {
+  const created = await postAccount(
     '/api/signup',
     {
       username: input.username.trim(),
@@ -70,9 +90,22 @@ export function requestSignup(input: AccountInput): Promise<AccountResult> {
     },
     { unavailable: SIGNUP_UNAVAILABLE, rejected: SIGNUP_REJECTED },
   )
+  if (created.state !== 'authenticated') return created
+  const session = await readAccountSession()
+  if (session.state === 'out') {
+    return { state: 'invalid', errors: {}, message: SIGNUP_EXISTING }
+  }
+  return created
 }
 
-export async function readCurrentStudent(): Promise<Student | null> {
+export type AccountSession =
+  | { state: 'in'; student: Student }
+  | { state: 'out' }
+  | { state: 'down' }
+  | { state: 'blank' }
+
+/** The signed-in person, a signed-out answer, a response that names nobody, or no answer. */
+export async function readAccountSession(): Promise<AccountSession> {
   try {
     const response = await fetch('/api/me', {
       method: 'GET',
@@ -80,14 +113,23 @@ export async function readCurrentStudent(): Promise<Student | null> {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
     })
-    if (!response.ok) return null
-    return await readStudent(response)
+    if (response.status === 401) return { state: 'out' }
+    if (!response.ok) return { state: 'down' }
+    const student = await readStudent(response)
+    if (!student) return { state: 'blank' }
+    return { state: 'in', student }
   } catch {
-    return null
+    return { state: 'down' }
   }
 }
 
-export async function requestLogout(): Promise<boolean> {
+export async function readCurrentStudent(): Promise<Student | null> {
+  const session = await readAccountSession()
+  return session.state === 'in' ? session.student : null
+}
+
+/** `server` is true when the account accepted the logout. A down service still finishes on this device. */
+export async function requestLogout(): Promise<{ server: boolean }> {
   try {
     const response = await fetch('/api/logout', {
       method: 'POST',
@@ -95,14 +137,16 @@ export async function requestLogout(): Promise<boolean> {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
     })
-    return response.ok
+    return { server: response.ok || response.status === 401 }
   } catch {
-    return false
+    return { server: false }
   }
 }
 
 export function reviseAccount(current: AccountResult, errors: Record<string, string>): AccountResult {
-  if (current.state === 'submitting' || current.state === 'authenticated') return current
+  if (current.state === 'submitting' || current.state === 'authenticated' || current.state === 'limited') {
+    return current
+  }
   if (current.state !== 'invalid' && current.state !== 'unavailable') return current
   if (Object.keys(errors).length === 0) return idleAccount
   return { state: 'invalid', errors, message: INVALID_MESSAGE }
@@ -134,6 +178,15 @@ async function postAccount(path: string, body: unknown, copy: FailureCopy): Prom
     const student = await readStudent(response)
     if (!student) return { state: 'unavailable', errors: {}, message: copy.unavailable }
     return { state: 'authenticated', errors: {}, message: '' }
+  }
+
+  if (response.status === 429) {
+    const failure = await readFailure(response)
+    return {
+      state: 'limited',
+      errors: {},
+      message: tooManyAttempts(response.headers.get('Retry-After'), failure.message),
+    }
   }
 
   if (response.status === 401) {
@@ -181,6 +234,23 @@ async function readBody(response: Response): Promise<unknown> {
   } catch {
     return undefined
   }
+}
+
+function tooManyAttempts(retryAfter: string | null, serverMessage: string): string {
+  const seconds = retryAfterSeconds(retryAfter)
+  if (seconds === null) return serverMessage || LIMITED_FALLBACK
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  const unit = minutes === 1 ? 'minute' : 'minutes'
+  return `Too many attempts. Please try again in ${minutes} ${unit}.`
+}
+
+function retryAfterSeconds(header: string | null): number | null {
+  if (header === null) return null
+  const text = header.trim()
+  if (!/^\d+$/.test(text)) return null
+  const seconds = Number(text)
+  if (!Number.isSafeInteger(seconds)) return null
+  return seconds
 }
 
 function fieldErrors(body: unknown): Record<string, string> {

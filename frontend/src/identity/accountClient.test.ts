@@ -1,9 +1,14 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import AccountSummary from './AccountSummary'
 import {
   INVALID_MESSAGE,
   LOGIN_UNAVAILABLE,
   SIGNUP_UNAVAILABLE,
   assessLogin,
+  assessLoginAttempt,
+  SIGNUP_EXISTING,
   assessSignup,
   idleAccount,
   readCurrentStudent,
@@ -11,6 +16,7 @@ import {
   requestLogout,
   requestSignup,
   reviseAccount,
+  showsAccountAlert,
 } from './accountClient'
 import type { AccountInput } from './accountFields'
 
@@ -24,10 +30,10 @@ const validSignup = (): AccountInput => ({
 
 const ada = { id: 'student-1', username: 'ada', email: 'a@b.c' }
 
-function jsonResponse(status: number, body: unknown): Response {
+function jsonResponse(status: number, body: unknown, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }
 
@@ -95,6 +101,24 @@ describe('account client', () => {
       credentials: 'include',
       body: JSON.stringify({ username: 'ada', email: 'Ada@Example.com', password: '  long-enough  ' }),
     }))
+  })
+
+  it('does not say an email is taken when signup does not open a session', async () => {
+    let calls = 0
+    mockFetch((url) => {
+      calls += 1
+      if (url === '/api/me') return jsonResponse(401, { error: 'unauthenticated', message: 'Sign in to continue.' })
+      return jsonResponse(201, ada)
+    })
+
+    const result = await requestSignup(validSignup())
+
+    expect(calls).toBe(2)
+    expect(result.state).toBe('invalid')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe(SIGNUP_EXISTING)
+    expect(result.message.toLowerCase()).not.toContain('already exists')
+    expect(result.message.toLowerCase()).not.toContain('email')
   })
 
   it('shows the login rejection and does not sign in on 401', async () => {
@@ -184,7 +208,7 @@ describe('account client', () => {
     })
 
     await expect(readCurrentStudent()).resolves.toEqual(ada)
-    await expect(requestLogout()).resolves.toBe(true)
+    await expect(requestLogout()).resolves.toEqual({ server: true })
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/me', expect.objectContaining({
       method: 'GET',
@@ -202,10 +226,34 @@ describe('account client', () => {
     await expect(readCurrentStudent()).resolves.toBeNull()
   })
 
-  it('reports logout failure when the service is down', async () => {
+  it('finishes logout on this device when the service is down', async () => {
     mockFetch(() => Promise.reject(new TypeError('network down')))
 
-    await expect(requestLogout()).resolves.toBe(false)
+    await expect(requestLogout()).resolves.toEqual({ server: false })
+  })
+
+  it('finishes logout on this device when the server keeps failing', async () => {
+    mockFetch(() => jsonResponse(500, { error: 'internal' }))
+
+    await expect(requestLogout()).resolves.toEqual({ server: false })
+  })
+
+  it('signs in after a stale signed-out response and ignores an empty draft', async () => {
+    let logins = 0
+    const fetchMock = mockFetch((url) => {
+      if (url === '/api/logout') return jsonResponse(200, { ok: true })
+      logins += 1
+      if (logins === 1) return jsonResponse(401, { error: 'unauthenticated', message: 'Sign in to continue.' })
+      return jsonResponse(200, ada)
+    })
+
+    const stale = { state: 'invalid' as const, errors: {}, message: 'Sign in to continue.' }
+    expect(assessLoginAttempt('', '', stale).state).toBe('invalid')
+    expect(assessLoginAttempt('a@b.c', 'long-enough', stale).state).toBe('submitting')
+
+    const result = await requestLogin('a@b.c', 'long-enough')
+    expect(result.state).toBe('authenticated')
+    expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
 
   it('updates field errors after an attempt and clears them when the shape is fixed', () => {
@@ -229,5 +277,62 @@ describe('account client', () => {
 
     const signedIn = { state: 'authenticated' as const, errors: {}, message: '' }
     expect(reviseAccount(signedIn, {})).toEqual(signedIn)
+  })
+
+  it('shows a wait message when login is rate limited', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: { email: 'should not be shown' },
+      message: 'Too many attempts. Please try again later.',
+    }, { 'Retry-After': '900' }))
+
+    const result = await requestLogin('a@b.c', 'long-enough')
+
+    expect(result.state).toBe('limited')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe('Too many attempts. Please try again in 15 minutes.')
+    expect(result.message).not.toBe(LOGIN_UNAVAILABLE)
+    expect(showsAccountAlert(result)).toBe(true)
+    expect(showsAccountAlert(idleAccount)).toBe(false)
+  })
+
+  it('shows a wait message when signup is rate limited', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again later.',
+    }, { 'Retry-After': '60' }))
+
+    const result = await requestSignup(validSignup())
+
+    expect(result.state).toBe('limited')
+    expect(result.errors).toEqual({})
+    expect(result.message).toBe('Too many attempts. Please try again in 1 minute.')
+    expect(result.message).not.toBe(SIGNUP_UNAVAILABLE)
+  })
+
+  it('keeps the wait message while the fields change and uses the server message without Retry-After', async () => {
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again in 2 minutes.',
+    }, { 'Retry-After': '120' }))
+    const fromHeader = await requestLogin('a@b.c', 'long-enough')
+    expect(fromHeader.message).toBe('Too many attempts. Please try again in 2 minutes.')
+    expect(reviseAccount(fromHeader, { email: 'Enter an email address.' })).toEqual(fromHeader)
+
+    mockFetch(() => jsonResponse(429, {
+      error: 'rate_limited',
+      errors: {},
+      message: 'Too many attempts. Please try again in 2 minutes.',
+    }))
+    const fromBody = await requestSignup(validSignup())
+    expect(fromBody.message).toBe('Too many attempts. Please try again in 2 minutes.')
+
+    const html = renderToStaticMarkup(createElement(AccountSummary, { result: fromHeader }))
+    expect(html).toContain('form-alert')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Too many attempts. Please try again in 2 minutes.')
+    expect(renderToStaticMarkup(createElement(AccountSummary, { result: idleAccount }))).toBe('')
   })
 })

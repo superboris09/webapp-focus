@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
-import { readCurrentStudent, requestLogout, type Student } from '../identity/accountClient'
+import { applyHeaderSession, completeLogout } from '../device'
+import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
 import { useTheme } from '../public/useTheme'
 
 function smoothstep(t: number) {
@@ -18,14 +19,15 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
   const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
+  const onNotes = pathname === '/notes' || pathname.startsWith('/notes/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
 
   useEffect(() => {
     let active = true
-    readCurrentStudent().then((next) => {
-      if (active) setStudent(next)
+    readAccountSession().then((session) => {
+      if (active) setStudent(applyHeaderSession(localStorage, session))
     })
     return () => {
       active = false
@@ -38,9 +40,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
     setLogoutBusy(true)
     setLogoutError(false)
     try {
-      const ok = await requestLogout()
-      if (ok) setStudent(null)
-      else setLogoutError(true)
+      await requestLogout()
+      completeLogout(localStorage)
+      setStudent(null)
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)
@@ -117,12 +119,17 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/flashcards" aria-current={pathname === '/flashcards' ? 'page' : undefined}>
           Karteikarten
         </Link>
+        <Link className="text-link" to="/notes" aria-current={onNotes ? 'page' : undefined}>
+          Notes
+        </Link>
         {student ? (
           <>
-            <span className="header-student">
-              <span className="sr-only">Signed in as </span>
-              {student.username}
-            </span>
+            {student.username ? (
+              <span className="header-student">
+                <span className="sr-only">Signed in as </span>
+                {student.username}
+              </span>
+            ) : null}
             <button type="button" className="button button-solid" onClick={onLogout} disabled={logoutBusy}>
               Log out
             </button>

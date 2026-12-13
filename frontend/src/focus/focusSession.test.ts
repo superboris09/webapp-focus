@@ -53,6 +53,24 @@ describe('focus session client', () => {
     }))
   })
 
+  it('sends a client id and capability on create and stop', async () => {
+    const credentials = {
+      id: '11111111-1111-4111-8111-111111111111',
+      capability: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ',
+    }
+    const fetchMock = mockFetch(() => jsonResponse(201, { id: credentials.id }))
+
+    await startFocusSession(15, undefined, 'work', credentials)
+    await stopFocusSession(credentials.id, undefined, credentials.capability)
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/focus-sessions', expect.objectContaining({
+      body: JSON.stringify({ durationSeconds: 15, mode: 'work', ...credentials }),
+      credentials: 'include',
+    }))
+    const stopInit = fetchMock.mock.calls[1]?.[1] as RequestInit
+    expect(new Headers(stopInit.headers).get('Focus-Capability')).toBe(credentials.capability)
+  })
+
   it('stops a session with the session cookie', async () => {
     const fetchMock = mockFetch(() => jsonResponse(200, { id: 'session-1', status: 'stopped', elapsedSeconds: 4 }))
 

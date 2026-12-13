@@ -1,2 +1,6 @@
 node_modules/
+# SQLite database, WAL sidecars, and the one-time focus-sessions.json import.
 backend/data/
+
+# Notes originals, thumb.png, and preview.pdf. Names are server UUIDs.
+backend/data/notes/

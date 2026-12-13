@@ -1,7 +1,7 @@
 // Real browser smoke test. Requires an installed Chromium browser; installs nothing.
 // Usage: node scripts/check-study-browser.mjs http://127.0.0.1:5181 [actual-plan.png]
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { chromium } from 'playwright-core'
 import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, basename, resolve } from 'node:path'
@@ -18,11 +18,10 @@ const binary = process.env.STUDY_TEST_BROWSER ?? [
 ].find(existsSync)
 if (!binary) throw new Error('No installed browser found. Set STUDY_TEST_BROWSER; no browser was installed.')
 const directory = mkdtempSync(join(tmpdir(), 'focus-study1.1-browser-'))
-const port = 19381
-const browser = spawn(binary, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', `--user-data-dir=${directory}`, `--remote-debugging-port=${port}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' })
-let ws
-let nextId = 0
-const pending = new Map()
+// Reuse the installed Playwright transport; native WebSocket/CDP hangs on Node 26.
+const browser = await chromium.launchPersistentContext(directory, { executablePath: binary, headless: true,
+  args: ['--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking'] })
+let cdp
 const requests = []
 const exceptions = []
 // Independent realistic fixture: six columns, wrapped names and separate CP rows.
@@ -43,12 +42,7 @@ async function waitFor(action, label, timeout = 30_000) {
   throw new Error(`Timed out: ${label}`)
 }
 function send(method, params = {}) {
-  const id = ++nextId
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)) }, 120_000)
-    pending.set(id, { resolve, reject, timeout })
-    ws.send(JSON.stringify({ id, method, params }))
-  })
+  return cdp.send(method, params)
 }
 async function evaluate(expression) {
   const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
@@ -72,21 +66,11 @@ async function setField(selector, value) {
   await evaluate(`(() => { const field = document.querySelector(${JSON.stringify(selector)}); if (!field) throw Error('Missing field'); const proto = field.tagName === 'SELECT' ? HTMLSelectElement.prototype : field.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(field, ${JSON.stringify(value)}); field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); })()`)
 }
 try {
-  await waitFor(async () => (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) })).ok, 'browser startup')
-  console.log('Browser: Chromium debugging endpoint ready')
-  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(3000) })).json()
-  ws = new WebSocket(tab.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }) })
-  ws.addEventListener('message', event => {
-    const item = JSON.parse(event.data)
-    if (item.id && pending.has(item.id)) {
-      const promise = pending.get(item.id); pending.delete(item.id); clearTimeout(promise.timeout)
-      if (item.error) promise.reject(new Error(JSON.stringify(item.error))); else promise.resolve(item.result)
-    }
-    if (item.method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true })
-    if (item.method === 'Network.requestWillBeSent') requests.push({ url: item.params.request.url, method: item.params.request.method })
-    if (item.method === 'Runtime.exceptionThrown') exceptions.push(item.params.exceptionDetails.text)
-  })
+  const page = await browser.newPage()
+  page.on('dialog', dialog => { void dialog.accept() })
+  cdp = await browser.newCDPSession(page)
+  cdp.on('Network.requestWillBeSent', event => requests.push({ url: event.request.url, method: event.request.method }))
+  cdp.on('Runtime.exceptionThrown', event => exceptions.push(event.exceptionDetails.text))
   await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable')
   await send('Page.navigate', { url: `${origin}/study` })
   console.log('Browser: opening study page')
@@ -286,13 +270,12 @@ try {
   assert.equal(requests.filter(r => /^https?:/.test(r.url) && !r.url.startsWith(origin + '/')).length, 0)
   console.log('Browser: catalog proposal/PO gate, 32 modules/158 CP + 2 groups, explicit matches, Focus links, idempotent reimport and original-semester persistence passed')
   console.log('All browser smoke checks passed (isolated temporary browser profile).')
+} catch (error) {
+  console.error('Organizer browser state:', await evaluate(`document.querySelector('.study-import')?.innerText`).catch(() => 'unavailable'))
+  console.error('Browser exceptions:', exceptions)
+  throw error
 } finally {
-  if (ws?.readyState === WebSocket.OPEN) {
-    try { await send('Browser.close') } catch { /* Browser.close can close the socket before acknowledgement. */ }
-    ws.close()
-  }
-  browser.kill()
-  for (const promise of pending.values()) { clearTimeout(promise.timeout); promise.reject(new Error('Browser closed')) }
+  await browser.close()
   // Only this script's verified temporary profile may be removed; never a user browser profile.
   if (dirname(directory) === tmpdir() && basename(directory).startsWith('focus-study1.1-browser-')) {
     await delay(500)

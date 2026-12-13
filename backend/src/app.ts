@@ -17,27 +17,70 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
 /**
  * Composition root for one modular monolith.
- * This file does not listen. src/main.ts starts the HTTP API in this same process.
+ * This file does not listen. src/main.ts opens the database and starts the HTTP API.
  *
  * Later, still inside this one process:
- * - managed Postgres
+ * - a Postgres driver behind the same repository interfaces
  * - one worker for AI and reminders
  *
  * Per-student data isolation is a rule of this process, not a second service.
- * Identity accounts are in memory in this process.
- * Focus sessions are a JSON file in this process, not a separate database.
- * A focus session started with a session cookie belongs to that student.
- * Anonymous timers stay unattached.
+ * Accounts, login sessions, focus sessions, note metadata, brain dump items, check-ins,
+ * weekly reflections, and transition-warning preferences are repositories.
+ * SQL stays in the storage adapters. A focus session started with a session cookie belongs
+ * to that student. Anonymous timers stay unattached.
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
-import { identity } from './identity/index.js'
-import { planning } from './planning/index.js'
+import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
+import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
+import { createCheckIn } from './check-in/index.js'
+import { createReflection } from './reflection/index.js'
+import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
+import { createTransitionWarnings } from './transition/index.js'
+import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
+import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
+import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
+import { createIdentity } from './identity/index.js'
+import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
+import { createNotes } from './notes/index.js'
+import { SqliteNoteRepository } from './notes/sqlite-repository.js'
+import { createPlanning } from './planning/index.js'
+import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
+import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository.js'
 import { publicSite } from './public/index.js'
+import type { SqlDatabase } from './storage/sql.js'
 
 /** Modules composed into the single application. */
-export const app = {
-  identity,
-  planning,
-  public: publicSite,
+export function createApp(db: SqlDatabase, options?: { now?: () => number }) {
+  const notes = createNotes(new SqliteNoteRepository(db))
+  const rateLimits = options?.now
+    ? createAuthRateLimiter(db, { now: options.now })
+    : createAuthRateLimiter(db)
+  return {
+    identity: {
+      name: 'identity' as const,
+      implemented: true as const,
+      ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db), rateLimits),
+    },
+    planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
+    public: publicSite,
+    notes,
+    checkIn: createCheckIn(new SqliteCheckInRepository(db)),
+    reflection: createReflection(new SqliteReflectionRepository(db)),
+    transitionWarnings: createTransitionWarnings(new SqliteTransitionRepository(db)),
+    brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
+      save(studentId, text) {
+        return saveThoughtAsNote(
+          (ownerId, headers, stream) => notes.uploadDocuments(ownerId, headers, stream),
+          studentId,
+          text,
+        )
+      },
+      async remove(studentId, documentId) {
+        await notes.deleteDocument(studentId, documentId)
+      },
+    }),
+  }
 }
+
+export type App = ReturnType<typeof createApp>

@@ -1,19 +1,26 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
-import { app } from '../app.js'
+import type { App } from '../app.js'
 import { IdentityError } from '../identity/index.js'
+import { clientAddress } from './client-address.js'
+import { requestIsSecure } from './request-security.js'
+import { applySecurityHeaders } from './security-headers.js'
 import {
   FocusSessionError,
   MAX_DURATION_SECONDS,
   MIN_DURATION_SECONDS,
   isFocusSessionMode,
+  type FocusSessionContext,
   type FocusSessionMode,
 } from '../planning/index.js'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173'
+/** JSON bodies only. Multipart note uploads use their own reader. */
 const MAX_BODY_BYTES = 16 * 1024
+const CAPABILITY_HEADER = 'focus-capability'
 
 const STOP_PATH = /^\/api\/focus-sessions\/([^/]+)\/stop$/
+const CONTINUE_PATH = /^\/api\/focus-sessions\/([^/]+)\/continue$/
 const SESSION_PATH = /^\/api\/focus-sessions\/([^/]+)$/
 
 class BodyError extends Error {
@@ -26,24 +33,32 @@ class BodyError extends Error {
 /**
  * JSON HTTP API in the same process as the modules.
  * Account sessions are an httpOnly cookie resolved by identity.
- * Focus sessions are the planning module's on-disk JSON file.
+ * Focus sessions are the planning module's repository.
  * The browser calls these routes through the Vite dev proxy, so the
  * session cookie is same-origin. CORS does not allow credentials.
  */
-export function startHttpServer(): Server {
+export function startHttpServer(application: App, options?: { trustProxyHops?: number }): Server {
+  const trustProxyHops = options?.trustProxyHops ?? 0
   return createServer((req, res) => {
-    void dispatch(req, res).catch((error: unknown) => {
+    void dispatch(application, req, res, trustProxyHops).catch((error: unknown) => {
       console.error('request failed', error)
       if (res.headersSent) {
         res.end()
         return
       }
+      applySecurityHeaders((name, value) => res.setHeader(name, value))
       sendJson(res, 500, { error: 'internal' })
     })
   })
 }
 
-async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function dispatch(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+  trustProxyHops: number,
+): Promise<void> {
+  applySecurityHeaders((name, value) => res.setHeader(name, value))
   if (req.method === 'OPTIONS') {
     req.resume()
     writeCors(res)
@@ -70,13 +85,13 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
   }
 
   if (pathname === '/api/signup' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/me') {
-    await dispatchAccount(pathname, req, res)
+    await dispatchAccount(application, pathname, req, res, trustProxyHops)
     return
   }
 
   if (pathname === '/api/focus-sessions') {
     if (req.method === 'GET') {
-      listSessions(req, res)
+      listSessions(application, req, res)
       return
     }
     if (req.method !== 'POST') {
@@ -84,23 +99,41 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    await createSession(req, res)
+    await createSession(application, req, res)
     return
   }
 
   const stopMatch = STOP_PATH.exec(pathname)
   if (stopMatch) {
-    req.resume()
     if (req.method !== 'POST') {
+      req.resume()
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
     const id = decodeId(stopMatch[1])
     if (id === null) {
+      req.resume()
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    stopSession(id, req, res)
+    await stopSession(application, id, req, res)
+    return
+  }
+
+  const continueMatch = CONTINUE_PATH.exec(pathname)
+  if (continueMatch) {
+    if (req.method !== 'POST') {
+      req.resume()
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const id = decodeId(continueMatch[1])
+    if (id === null) {
+      req.resume()
+      sendJson(res, 400, { error: 'invalid_path' })
+      return
+    }
+    await continueSession(application, id, req, res)
     return
   }
 
@@ -116,7 +149,57 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
       sendJson(res, 400, { error: 'invalid_path' })
       return
     }
-    readSession(id, req, res)
+    readSession(application, id, req, res)
+    return
+  }
+
+  if (pathname === '/api/transition-warnings') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.transitionWarnings.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/weekly-reflection') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.reflection.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/check-ins') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.checkIn.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/brain-dump' || pathname.startsWith('/api/brain-dump/')) {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.brainDump.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname.startsWith('/api/share/n/')) {
+    await application.notes.handlePublicShare(req, res, sendJson, sendBytes)
+    return
+  }
+
+  if (pathname === '/api/notes/study-week' || pathname === '/api/notes/study-sessions/heartbeat') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.planning.handleStudyRequest(req, res, studentId, async (documentId) => {
+      const document = await application.notes.getDocument(studentId, documentId)
+      return document !== null
+    }, sendJson)
+    return
+  }
+
+  if (pathname.startsWith('/api/notes/')) {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.notes.handleRequest(req, res, studentId, sendJson, sendBytes)
     return
   }
 
@@ -124,10 +207,29 @@ async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void
   sendJson(res, 404, { error: 'not_found' })
 }
 
+async function authenticatedStudent(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<string | null> {
+  try {
+    return application.identity.requireStudent(cookieHeader(req)).id
+  } catch (error) {
+    req.resume()
+    if (error instanceof IdentityError && error.code === 'unauthenticated') {
+      sendJson(res, 401, { error: 'unauthenticated', message: error.message })
+      return null
+    }
+    throw error
+  }
+}
+
 async function dispatchAccount(
+  application: App,
   pathname: string,
   req: IncomingMessage,
   res: ServerResponse,
+  trustProxyHops: number,
 ): Promise<void> {
   if (pathname === '/api/me') {
     req.resume()
@@ -136,7 +238,7 @@ async function dispatchAccount(
       return
     }
     try {
-      sendJson(res, 200, app.identity.requireStudent(cookieHeader(req)))
+      sendJson(res, 200, application.identity.requireStudent(cookieHeader(req)))
     } catch (error) {
       writeIdentityError(res, error)
     }
@@ -149,8 +251,8 @@ async function dispatchAccount(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    app.identity.logout(cookieHeader(req))
-    sendJson(res, 200, { ok: true }, app.identity.clearSessionCookie())
+    application.identity.logout(cookieHeader(req))
+    sendJson(res, 200, { ok: true }, application.identity.clearSessionCookie(requestIsSecure(req, trustProxyHops)))
     return
   }
 
@@ -160,26 +262,31 @@ async function dispatchAccount(
     return
   }
 
-  const body = await readAccountBody(req, res)
+  const body = await readAccountBody(application, req, res)
   if (body === undefined) return
 
   try {
+    const client = { ip: clientAddress(req, trustProxyHops), secure: requestIsSecure(req, trustProxyHops) }
     const result =
       pathname === '/api/signup'
-        ? await app.identity.signup(body, cookieHeader(req))
-        : await app.identity.login(body, cookieHeader(req))
+        ? await application.identity.signup(body, cookieHeader(req), client)
+        : await application.identity.login(body, cookieHeader(req), client)
     sendJson(res, pathname === '/api/signup' ? 201 : 200, result.student, result.setCookie)
   } catch (error) {
     writeIdentityError(res, error)
   }
 }
 
-async function readAccountBody(req: IncomingMessage, res: ServerResponse): Promise<unknown> {
+async function readAccountBody(
+  application: App,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<unknown> {
   try {
     return await readJson(req)
   } catch (error) {
     if (error instanceof BodyError) {
-      writeIdentityError(res, app.identity.malformedAccountRequest())
+      writeIdentityError(res, application.identity.malformedAccountRequest())
       return undefined
     }
     throw error
@@ -188,6 +295,9 @@ async function readAccountBody(req: IncomingMessage, res: ServerResponse): Promi
 
 function writeIdentityError(res: ServerResponse, error: unknown): void {
   if (!(error instanceof IdentityError)) throw error
+  if (error.retryAfterSeconds !== null) {
+    res.setHeader('Retry-After', String(error.retryAfterSeconds))
+  }
   sendJson(res, error.status, {
     error: error.code,
     errors: error.errors,
@@ -195,8 +305,8 @@ function writeIdentityError(res: ServerResponse, error: unknown): void {
   })
 }
 
-function callerStudentId(req: IncomingMessage): string | null {
-  return app.identity.currentStudent(cookieHeader(req))?.id ?? null
+function callerStudentId(application: App, req: IncomingMessage): string | null {
+  return application.identity.currentStudent(cookieHeader(req))?.id ?? null
 }
 
 function cookieHeader(req: IncomingMessage): string | undefined {
@@ -204,7 +314,7 @@ function cookieHeader(req: IncomingMessage): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-async function createSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function createSession(application: App, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let body: unknown
   try {
     body = await readJson(req)
@@ -223,47 +333,100 @@ async function createSession(req: IncomingMessage, res: ServerResponse): Promise
   }
 
   try {
-    const session = app.planning.startFocusSession(created.durationSeconds, {
-      studentId: callerStudentId(req),
+    const context: FocusSessionContext = {
+      studentId: callerStudentId(application, req),
       mode: created.mode,
-    })
+    }
+    if (created.id !== undefined && created.capability !== undefined) {
+      context.id = created.id
+      context.capability = created.capability
+    }
+    const session = application.planning.startFocusSession(created.durationSeconds, context)
     sendJson(res, 201, session)
   } catch (error) {
-    if (error instanceof FocusSessionError && (error.code === 'invalid_duration' || error.code === 'invalid_mode')) {
-      sendJson(res, 400, { error: 'invalid_body' })
-      return
-    }
-    throw error
+    writeSessionError(res, error)
   }
 }
 
-function listSessions(req: IncomingMessage, res: ServerResponse): void {
+function listSessions(application: App, req: IncomingMessage, res: ServerResponse): void {
   req.resume()
   const range = readRange(req)
   if (range === null) {
     sendJson(res, 400, { error: 'invalid_query' })
     return
   }
-  const studentId = callerStudentId(req)
+  const studentId = callerStudentId(application, req)
   if (studentId === null) {
     sendJson(res, 200, { sessions: [] })
     return
   }
-  sendJson(res, 200, { sessions: app.planning.listFocusSessions(range, studentId) })
+  sendJson(res, 200, { sessions: application.planning.listFocusSessions(range, studentId) })
 }
 
-function stopSession(id: string, req: IncomingMessage, res: ServerResponse): void {
+function sessionContext(application: App, req: IncomingMessage): FocusSessionContext {
+  const context: FocusSessionContext = { studentId: callerStudentId(application, req) }
+  const capability = readCapability(req)
+  if (capability !== undefined) context.capability = capability
+  return context
+}
+
+async function stopSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
   try {
-    const stopped = app.planning.endFocusSession(id, { studentId: callerStudentId(req) })
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const leftAt = readLeftAt(body)
+    if (leftAt) context.leftAt = leftAt
+    const generation = readResumeGeneration(body)
+    if (generation !== undefined) context.resumeGeneration = generation
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
+    const stopped = application.planning.endFocusSession(id, context)
     sendJson(res, 200, stopped)
   } catch (error) {
     writeSessionError(res, error)
   }
 }
 
-function readSession(id: string, req: IncomingMessage, res: ServerResponse): void {
+async function continueSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let body: unknown = null
   try {
-    const session = app.planning.getFocusSession(id, { studentId: callerStudentId(req) })
+    body = await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      sendJson(res, 400, { error: 'invalid_body' })
+      return
+    }
+    throw error
+  }
+  try {
+    const context = sessionContext(application, req)
+    const claimed = readClaimedDuration(body)
+    if (claimed !== undefined) context.durationSeconds = claimed
+    const pageId = readPageId(body, 'pageId')
+    if (pageId) context.pageId = pageId
+    const previousPageId = readPageId(body, 'previousPageId')
+    if (previousPageId) context.previousPageId = previousPageId
+    const session = application.planning.continueFocusSession(id, context)
+    sendJson(res, 200, session)
+  } catch (error) {
+    writeSessionError(res, error)
+  }
+}
+
+function readSession(application: App, id: string, req: IncomingMessage, res: ServerResponse): void {
+  try {
+    const session = application.planning.getFocusSession(id, sessionContext(application, req))
     sendJson(res, 200, session)
   } catch (error) {
     writeSessionError(res, error)
@@ -278,16 +441,79 @@ function writeSessionError(res: ServerResponse, error: unknown): void {
     sendJson(res, 404, { error: 'not_found' })
     return
   }
+  if (error.code === 'cancelled' || error.code === 'already_stopped') {
+    sendJson(res, 409, { error: error.code })
+    return
+  }
+  if (error.code === 'over_capacity' || error.code === 'rate_limited') {
+    res.setHeader('Retry-After', '1')
+    sendJson(res, 429, { error: error.code })
+    return
+  }
   sendJson(res, 400, { error: 'invalid_body' })
 }
 
-function readCreate(body: unknown): { durationSeconds: number; mode: FocusSessionMode } | null {
+function readCreate(
+  body: unknown,
+): { durationSeconds: number; mode: FocusSessionMode; id?: string; capability?: string } | null {
   const durationSeconds = readDuration(body)
   if (durationSeconds === null || body === null || typeof body !== 'object' || Array.isArray(body)) return null
-  if (!Object.hasOwn(body, 'mode')) return { durationSeconds, mode: 'work' }
-  const mode = (body as { mode: unknown }).mode
-  if (!isFocusSessionMode(mode)) return null
-  return { durationSeconds, mode }
+  const record = body as Record<string, unknown>
+  let mode: FocusSessionMode = 'work'
+  if (Object.hasOwn(record, 'mode')) {
+    if (!isFocusSessionMode(record.mode)) return null
+    mode = record.mode
+  }
+  const hasId = Object.hasOwn(record, 'id')
+  const hasCapability = Object.hasOwn(record, 'capability')
+  if (hasId !== hasCapability) return null
+  if (!hasId) return { durationSeconds, mode }
+  if (typeof record.id !== 'string' || typeof record.capability !== 'string') return null
+  return { durationSeconds, mode, id: record.id, capability: record.capability }
+}
+
+function readCapability(req: IncomingMessage): string | undefined {
+  const value = req.headers[CAPABILITY_HEADER]
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (trimmed.length === 0 || trimmed.length > 256) return undefined
+  return trimmed
+}
+
+function readPageId(body: unknown, key: 'pageId' | 'previousPageId'): string | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, key)) return undefined
+  const value = (body as Record<string, unknown>)[key]
+  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+    return undefined
+  }
+  return value
+}
+
+function readResumeGeneration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'resumeGeneration')) return undefined
+  const value = (body as { resumeGeneration: unknown }).resumeGeneration
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined
+  return value
+}
+
+function readLeftAt(body: unknown): Date | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'leftAt')) return undefined
+  const value = (body as { leftAt: unknown }).leftAt
+  if (typeof value !== 'string') return undefined
+  const parsed = Date.parse(value)
+  if (!Number.isFinite(parsed)) return undefined
+  return new Date(parsed)
+}
+
+function readClaimedDuration(body: unknown): number | undefined {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return undefined
+  if (!Object.hasOwn(body, 'durationSeconds')) return undefined
+  const value = (body as { durationSeconds: unknown }).durationSeconds
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  return value
 }
 
 function readDuration(body: unknown): number | null {
@@ -322,7 +548,7 @@ function readRange(req: IncomingMessage): 'week' | 'month' | null {
   return null
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
+function readJson(req: IncomingMessage, options?: { allowEmpty?: boolean }): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
@@ -349,6 +575,10 @@ function readJson(req: IncomingMessage): Promise<unknown> {
       failed = true
       const raw = Buffer.concat(chunks).toString('utf8').trim()
       if (raw.length === 0) {
+        if (options?.allowEmpty) {
+          resolve(null)
+          return
+        }
         reject(new BodyError('empty'))
         return
       }
@@ -390,8 +620,19 @@ function decodeId(raw: string | undefined): string | null {
 
 function writeCors(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Focus-Capability')
+}
+
+function sendBytes(res: ServerResponse, status: number, bytes: Buffer, headers: Record<string, string>): void {
+  writeCors(res)
+  res.writeHead(status, {
+    ...headers,
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+    'Content-Length': bytes.length,
+  })
+  res.end(bytes)
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string): void {

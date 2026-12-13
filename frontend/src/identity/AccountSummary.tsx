@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
-import type { AccountResult } from './accountClient'
+import { showsAccountAlert, type AccountResult } from './accountClient'
 
 export default function AccountSummary({ result }: { result: AccountResult }) {
   const ref = useRef<HTMLParagraphElement>(null)
-  const visible = result.state === 'invalid' || result.state === 'unavailable'
+  const visible = showsAccountAlert(result)
 
   useEffect(() => {
     if (!visible) return
