@@ -44,7 +44,7 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
       'A short look at the week. You can say what went well, what was hard, and one small thing to try next. The page also gathers focus time, brain dump, and check-ins from that week.',
     alt: 'A weekly reflection with short demo answers filled in: what went well, what was hard, and what to try next.',
   },
-  timetable: { summary: SOON, alt: null },
+  timetable: { summary: 'Plan your week, review learning blocks and progress, and start linked flashcard decks. Your calendar changes only when you confirm a plan.', alt: null },
   quiz: { summary: SOON, alt: null },
   chat: { summary: SOON, alt: null },
 }

@@ -1,13 +1,15 @@
-# Checks for pull requests into boris, pushes to boris, and manual runs.
+# Checks for both integration branches and manual runs.
 name: CI
 
 on:
   pull_request:
     branches:
       - boris
+      - batu
   push:
     branches:
       - boris
+      - batu
   workflow_dispatch:
 
 permissions:

@@ -39,7 +39,8 @@ describe('homepage feature copy', () => {
       } else {
         expect(menu?.available).toBe(true)
         expect(feature.href).toBe(menu?.href)
-        expect(feature.alt && feature.alt.length > 20).toBe(true)
+        if (feature.id !== 'timetable') expect(feature.alt && feature.alt.length > 20).toBe(true)
+        else expect(feature.summary).toContain('flashcard')
         expect(feature.summary.toLowerCase()).not.toContain('not built')
         if (feature.id === 'notes') {
           expect(feature.summary).toContain('Word')

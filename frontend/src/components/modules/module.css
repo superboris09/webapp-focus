@@ -1,0 +1,26 @@
+.module-area .module-actions, .module-area .module-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.module-area .module-toolbar { margin-block: 1.5rem; }
+.module-area .module-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.module-area .module-card { padding: 1.25rem; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 0.5rem; }
+.module-area .module-card h2 { margin-top: 0; overflow-wrap: anywhere; }
+.module-area button, .module-area .module-button { display: inline-block; padding: 0.65rem 1rem; border: 1px solid var(--ink); border-radius: 0.35rem; font: inherit; color: var(--paper-raised); background: var(--ink); cursor: pointer; text-decoration: none; }
+.module-area button:disabled { opacity: 0.6; cursor: wait; }
+.module-area .module-error { padding: 1rem; border: 2px solid var(--clay); margin: 1rem 0; }
+.module-area .module-field-error { color: var(--clay); }
+.module-area .module-form { max-width: 40rem; }
+.module-area fieldset { display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 1rem; min-width: 0; border: 1px solid var(--line); }
+.module-area label { margin-top: 0.5rem; font-weight: 600; }
+.module-area input, .module-area select { width: 100%; min-width: 0; padding: 0.65rem; border: 1px solid var(--ink-soft); border-radius: 0.25rem; font: inherit; color: var(--ink); background: var(--paper-raised); }
+.module-area input[aria-invalid='true'], .module-area select[aria-invalid='true'] { border: 2px solid var(--clay); }
+.module-area fieldset button { margin-top: 1rem; }
+.module-area .module-details dt { font-weight: 600; }
+.module-area .module-details dd { margin: 0.25rem 0 1rem; }
+.module-area :is(a, button, input, select):focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+.module-area .module-delete-button { background: transparent; color: var(--clay); border-color: var(--clay); }
+.module-area .module-delete-button:hover:not(:disabled) { background: var(--clay-wash); }
+.module-area .module-delete { max-width: 100%; }
+.module-area .module-delete p { max-width: 32rem; overflow-wrap: anywhere; }
+
+.module-area .module-extra { margin-block: .75rem; }
+.module-area .module-extra > :is(label, input, select) { display: block; width: 100%; margin-block: .5rem; }
+.module-area .module-extra summary, .module-area .learning-goal-options summary { min-height: 44px; padding-block: .5rem; cursor: pointer; overflow-wrap: anywhere; }

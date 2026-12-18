@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { readDatabaseConfig } from './config.js'
 
@@ -17,7 +20,8 @@ describe('database config', () => {
       '/var/app.db',
     )
     assert.equal(readDatabaseConfig({ DATABASE_URL: 'sqlite:///var/lib/app.db' }, fallback).filename, '/var/lib/app.db')
-    assert.equal(readDatabaseConfig({ DATABASE_URL: 'file:///var/lib/app.db' }, fallback).filename, '/var/lib/app.db')
+    const filePath = join(tmpdir(), 'focus-config-test', 'app.db')
+    assert.equal(readDatabaseConfig({ DATABASE_URL: pathToFileURL(filePath).href }, fallback).filename, filePath)
     assert.equal(readDatabaseConfig({ DATABASE_URL: 'data/app.db' }, fallback).filename, 'data/app.db')
   })
 

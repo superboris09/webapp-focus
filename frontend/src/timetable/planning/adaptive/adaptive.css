@@ -1,0 +1,6 @@
+.timetable-page .adaptive-panel { border-left: 3px solid var(--moss); padding-left: 1rem; }
+.timetable-page .adaptive-changes { padding-left: 1.5rem; }
+.timetable-page .adaptive-changes > li { padding: 1rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.timetable-page .adaptive-panel summary { cursor: pointer; padding-block: .75rem; }
+.timetable-page .adaptive-panel h2:focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
+@media (max-width: 50rem) { .timetable-page .adaptive-panel .module-actions { align-items: stretch; flex-direction: column; } }

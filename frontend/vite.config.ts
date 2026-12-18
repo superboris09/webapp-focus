@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { ocrAssets } from './ocrAssets'
 import { DOCUMENT_CSP_META, DOCUMENT_SECURITY_HEADERS } from './src/securityHeaders.ts'
 
 function documentSecurity(): Plugin {
@@ -16,7 +17,19 @@ function documentSecurity(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), documentSecurity()],
+  plugins: [react(), ocrAssets(), documentSecurity()],
+  build: {
+    manifest: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const path = id.replaceAll('\\', '/')
+          if (/\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(path)) return 'react-vendor'
+          if (/\/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(path)) return 'motion-vendor'
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

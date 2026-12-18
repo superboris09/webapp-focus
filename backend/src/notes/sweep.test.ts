@@ -109,7 +109,7 @@ describe('orphan sweep', () => {
     const outside = await mkdtemp(join(tmpdir(), 'focus-notes-outside-'))
     roots.push(outside)
     await writeFile(join(outside, 'secret.txt'), 'secret')
-    await symlink(outside, join(root, LINKED))
+    await symlink(outside, join(root, LINKED), process.platform === 'win32' ? 'junction' : 'dir')
 
     await assert.rejects(() => removeDocumentDir(root, '..', KEPT), PathSafetyError)
     await assert.rejects(

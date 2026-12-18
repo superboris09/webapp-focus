@@ -1,6 +1,6 @@
 # webapp-focus
 
-A focus timer with student accounts. The frontend is a Vite app. The backend is a TypeScript Node ESM process that listens on `127.0.0.1:3001`.
+Focus combines a browser-local timetable, study organizer and FSRS flashcards with a focus timer, accounts, Notes, Brain Dump, check-ins and weekly reflection. Existing local learning data is not automatically assigned to an account. The frontend is a Vite app. The backend is a TypeScript Node ESM process that listens on `127.0.0.1:3001`.
 
 ## Node.js
 
@@ -8,11 +8,11 @@ A focus timer with student accounts. The frontend is a Vite app. The backend is 
 
 `backend/package.json` requires Node `>=24.22.3`. That is the 24.x build from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases), which updates the bundled SQLite to 3.54.1. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
 
-`backend/.npmrc` and `frontend/.npmrc` set `min-release-age=7`. npm 11.10 and newer then install a version only when it has been published for more than 7 days.
+`backend/.npmrc` and `frontend/.npmrc` set `min-release-age=7`. npm 11.10 and newer then install a version only when it has been published for more than 7 days. The frontend exempts only the existing, exactly pinned `fflate 0.8.4` used by batu's importers; upgrades must be reviewed rather than bypassing the policy.
 
 ## Checks
 
-GitHub Actions runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) when a pull request targets `boris`, when commits are pushed to `boris`, and when someone starts the workflow from the Actions tab.
+GitHub Actions runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) for pull requests and pushes on `boris` and `batu`, and for manual runs.
 
 On a pull request, each row is one check. Green means it passed. Red means it failed: open the row and read the log before merging. A cancelled row means a newer commit started a fresh run, so read the newest one.
 
@@ -27,6 +27,10 @@ On a pull request, each row is one check. Green means it passed. Red means it fa
 npm downloads are cached from both `backend/package-lock.json` and `frontend/package-lock.json`. After these checks have run once, the repository settings can require them before a merge into `boris`.
 
 ## Backend setup
+
+Frontend checks: run `npm test` and `npm run build` in `frontend/`. With `npm run preview -- --port 4173` running, `npm run test:merge:browser` checks all feature routes and account changes against its own temporary SQLite/Notes backend. `npm run test:merge:ocr:browser` checks actual local OCR under the production CSP. Both use isolated browser profiles. Flashcard regression scripts remain available as `test:flashcards:*:browser`.
+
+Timer history and Notes viewer statistics remain separate from confirmed Timetable learning allocations. Flashcard ratings do not generate learning minutes. Backend tests redirect Notes files and legacy JSON imports to temporary test directories.
 
 ```sh
 cd backend
@@ -48,6 +52,9 @@ The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET 
 | `SQLITE_PATH` | Filesystem path of the SQLite database. Overrides `DATABASE_URL`. Relative paths are resolved from the process working directory. |
 | `DATABASE_URL` | Used when `SQLITE_PATH` is unset. A plain path, a `file:` URL, or a `sqlite:` URL such as `sqlite:///var/lib/app.db`. A `postgres:` URL is rejected while the driver is sqlite. |
 | `TRUST_PROXY` | How many reverse proxies sit in front of the app. Unset or `0` uses the connection address and ignores `X-Forwarded-For` and `X-Forwarded-Proto`. `1` trusts one proxy and uses the client address and the HTTPS flag that proxy added. |
+| `NOTES_ROOT` | Optional directory for Notes files. Tests use a temporary directory, never real uploads. |
+| `NOTES_ORPHAN_SWEEP` | Startup cleanup is disabled by default. Set `1` only after verifying that the database and Notes directory belong together. |
+| `FOCUS_SESSION_FILE` | Optional path for the legacy timer JSON import. Isolated tests set a temporary path. A successful import archives the source as `.imported`. |
 
 When neither path is set, the file is `backend/data/app.db`. `backend/data/` is gitignored, so the database, its WAL sidecars, and the imported JSON file stay out of git.
 

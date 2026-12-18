@@ -114,7 +114,7 @@ describe('preview pipeline', () => {
     assert.equal(doc?.previewSource, 'libreoffice')
     assert.equal(doc?.previewPdfAvailable, true)
     assert.equal(doc?.pageCount, 2)
-    assert.equal(calls.some((call) => call.endsWith('/original.docx')), true)
+    assert.equal(calls.some((call) => call.endsWith(join('', 'original.docx'))), true)
     assert.equal(calls.some((call) => call.includes('lecture')), false)
     assert.equal((await readInside(join(root, STUDENT_A, id), 'preview.pdf'))?.subarray(0, 5).toString(), '%PDF-')
 

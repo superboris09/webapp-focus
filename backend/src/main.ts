@@ -28,8 +28,9 @@ async function main(): Promise<void> {
   }
 
   const application = createApp(db)
-  // Probe LibreOffice and sweep orphan note folders before accepting requests.
-  await application.notes.prepare()
+  // Probe preview tools. A first start after integration must not delete existing note files.
+  // Operators may explicitly enable the orphan sweep once database/file ownership is verified.
+  await application.notes.prepare({ ...process.env, NOTES_ORPHAN_SWEEP: process.env.NOTES_ORPHAN_SWEEP ?? '0' })
 
   const server = startHttpServer(application, { trustProxyHops })
   server.on('error', (error) => {

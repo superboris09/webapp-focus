@@ -1,6 +1,7 @@
 export const POMODORO_HREF = '/timer'
 export const POMODORO_TITLE = 'Pomodoro'
 export const POMODORO_ACTION = 'Open timer'
+export const TIMETABLE_HREF = '/timetable'
 export const PERFORMANCE_HREF = '/performance'
 export const PERFORMANCE_TITLE = 'Performance'
 
@@ -14,8 +15,8 @@ export type FeatureOption = {
 /** Frontend-only select list. Locked rows stay visible and never navigate. */
 export const FEATURE_MENU: FeatureOption[] = [
   { id: 'pomodoro', label: POMODORO_TITLE, available: true, href: POMODORO_HREF },
+  { id: 'timetable', label: 'Timetable', available: true, href: TIMETABLE_HREF },
   { id: 'performance', label: PERFORMANCE_TITLE, available: true, href: PERFORMANCE_HREF },
-  { id: 'timetable', label: 'Timetable', available: false, href: '' },
   { id: 'notes', label: 'Notes', available: true, href: '/notes' },
   { id: 'brain-dump', label: 'Brain dump', available: true, href: '/brain-dump' },
   { id: 'check-in', label: 'Check-in', available: true, href: '/check-in' },
@@ -25,6 +26,10 @@ export const FEATURE_MENU: FeatureOption[] = [
 ]
 
 export const INITIAL_FEATURE_ID = FEATURE_MENU[0].id
+
+export function featureAction(item: FeatureOption): string {
+  return item.id === 'pomodoro' ? POMODORO_ACTION : `Open ${item.label}`
+}
 
 export type FeatureInput = { type: 'hover'; id: string } | { type: 'key'; key: string }
 

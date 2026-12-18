@@ -12,6 +12,8 @@ import {
   applyFeatureInput,
   heroPan,
   puppySchedule,
+  featureAction,
+  TIMETABLE_HREF,
 } from './dashboardHub'
 
 describe('dashboard access', () => {
@@ -41,11 +43,21 @@ describe('dashboard access', () => {
 })
 
 describe('feature menu', () => {
+  it('opens Timetable with Enter or Space and names its screenreader action', () => {
+    const timetable = FEATURE_MENU.find(item => item.id === 'timetable')!
+    for (const key of ['Enter', ' ']) {
+      expect(applyFeatureInput('timetable', { type: 'key', key })).toEqual({
+        focusId: 'timetable', navigateTo: '/timetable', soon: false,
+      })
+    }
+    expect(featureAction(timetable)).toBe('Open Timetable')
+    expect(featureAction(FEATURE_MENU[0])).toBe('Open timer')
+  })
   it('lists Pomodoro first, unlocks Notes, and keeps the other features locked', () => {
     expect(FEATURE_MENU.map((item) => item.id)).toEqual([
       'pomodoro',
-      'performance',
       'timetable',
+      'performance',
       'notes',
       'brain-dump',
       'check-in',
@@ -55,8 +67,8 @@ describe('feature menu', () => {
     ])
     expect(FEATURE_MENU.map((item) => item.label)).toEqual([
       'Pomodoro',
-      'Performance',
       'Timetable',
+      'Performance',
       'Notes',
       'Brain dump',
       'Check-in',
@@ -70,7 +82,8 @@ describe('feature menu', () => {
       available: true,
       href: POMODORO_HREF,
     })
-    expect(FEATURE_MENU[1]).toEqual({
+    expect(FEATURE_MENU.find(item => item.id === 'timetable')).toEqual({ id: 'timetable', label: 'Timetable', available: true, href: TIMETABLE_HREF })
+    expect(FEATURE_MENU[2]).toEqual({
       id: 'performance',
       label: PERFORMANCE_TITLE,
       available: true,
@@ -115,7 +128,7 @@ describe('feature menu', () => {
       navigateTo: '/reflection',
       soon: false,
     })
-    const locked = ['timetable', 'quiz', 'chat']
+    const locked = ['quiz', 'chat']
     expect(
       FEATURE_MENU.filter((item) => locked.includes(item.id)).every((item) => !item.available && item.href === ''),
     ).toBe(true)
@@ -123,9 +136,9 @@ describe('feature menu', () => {
   })
 
   it('moves focus with the arrow keys and wraps at the ends', () => {
-    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('performance')
-    expect(applyFeatureInput('performance', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
-    expect(applyFeatureInput('notes', { type: 'key', key: 'ArrowUp' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
+    expect(applyFeatureInput('timetable', { type: 'key', key: 'ArrowDown' }).focusId).toBe('performance')
+    expect(applyFeatureInput('notes', { type: 'key', key: 'ArrowUp' }).focusId).toBe('performance')
     expect(applyFeatureInput('chat', { type: 'key', key: 'ArrowDown' })).toEqual({
       focusId: 'pomodoro',
       navigateTo: null,
