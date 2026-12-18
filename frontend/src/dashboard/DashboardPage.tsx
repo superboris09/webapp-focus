@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ownerForSave } from '../device/owner'
@@ -11,13 +11,11 @@ import FeatureGuide from '../public/FeatureGuide'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import '../reflection/reflection.css'
-import PuppyCompanion from './PuppyCompanion'
 import {
   FEATURE_MENU,
   INITIAL_FEATURE_ID,
   featureAction,
   applyFeatureInput,
-  heroPan,
   type FeatureResult,
 } from './dashboardHub'
 
@@ -29,9 +27,7 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState('')
   const [nudge, setNudge] = useState<NudgeDecision | null>(null)
   const [nudgeNote, setNudgeNote] = useState('')
-  const [look, setLook] = useState(0)
   const optionRefs = useRef(new Map<string, HTMLButtonElement>())
-  const eyeRef = useRef<SVGCircleElement>(null)
   const noticeTimer = useRef<number | null>(null)
 
   useEffect(() => {
@@ -71,22 +67,6 @@ export default function DashboardPage() {
     [],
   )
 
-  useLayoutEffect(() => {
-    const measure = () => {
-      const row = optionRefs.current.get(focusId)
-      const eye = eyeRef.current
-      if (!row || !eye) return
-      const rowBox = row.getBoundingClientRect()
-      const eyeBox = eye.getBoundingClientRect()
-      const delta = rowBox.top + rowBox.height / 2 - (eyeBox.top + eyeBox.height / 2)
-      const next = Math.max(-20, Math.min(22, delta / 7))
-      setLook((current) => (Math.abs(current - next) < 0.4 ? current : next))
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [focusId])
-
   const announceSoon = (id: string) => {
     const label = FEATURE_MENU.find((item) => item.id === id)?.label ?? 'This feature'
     setNotice('')
@@ -124,13 +104,6 @@ export default function DashboardPage() {
           Use the up and down arrow keys to move. Enter opens the selected feature. Locked features are coming later.
         </p>
         <div className="select-stage">
-          <PuppyCompanion
-            focusId={focusId}
-            look={look}
-            reduced={reduced}
-            pan={heroPan(focusId, reduced)}
-            eyeRef={eyeRef}
-          />
           <div className="select-lockup">
             <p className="select-kicker">A paper hour</p>
             <h1 className="select-title">Focus</h1>
