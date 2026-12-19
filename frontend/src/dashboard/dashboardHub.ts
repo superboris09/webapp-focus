@@ -69,31 +69,6 @@ export function heroPan(
   return { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y }
 }
 
-/**
- * The same shift as heroPan, traced from the first row to the last.
- * A landing page can follow scroll with this. Reduced motion stays framed.
- */
-export function heroPanAlong(
-  unit: number,
-  reduced: boolean,
-  menu: readonly FeatureOption[] = FEATURE_MENU,
-): { x: number; y: number } {
-  if (reduced || menu.length === 0) return { x: 0, y: 0 }
-  const start = heroPan(menu[0].id, false, menu)
-  const end = heroPan(menu[menu.length - 1].id, false, menu)
-  const t = Math.min(1, Math.max(0, unit))
-  if (!Number.isFinite(t)) return start
-  const x = Math.round(start.x + (end.x - start.x) * t)
-  const y = Math.round(start.y + (end.y - start.y) * t)
-  return { x: x === 0 ? 0 : x, y: y === 0 ? 0 : y }
-}
-
-/** Head tilt that matches a heroPan y, in the same range the menu rows use. */
-export function heroLook(panY: number, reduced: boolean): number {
-  if (reduced) return 0
-  return Math.max(-20, Math.min(22, Math.round(-panY * (20 / 24))))
-}
-
 export function applyFeatureInput(
   focusId: string,
   input: FeatureInput,

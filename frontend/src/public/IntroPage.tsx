@@ -1,10 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { useMotionValueEvent, useScroll } from 'framer-motion'
+import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import PuppyCompanion from '../dashboard/PuppyCompanion'
-import { heroLook, heroPanAlong } from '../dashboard/dashboardHub'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import FeatureGuide from './FeatureGuide'
 import IntroEffectsBoundary from './IntroEffectsBoundary'
 import PinnedWeek from './PinnedWeek'
 import SplitScrollText from './SplitScrollText'
@@ -36,7 +35,6 @@ export default function IntroPage() {
   const shadeRef = useRef<HTMLDivElement>(null)
   const stepsRef = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
-  const [pan, setPan] = useState(() => heroPanAlong(0, reduced))
   const { theme } = useTheme()
   const night = theme === 'dark'
   const [shadeReady, setShadeReady] = useState(false)
@@ -50,15 +48,6 @@ export default function IntroPage() {
     target: stepsRef,
     offset: ['start end', 'start 0.35'],
   })
-
-  useMotionValueEvent(openingProgress, 'change', (unit) => {
-    const next = heroPanAlong(unit, reduced)
-    setPan((current) => (current.x === next.x && current.y === next.y ? current : next))
-  })
-
-  useEffect(() => {
-    setPan(heroPanAlong(openingProgress.get(), reduced))
-  }, [openingProgress, reduced])
 
   useEffect(() => {
     if (reduced) return
@@ -95,9 +84,6 @@ export default function IntroPage() {
       </IntroEffectsBoundary>
       <main>
         <section className="opening" ref={openingRef}>
-          <div className="home-hero">
-            <PuppyCompanion focusId="home" look={heroLook(pan.y, reduced)} reduced={reduced} pan={pan} />
-          </div>
           <p className="kicker">Study week</p>
           <SplitScrollText
             as="h1"
@@ -136,6 +122,8 @@ export default function IntroPage() {
             ))}
           </ol>
         </section>
+
+        <FeatureGuide />
       </main>
       <SiteFooter />
     </>

@@ -742,34 +742,6 @@ html.timer-night .day-hard .day-minutes {
   pointer-events: none;
 }
 
-/* Same portrait, sitting in the open right side of the landing hero. */
-.opening > .home-hero {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  right: -8%;
-  bottom: 0;
-  width: min(42%, 26rem);
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.home-hero .select-hero {
-  inset: 0;
-  width: auto;
-}
-
-@media (max-width: 800px) {
-  .opening > .home-hero {
-    top: auto;
-    right: -6%;
-    bottom: 0;
-    width: 70%;
-    height: 46%;
-    overflow: hidden;
-  }
-}
-
 .puppy,
 .puppy svg {
   width: 100%;

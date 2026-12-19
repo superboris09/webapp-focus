@@ -10,9 +10,7 @@ import {
   POMODORO_HREF,
   POMODORO_TITLE,
   applyFeatureInput,
-  heroLook,
   heroPan,
-  heroPanAlong,
   puppySchedule,
   featureAction,
   TIMETABLE_HREF,
@@ -224,16 +222,5 @@ describe('feature menu', () => {
     ).toEqual({ x: 0, y: 0 })
     expect(heroPan('performance', false).y).toBeLessThan(heroPan('pomodoro', false).y)
     expect(heroPan('chat', true)).toEqual({ x: 0, y: 0 })
-  })
-
-  it('traces the same shift from the first row to the last, and holds still when reduced', () => {
-    expect(heroPanAlong(0, false)).toEqual(heroPan('pomodoro', false))
-    expect(heroPanAlong(1, false)).toEqual(heroPan('chat', false))
-    expect(heroPanAlong(0.5, false)).toEqual({ x: 0, y: 0 })
-    expect(heroPanAlong(0, true)).toEqual({ x: 0, y: 0 })
-    expect(heroPanAlong(Number.NaN, false)).toEqual(heroPan('pomodoro', false))
-    expect(heroLook(heroPan('pomodoro', false).y, false)).toBeLessThan(0)
-    expect(heroLook(heroPan('chat', false).y, false)).toBeGreaterThan(0)
-    expect(heroLook(24, true)).toBe(0)
   })
 })
