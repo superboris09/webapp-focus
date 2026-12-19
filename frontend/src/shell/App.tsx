@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
-import BrainDumpPage from '../brain-dump/BrainDumpPage'
-import CheckInPage from '../check-in/CheckInPage'
-import ReflectionPage from '../reflection/ReflectionPage'
-import QuickCapture from '../brain-dump/QuickCapture'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import DemoLayout from '../components/demo/DemoLayout'
+import ModulesPage from '../pages/demo/ModulesPage'
+import ModuleDetailPage from '../pages/demo/ModuleDetailPage'
+import ModuleEditorPage from '../pages/demo/ModuleEditorPage'
 import DashboardPage from '../dashboard/DashboardPage'
 import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
@@ -12,13 +12,29 @@ import SignupPage from '../identity/SignupPage'
 import NotesPage from '../notes/NotesPage'
 import SharePage from '../notes/SharePage'
 import ContactPage from '../public/ContactPage'
-import IntroPage from '../public/IntroPage'
 import TermsPage from '../public/TermsPage'
 import { FocusTimerProvider } from '../focus/FocusTimerProvider'
 import { TransitionProvider } from '../transition/TransitionLayer'
 import { documentTitle } from './documentTitle'
 import NotFoundPage from './NotFoundPage'
 import { useScrollRestoration } from './useScrollRestoration'
+import { ModuleProvider } from '../modules/ModuleProvider'
+import { timetableModuleNavigation } from '../modules/moduleNavigation'
+import TimetableLayout from '../timetable/TimetableLayout'
+import TimetablePage from '../timetable/TimetablePage'
+import TodayPage from '../timetable/TodayPage'
+import ProgressPage from '../timetable/ProgressPage'
+import TimetableWorkspace from '../timetable/planning/TimetableWorkspace'
+import PlanningSettingsPage from '../timetable/planning/PlanningSettingsPage'
+import StudyPage from '../study/StudyPage'
+import BrainDumpPage from '../brain-dump/BrainDumpPage'
+import CheckInPage from '../check-in/CheckInPage'
+import ReflectionPage from '../reflection/ReflectionPage'
+import QuickCapture from '../brain-dump/QuickCapture'
+
+// Load the presentation page and its animation dependencies only on the home route.
+const IntroPage = lazy(() => import('../public/IntroPage'))
+const FlashcardsPage = lazy(() => import('../flashcards/FlashcardsPage'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -39,32 +55,55 @@ export default function App() {
   }, [])
 
   return (
+    <ModuleProvider>
     <FocusTimerProvider>
-      <TransitionProvider>
-        <div id="app-content">
-        <Routes>
-          <Route path="/" element={<IntroPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/brain-dump" element={<BrainDumpPage />} />
-          <Route path="/check-in" element={<CheckInPage />} />
-          <Route path="/reflection" element={<ReflectionPage />} />
-          <Route path="/check-in/insights" element={<CheckInPage view="insights" />} />
-          <Route path="/performance" element={<PerformancePage />} />
-          <Route path="/timer" element={<TimerPage />} />
-          <Route path="/focus" element={<TimerPage />} />
-          <Route path="/notes" element={<NotesPage />}>
-            <Route path="d/:documentId" element={null} />
-          </Route>
-          <Route path="/share/n/:token" element={<SharePage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-        </div>
-        <QuickCapture />
-      </TransitionProvider>
+    <TransitionProvider>
+    <div id="app-content">
+      <Routes>
+        <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/brain-dump" element={<BrainDumpPage />} />
+        <Route path="/check-in" element={<CheckInPage />} />
+        <Route path="/check-in/insights" element={<CheckInPage view="insights" />} />
+        <Route path="/reflection" element={<ReflectionPage />} />
+        <Route path="/performance" element={<PerformancePage />} />
+        <Route path="/notes" element={<NotesPage />}>
+          <Route path="d/:documentId" element={null} />
+        </Route>
+        <Route path="/share/n/:token" element={<SharePage />} />
+        <Route path="/study" element={<StudyPage />} />
+        <Route path="/flashcards" element={<Suspense fallback={<main className="route-loading" role="status">Karteikarten werden geladen …</main>}><FlashcardsPage /></Suspense>} />
+        <Route path="/timer" element={<TimerPage />} />
+        <Route path="/focus" element={<TimerPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/timetable" element={<TimetableLayout />}>
+          <Route index element={<TodayPage />} />
+          <Route path="calendar" element={<TimetableWorkspace />} />
+          <Route path="progress" element={<ProgressPage />} />
+          <Route path="modules" element={<TimetablePage />} />
+          <Route path="settings" element={<PlanningSettingsPage />} />
+          <Route path="modules/new" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage navigation={timetableModuleNavigation} />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage navigation={timetableModuleNavigation} />} />
+          <Route path="*" element={<Navigate to="/timetable" replace />} />
+        </Route>
+        <Route path="/demo" element={<DemoLayout />}>
+          <Route index element={<Navigate to="modules" replace />} />
+          <Route path="modules" element={<ModulesPage />} />
+          <Route path="modules/new" element={<ModuleEditorPage />} />
+          <Route path="modules/:moduleId" element={<ModuleDetailPage />} />
+          <Route path="modules/:moduleId/edit" element={<ModuleEditorPage />} />
+          <Route path="*" element={<Navigate to="/demo/modules" replace />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </div>
+    <QuickCapture />
+    </TransitionProvider>
     </FocusTimerProvider>
+    </ModuleProvider>
   )
 }

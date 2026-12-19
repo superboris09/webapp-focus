@@ -18,6 +18,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const dark = theme === 'dark'
   const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
+  const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
   const onNotes = pathname === '/notes' || pathname.startsWith('/notes/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
@@ -108,6 +109,15 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         </Link>
         <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
           Timer
+        </Link>
+        <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
+          Timetable
+        </Link>
+        <Link className="text-link" to="/study" aria-current={pathname === '/study' ? 'page' : undefined}>
+          Studium
+        </Link>
+        <Link className="text-link" to="/flashcards" aria-current={pathname === '/flashcards' ? 'page' : undefined}>
+          Karteikarten
         </Link>
         <Link className="text-link" to="/notes" aria-current={onNotes ? 'page' : undefined}>
           Notes

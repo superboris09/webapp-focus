@@ -1,0 +1,550 @@
+{
+  "referenceCommit": "453029ac5359989c98989357027764548c8eb771",
+  "files": [
+    {
+      "path": "global.css",
+      "bytes": 429,
+      "sha256": "3d65b4b82fe8112cd874d5058bb78b94743d2679958a421191802f4239cedf56"
+    },
+    {
+      "path": "anki/anki.test.ts",
+      "bytes": 16819,
+      "sha256": "b5309aa1de1143aea8134f3e814382d211562d69ef87735b336e939ab3d391f9"
+    },
+    {
+      "path": "anki/html.ts",
+      "bytes": 8688,
+      "sha256": "e6a69c4046beca6cd6ce40d0a9232e404aa4e7d25e4b4d52de2d33c7a206246d"
+    },
+    {
+      "path": "anki/images.ts",
+      "bytes": 1414,
+      "sha256": "3be46f7e88ad3ef49d0e8fa27f1163a16e9bbc17506d7acd4bd0c59558529387"
+    },
+    {
+      "path": "anki/open-collection.ts",
+      "bytes": 1403,
+      "sha256": "ccbceacface61a9637e0c37bc758137652bc727efceb648f9485c765f97779de"
+    },
+    {
+      "path": "anki/package.ts",
+      "bytes": 13669,
+      "sha256": "95d7eb8d77c33ec4729c740215836e7e77b2138528c5afabef42d715a27665a2"
+    },
+    {
+      "path": "anki/zip.ts",
+      "bytes": 4884,
+      "sha256": "42802d87b3c8a2bced9097766f71337e92a27541ab5a906052e8c619eabc3eac"
+    },
+    {
+      "path": "app/_layout.tsx",
+      "bytes": 844,
+      "sha256": "11fe7b7dda83f368a1bcc6b6ab17c6a73970b023b4b4cd1072c59ea26ea37a56"
+    },
+    {
+      "path": "backup/backup.test.ts",
+      "bytes": 4916,
+      "sha256": "dfaaed3e16c581e50de4ee1310d38b1886518f72da032ed913035710016c843f"
+    },
+    {
+      "path": "backup/base64.ts",
+      "bytes": 1572,
+      "sha256": "5635c0c12da96597e4d9103c15cbc0ccb969bb19dce6e11cbb93a79a872f0c0a"
+    },
+    {
+      "path": "backup/device-media.ts",
+      "bytes": 5235,
+      "sha256": "9b9502810f7ce186aadec0c0f4f111e653ac532ae08bc4f7b25ba700e38c5fa8"
+    },
+    {
+      "path": "backup/model.ts",
+      "bytes": 9563,
+      "sha256": "345f5bba6f02a61d6fdbbdebc551eaa219e784f6878bbce3e6e05114127cae65"
+    },
+    {
+      "path": "backup/parse-backup.ts",
+      "bytes": 21118,
+      "sha256": "c75724de34fc1fe0a38a7fc3b5e91ff9eaa864751a2018bc34fd1275f49364ba"
+    },
+    {
+      "path": "backup/restore-flow.ts",
+      "bytes": 2128,
+      "sha256": "6980224c3c4a1786d2c8d802ebeaabff40b88e624f8c3c0cbc502fec665747b6"
+    },
+    {
+      "path": "backup/restore-media.ts",
+      "bytes": 2853,
+      "sha256": "48371de80c494f196fb4f784237d5bb4074f9248b7454c52e112b3c0f0e6e1ae"
+    },
+    {
+      "path": "backup/restore.test.ts",
+      "bytes": 18152,
+      "sha256": "d8bacea6663548f021731f25d51fb9845566614ef26e8dcefc5f38c35c27f9d7"
+    },
+    {
+      "path": "backup/restore.ts",
+      "bytes": 19901,
+      "sha256": "835bdce965f7ba56d7af087190e2a13ab28fc0625287780746a51d0ca0abb1a6"
+    },
+    {
+      "path": "backup/share-backup.ts",
+      "bytes": 634,
+      "sha256": "613153a60491b986337796c4d9ef793b5f4d446ff08d1a8cd2999c766757c25e"
+    },
+    {
+      "path": "components/animated-icon.module.css",
+      "bytes": 143,
+      "sha256": "a70d5b1b0561336e53541e4fcca0431fa9e3671fc29dd232a44d546ff488423c"
+    },
+    {
+      "path": "components/animated-icon.tsx",
+      "bytes": 3426,
+      "sha256": "53772b1cfee876e9e79be0456fc6a4500b76a88e12990c63b3cc96d9ba9842b5"
+    },
+    {
+      "path": "components/animated-icon.web.tsx",
+      "bytes": 2366,
+      "sha256": "d99b902d487bb7a0c6357b201cc5c5fda1fd1a482e6edea3d896324e949712d2"
+    },
+    {
+      "path": "components/app-tabs.tsx",
+      "bytes": 1071,
+      "sha256": "b87c61efb40fc24a5adb0d8189bc2303e914b0ef8660d7e0dd43b66ad2ec6a27"
+    },
+    {
+      "path": "components/app-tabs.web.tsx",
+      "bytes": 3321,
+      "sha256": "365fb0660e310b48311ff1eb95134fd6ad2732a93e89d97f1dcd5ee45cfce24c"
+    },
+    {
+      "path": "components/card-content.tsx",
+      "bytes": 3692,
+      "sha256": "aa9e87d0bd9f242bd78a56a73e57e766b459dd193c2a543e8d1a552976a0f0b1"
+    },
+    {
+      "path": "components/card-form-modal.tsx",
+      "bytes": 12088,
+      "sha256": "7818743a835aa46d03b0490b02d8879e0d5f6fda049341fe14e3b399d527003d"
+    },
+    {
+      "path": "components/card-image-view.tsx",
+      "bytes": 4622,
+      "sha256": "205543dc52af35987667e9cfa04d60967524f016af35e8cdc23ed2256ab6f6af"
+    },
+    {
+      "path": "components/card-image-zoom.ts",
+      "bytes": 355,
+      "sha256": "f1ac093f16e02b9b07cec251c7c16936ad981fbfff40698f43e6fe169ecc8b0b"
+    },
+    {
+      "path": "components/card-list-item.tsx",
+      "bytes": 3045,
+      "sha256": "02cc3845bf4b79b9df34040641d0606682654cfd9d99978cae49a3458ef11af0"
+    },
+    {
+      "path": "components/confirm-sheet.tsx",
+      "bytes": 3552,
+      "sha256": "b05046cc2caece1698fe6373079afb2554914c6606c37183451ac1301440796a"
+    },
+    {
+      "path": "components/create-deck-modal.tsx",
+      "bytes": 7442,
+      "sha256": "bc51c5e2b86aeab418969336c68da850ab4c3d86f8d959cdfd455c8bb76b547a"
+    },
+    {
+      "path": "components/deck-actions-modal.tsx",
+      "bytes": 7227,
+      "sha256": "5248ea081bd770908ed0db277f3d6677bce3dccd65211fcb780634f83eb6bf0b"
+    },
+    {
+      "path": "components/deck-plan-modal.tsx",
+      "bytes": 20612,
+      "sha256": "5717e47c890e5e30d5f92239fe32b419382bafbda054828c46368cada21ef1ec"
+    },
+    {
+      "path": "components/deck-progress-card.tsx",
+      "bytes": 9030,
+      "sha256": "ad5122326d67aad7604c22a535b88dc37af2d9a51452b8b1cb5647a88b23e0af"
+    },
+    {
+      "path": "components/duplicate-report-modal.tsx",
+      "bytes": 10210,
+      "sha256": "1c0d61c9eb98aa6cbc6b6ef953260658bd2043b88d807440fc90c80285e36b53"
+    },
+    {
+      "path": "components/external-link.tsx",
+      "bytes": 794,
+      "sha256": "2838582e2dc21877652b710d4aee5f4ba5a795b17fcf63bd7ac9c25a749c8c26"
+    },
+    {
+      "path": "components/hint-row.tsx",
+      "bytes": 900,
+      "sha256": "2b5b1bbd4da6d9946e9a267587d7d6279059b0fab01dfeca144cd8cc3653a099"
+    },
+    {
+      "path": "components/import-modal.tsx",
+      "bytes": 33665,
+      "sha256": "fd7be83a2c0ee3ec6b73a817ea11bf0bf14e9a9b319723f5fb2c243f61ec126d"
+    },
+    {
+      "path": "components/keyboard-done.tsx",
+      "bytes": 1733,
+      "sha256": "479a08c6c3bcd04df8bd87ab3d176bdb6e41f3c8a919084b924752dec743a0d9"
+    },
+    {
+      "path": "components/keyboard-inset.test.ts",
+      "bytes": 7910,
+      "sha256": "b4a7cc43d163af7b51ae07795bb18d56a548ee711e6fd14be128a098dec478ba"
+    },
+    {
+      "path": "components/keyboard-inset.ts",
+      "bytes": 13339,
+      "sha256": "bea2726bdf97534041759bc00668c74e73ebe2b85b25182ecf217c288cbf48fc"
+    },
+    {
+      "path": "components/progress-bar.tsx",
+      "bytes": 935,
+      "sha256": "aa15c0103baa6d46287a8db6ddd1528e33b89574ae02f55e37f7ea7ab6579c00"
+    },
+    {
+      "path": "components/rename-deck-modal.tsx",
+      "bytes": 5692,
+      "sha256": "2d3f9f7799b2ace1d958ba62dc96cf78ef907312ecc7c8febb8c66b855954b17"
+    },
+    {
+      "path": "components/restore-modal.tsx",
+      "bytes": 10507,
+      "sha256": "120c1c609478ec3a0df663ae532fde1b116272cebc37a85aec4584cef73b9de4"
+    },
+    {
+      "path": "components/study-answer-field.tsx",
+      "bytes": 8380,
+      "sha256": "85fc5f93116db535e6b6e0606f791220254c731afdc51fb2d039c63efd42765b"
+    },
+    {
+      "path": "components/study-history-panel.tsx",
+      "bytes": 7053,
+      "sha256": "136c3514a3e2fb076613d939a256b89fac447c129c3d0a67ca0abec8a2338c99"
+    },
+    {
+      "path": "components/study-rating-bar.tsx",
+      "bytes": 1617,
+      "sha256": "4e492aa66bf6125669c00d1660505cc63f2d6e6c8955566b7f9642bc90ee7ac5"
+    },
+    {
+      "path": "components/study-scope-picker.tsx",
+      "bytes": 2938,
+      "sha256": "7c22653f8af837164598aeb7093de34effaabd50a0d2e07ad51e82f4ca81e9d1"
+    },
+    {
+      "path": "components/study-summary.tsx",
+      "bytes": 2252,
+      "sha256": "3fe9c7681eff33cf449fce30fe4a1aef742d4373292eb20712f6899ed933e33e"
+    },
+    {
+      "path": "components/themed-text.tsx",
+      "bytes": 1657,
+      "sha256": "a8ff3da42cfc9fc19b6d74927b34d8227637db658d32ed2c8c2a3ddd580b5237"
+    },
+    {
+      "path": "components/themed-view.tsx",
+      "bytes": 496,
+      "sha256": "e13930b2f4dfd4dab093d1a86c1586825a97d56e895ba8cb9c89233e654138c9"
+    },
+    {
+      "path": "components/web-badge.tsx",
+      "bytes": 1018,
+      "sha256": "0af7715337e070c7c476202c8dd77f2fd6a3514255ace1ead9f832ccc8351a7f"
+    },
+    {
+      "path": "constants/theme.ts",
+      "bytes": 1712,
+      "sha256": "3c9f55911cb588d9f0dde8f4e24166bccdc43430ddb11e7b44fdb22ddad7c077"
+    },
+    {
+      "path": "db/card-images.ts",
+      "bytes": 1001,
+      "sha256": "5c1554b0ca294ac95fde00caf12b31ac5caa0b37eac774a06643358b216ba5df"
+    },
+    {
+      "path": "db/cards.ts",
+      "bytes": 4537,
+      "sha256": "509461f5f825d3a43cfebeb3bf15dcbf8b6d78ca5f56d8ec121b9b06a3ad0332"
+    },
+    {
+      "path": "db/deck-settings-sql.ts",
+      "bytes": 2583,
+      "sha256": "2cc18002d7d48f4fa4a169a957837e36eec632ed49fde7c1ce6242579b013750"
+    },
+    {
+      "path": "db/decks.ts",
+      "bytes": 9133,
+      "sha256": "04584c45debdbabd69375862e4baef5daa99f64e36b9255d693a640415431946"
+    },
+    {
+      "path": "db/duplicate-report.ts",
+      "bytes": 3143,
+      "sha256": "8f93d5b2f09e5b4deb0a47a168a0605fadc690e600e5097f016c8eac45477333"
+    },
+    {
+      "path": "db/export-backup.ts",
+      "bytes": 8242,
+      "sha256": "9c9edfc93b0a91ef52f3b43e4db1562da97fcc6792ee5a8929eed7b803e96a21"
+    },
+    {
+      "path": "db/follow-up-sql.ts",
+      "bytes": 206,
+      "sha256": "2607c56ac80c5abd19152e60353f28a187cf86531816fa1bc63a85e9fa343d90"
+    },
+    {
+      "path": "db/import-anki.ts",
+      "bytes": 5550,
+      "sha256": "69025340b921088801d9f84193036d7099e8594f5cd84ded57f33e036a4ff7b0"
+    },
+    {
+      "path": "db/import-cards.ts",
+      "bytes": 4124,
+      "sha256": "8e44d26e2641b38782cacc9cc9c4fdd117b1bbafc75a0a7ee5becac3e305fd79"
+    },
+    {
+      "path": "db/insights.ts",
+      "bytes": 4541,
+      "sha256": "378226cb8959e7fe1dc2046828e1517e2e6a73f0d74d7688d92bf3733792c226"
+    },
+    {
+      "path": "db/media-sql.ts",
+      "bytes": 696,
+      "sha256": "e7da059b0e0b68e1631ae7f9e7684112963b1b3e1c5d503589dcef555dc533b4"
+    },
+    {
+      "path": "db/media-store.ts",
+      "bytes": 1437,
+      "sha256": "4644a8f0cdd77a6adeecdb01d7b1996139e73a999e22318742d39c38d7354324"
+    },
+    {
+      "path": "db/reviews.ts",
+      "bytes": 533,
+      "sha256": "e5d0e11804fd4b7ea7b2f602c19812cabc8ed2935ab45b29e4f44d755ea0a845"
+    },
+    {
+      "path": "db/schedules.ts",
+      "bytes": 8409,
+      "sha256": "45d28cb70631d14aba89cbbb7299609261499b479d5eb77c9edcf8b1955a7609"
+    },
+    {
+      "path": "db/settings-map.ts",
+      "bytes": 2916,
+      "sha256": "d39f723f0d195885d63fc6b83de52c1c903d80f85dca37e8abdaa92ac43a2a6b"
+    },
+    {
+      "path": "db/settings.ts",
+      "bytes": 1465,
+      "sha256": "a9f63a1bdab1a71f5fd77b0e97ed16ee44c254399f1bf1cc80c4ff00afbc554d"
+    },
+    {
+      "path": "db/study-sessions-sql.ts",
+      "bytes": 923,
+      "sha256": "6b6cf026ca2d1633629713fafb281ce92cd7e0f084da0792810c5779620da653"
+    },
+    {
+      "path": "db/study-sessions.ts",
+      "bytes": 5318,
+      "sha256": "e1803fb30c19381b59fc39dc27ba2e31ba7b4dfe9376f8f74092d60bcfa54431"
+    },
+    {
+      "path": "exam/session.test.ts",
+      "bytes": 2353,
+      "sha256": "6f6e874fadd07aa24158699e8a017e04219a30c091f15c3d6996dd3b2fb939cd"
+    },
+    {
+      "path": "exam/session.ts",
+      "bytes": 2870,
+      "sha256": "5d1846c4daeee912f68f3e6665d52eddee17979bdc6948ea4b5483d4f2f9d5aa"
+    },
+    {
+      "path": "fsrs/day.ts",
+      "bytes": 901,
+      "sha256": "8799ce26b67d30d2c54d7991099ab57d193c2f57243a40cdbbed96c91d180dae"
+    },
+    {
+      "path": "fsrs/follow-up.test.ts",
+      "bytes": 17776,
+      "sha256": "6df6f63f9646ab7ddef65587acff50e08f79a0763ac28a749b34ce131d93b446"
+    },
+    {
+      "path": "fsrs/follow-up.ts",
+      "bytes": 2544,
+      "sha256": "7db46cdef5ad91ff016bfcf12b2979486ca2d03e62a8e633d53431c2a4c7cd0c"
+    },
+    {
+      "path": "fsrs/queue.ts",
+      "bytes": 1446,
+      "sha256": "27473b3afc7c12038311cd025342363dde8d36a9eada4607f7a33b4bc0c29349"
+    },
+    {
+      "path": "fsrs/scheduler.ts",
+      "bytes": 4107,
+      "sha256": "b490dd3a835e791014e09f57f9fc06b2988cc2c5ab087f7f42a3605e52902ab3"
+    },
+    {
+      "path": "fsrs/settings.ts",
+      "bytes": 629,
+      "sha256": "6575e6a32113ee24b301ae7ce9a894a8486c2144a29d10989dd39294469aeffb"
+    },
+    {
+      "path": "hooks/use-color-scheme.ts",
+      "bytes": 47,
+      "sha256": "33beb965500ae5fdfe5c8699805a6be94c8c126a751fbe2ed7bcae87df394882"
+    },
+    {
+      "path": "hooks/use-color-scheme.web.ts",
+      "bytes": 480,
+      "sha256": "84f19b5c1a8e941ab9868d2e83f6e61db11d3d9bf4fa91fac979bcd0fdc8019b"
+    },
+    {
+      "path": "hooks/use-theme.ts",
+      "bytes": 361,
+      "sha256": "36bad08c42b9fe4617c5bc7ecdb2de2890145b31896349d0db8495cbfd0c7394"
+    },
+    {
+      "path": "import/analyze.ts",
+      "bytes": 2691,
+      "sha256": "57be627a17a0ced14f9df0d123226dccf4288f2903c73c3c4203856e7c386d1b"
+    },
+    {
+      "path": "import/delimited.ts",
+      "bytes": 5821,
+      "sha256": "1ab0ebb9af2b07418bc0e2e1c55689da89e36f1c332c9679e44c6c7d254ac785"
+    },
+    {
+      "path": "import/duplicate-report.test.ts",
+      "bytes": 12520,
+      "sha256": "3cbaef7b637cac6c6c393710e799c51b6ef2c939a440f311357864d0abc586c3"
+    },
+    {
+      "path": "import/duplicate-report.ts",
+      "bytes": 4153,
+      "sha256": "b21555d25c59e3ae4a269db0ce28a3e6b8370426c57993b75b3a9f960954e312"
+    },
+    {
+      "path": "import/duplicates.test.ts",
+      "bytes": 3512,
+      "sha256": "1b019e0b9309b0bfe48187d67bc634923627aaa8346ac2d4f5bee43b2d9eba6d"
+    },
+    {
+      "path": "import/duplicates.ts",
+      "bytes": 5537,
+      "sha256": "3e226b891f3186ac82055a744c974eb0751ed35e73ee28ea2f1982c1c88b2502"
+    },
+    {
+      "path": "import/import.test.ts",
+      "bytes": 14985,
+      "sha256": "fd2775100bf6d839382783fc33f0816081c528c71655f6131eff5550ec818635"
+    },
+    {
+      "path": "import/target.test.ts",
+      "bytes": 3710,
+      "sha256": "9580cdb6171bf2fc945f203b8ab02a8626672a922b5d54cc2b39148dff95baef"
+    },
+    {
+      "path": "import/target.ts",
+      "bytes": 3035,
+      "sha256": "291e302c72e22fba6e1481f1081c572e3c0b5638129f0c23baca197f7e88d4c6"
+    },
+    {
+      "path": "planning/dates.ts",
+      "bytes": 1642,
+      "sha256": "67cae27b80360f07d5bdcb46a0a337355ac30f54f71087c347dabdf34049379d"
+    },
+    {
+      "path": "planning/form.ts",
+      "bytes": 4820,
+      "sha256": "9309b9a5dcca9614b765da6ba2e7d08fedf433f52fe08f853a3507fea4a300c6"
+    },
+    {
+      "path": "planning/plan.test.ts",
+      "bytes": 20370,
+      "sha256": "f08df28722a07d889b3bfce920ef7e96602b95c9e2aed428305163cb0fac8d68"
+    },
+    {
+      "path": "planning/plan.ts",
+      "bytes": 21141,
+      "sha256": "0ada11614e18a223cd8cd1084ec601e53ed6731bbf32772fc77d8a7ddac9e874"
+    },
+    {
+      "path": "planning/test-env.d.ts",
+      "bytes": 1596,
+      "sha256": "edde4dcea1bd4a12624e97539dd9ee53474622063a9cf97997203839e3ae02f8"
+    },
+    {
+      "path": "study/history.test.ts",
+      "bytes": 20667,
+      "sha256": "59995762eac20774857882f8c7413ad9665db5bd96f4a022898ddf3366c7183d"
+    },
+    {
+      "path": "study/history.ts",
+      "bytes": 2898,
+      "sha256": "b8117448cc9ac929447c0a0f1d9ed0f0ae4c19e4d3860c913c4a281a6f0b17f9"
+    },
+    {
+      "path": "study/session.test.ts",
+      "bytes": 21643,
+      "sha256": "9e18c134240f96fbdd13c2e5d09cc1bc1d00d986c764aa8b4a5375af4c184a5b"
+    },
+    {
+      "path": "study/session.ts",
+      "bytes": 15095,
+      "sha256": "31cf04808ebd137b8aa7329963ad848587118ce7b35ed8e4e1954ba495b49a23"
+    },
+    {
+      "path": "vocab/answer.test.ts",
+      "bytes": 5385,
+      "sha256": "89fce090bc7faea4f4ed18c632da926553ea9ac35661a2fcf7b818e19d462e75"
+    },
+    {
+      "path": "vocab/answer.ts",
+      "bytes": 6074,
+      "sha256": "91e6e80e37ada0dc12a5a43a836ca173166dbfff3f8cb035791ea8b57bf0f3f6"
+    },
+    {
+      "path": "vocab/prompt.ts",
+      "bytes": 1891,
+      "sha256": "d802f4cf6585c84b17d675e10676b429a0a6ae29cf872e3e42af85442a70e7cc"
+    },
+    {
+      "path": "app/(tabs)/explore.tsx",
+      "bytes": 6521,
+      "sha256": "a412204481f09c4fda8ea2776aaaa6e748c2b6a59474a5f980bcc9b318677f72"
+    },
+    {
+      "path": "app/(tabs)/index.tsx",
+      "bytes": 17501,
+      "sha256": "cd288d812e1eb5a6f52b3123ce371a8921e7977db3fa4db2ff9bca504f9b54cd"
+    },
+    {
+      "path": "app/(tabs)/_layout.tsx",
+      "bytes": 49,
+      "sha256": "40cb9796731adfe95b2e4eee53381dd3b8c9cb92c279021d31a8d0e4d1a4a217"
+    },
+    {
+      "path": "components/ui/collapsible.tsx",
+      "bytes": 1924,
+      "sha256": "73613fbb9c2d64215f7c365683ec790dbf6f04160bea48bc7273cc0a36d4a95b"
+    },
+    {
+      "path": "app/deck/[id]/exam.tsx",
+      "bytes": 17419,
+      "sha256": "b712dbe6809ee6cabe147d63b777313839f6b016b8d084272554734b5e705975"
+    },
+    {
+      "path": "app/deck/[id]/index.tsx",
+      "bytes": 16020,
+      "sha256": "613d22e83deb17922b3d6cda4e9085849a2d17c3adf63360d157948def5ebc3d"
+    },
+    {
+      "path": "app/deck/[id]/study.tsx",
+      "bytes": 39307,
+      "sha256": "e58d4ea7b858b868165a40ddb93cec7862568a72b1b81f75d2af57d65fbeb633"
+    }
+  ]
+}

@@ -6,6 +6,8 @@ describe('document security headers', () => {
     expect(DOCUMENT_CSP).toContain("default-src 'self'")
     expect(DOCUMENT_CSP).toContain("img-src 'self' blob: data:")
     expect(DOCUMENT_CSP).toContain("worker-src 'self' blob:")
+    expect(DOCUMENT_CSP).toContain("'wasm-unsafe-eval'")
+    expect(DOCUMENT_CSP).not.toContain("'unsafe-eval'")
     expect(DOCUMENT_CSP).toContain("style-src 'self' 'unsafe-inline'")
     expect(DOCUMENT_CSP).toContain("frame-ancestors 'none'")
     expect(DOCUMENT_CSP).not.toContain('http://')

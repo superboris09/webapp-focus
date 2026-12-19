@@ -100,10 +100,11 @@ describe('http api', { concurrency: false }, () => {
     const health = await api('/health')
     assert.equal(health.status, 200)
     assert.deepEqual(health.body, { ok: true })
-
     const apiHealth = await api('/api/health')
     assert.equal(apiHealth.status, 200)
     assert.deepEqual(apiHealth.body, { status: 'ok' })
+    assert.equal((await api('/api/health', { method: 'POST' })).status, 405)
+
     assert.equal(apiHealth.headers.get('x-content-type-options'), 'nosniff')
     assert.equal(apiHealth.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
     assert.equal(apiHealth.headers.get('x-frame-options'), 'DENY')

@@ -3,6 +3,7 @@ import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import FeatureGuide from './FeatureGuide'
 import IntroEffectsBoundary from './IntroEffectsBoundary'
 import PinnedWeek from './PinnedWeek'
 import SplitScrollText from './SplitScrollText'
@@ -121,6 +122,8 @@ export default function IntroPage() {
             ))}
           </ol>
         </section>
+
+        <FeatureGuide />
       </main>
       <SiteFooter />
     </>

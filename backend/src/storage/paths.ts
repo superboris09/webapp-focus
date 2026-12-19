@@ -13,4 +13,4 @@ export const defaultSqlitePath = join(backendRoot, 'data', 'app.db')
  * JSON file written by the previous focus-session store.
  * Imported once, then renamed to `focus-sessions.json.imported`.
  */
-export const legacyFocusSessionsPath = join(backendRoot, 'data', 'focus-sessions.json')
+export const legacyFocusSessionsPath = process.env.FOCUS_SESSION_FILE ?? join(backendRoot, 'data', 'focus-sessions.json')

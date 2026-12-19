@@ -19,7 +19,7 @@ import { handleNotesRequest, handlePublicShare, type SendBytes, type SendJson } 
 import type { NoteRepository } from './repository.js'
 import { openNotesService } from './service.js'
 
-export const NOTES_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../data/notes')
+export const NOTES_ROOT = process.env.NOTES_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '../../data/notes')
 
 export function createNotes(repository: NoteRepository, rootDir = NOTES_ROOT) {
   const service = openNotesService({ rootDir, repository })
