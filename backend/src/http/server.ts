@@ -89,6 +89,11 @@ async function dispatch(
     return
   }
 
+  if (pathname === '/api/auth/providers' || pathname.startsWith('/api/auth/')) {
+    await dispatchOAuth(application, pathname, req, res, trustProxyHops)
+    return
+  }
+
   if (pathname === '/api/focus-sessions') {
     if (req.method === 'GET') {
       listSessions(application, req, res)
@@ -222,6 +227,114 @@ async function authenticatedStudent(
     }
     throw error
   }
+}
+
+const OAUTH_START = /^\/api\/auth\/(google|facebook)\/start$/
+const OAUTH_CALLBACK = /^\/api\/auth\/(google|facebook)\/callback$/
+
+async function dispatchOAuth(
+  application: App,
+  pathname: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  trustProxyHops: number,
+): Promise<void> {
+  const client = { ip: clientAddress(req, trustProxyHops), secure: requestIsSecure(req, trustProxyHops) }
+
+  if (pathname === '/api/auth/providers') {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    sendJson(res, 200, application.oauth.providers())
+    return
+  }
+
+  if (pathname === '/api/auth/pending') {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const pending = application.oauth.pending(cookieHeader(req))
+    if (!pending) {
+      sendJson(res, 401, { error: 'unauthenticated', errors: {}, message: 'Sign in to continue.' })
+      return
+    }
+    sendJson(res, 200, pending)
+    return
+  }
+
+  if (pathname === '/api/auth/complete') {
+    if (req.method !== 'POST') {
+      req.resume()
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const body = await readAccountBody(application, req, res)
+    if (body === undefined) return
+    try {
+      const result = await application.oauth.complete(body, cookieHeader(req), client)
+      sendJson(res, 201, result.student, result.cookies)
+    } catch (error) {
+      writeIdentityError(res, error)
+    }
+    return
+  }
+
+  const startMatch = OAUTH_START.exec(pathname)
+  if (startMatch) {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const provider = startMatch[1] ?? ''
+    const next = queryValue(req, 'next')
+    const started = application.oauth.start(provider, next, client)
+    sendRedirect(res, started.location, started.cookies)
+    return
+  }
+
+  const callbackMatch = OAUTH_CALLBACK.exec(pathname)
+  if (callbackMatch) {
+    req.resume()
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    const provider = callbackMatch[1] ?? ''
+    const finished = await application.oauth.callback(provider, queryParams(req), cookieHeader(req), client)
+    sendRedirect(res, finished.location, finished.cookies)
+    return
+  }
+
+  req.resume()
+  sendJson(res, 404, { error: 'not_found' })
+}
+
+function queryParams(req: IncomingMessage): URLSearchParams {
+  try {
+    return new URL(req.url ?? '/', 'http://127.0.0.1').searchParams
+  } catch {
+    return new URLSearchParams()
+  }
+}
+
+function queryValue(req: IncomingMessage, name: string): string | null {
+  const values = queryParams(req).getAll(name)
+  return values.length === 1 ? (values[0] ?? null) : null
+}
+
+function sendRedirect(res: ServerResponse, location: string, cookies: string[]): void {
+  writeCors(res)
+  if (cookies.length > 0) res.setHeader('Set-Cookie', cookies)
+  res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-store',
+  })
+  res.end()
 }
 
 async function dispatchAccount(
@@ -635,7 +748,7 @@ function sendBytes(res: ServerResponse, status: number, bytes: Buffer, headers: 
   res.end(bytes)
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string): void {
+function sendJson(res: ServerResponse, status: number, body: unknown, setCookie?: string | string[]): void {
   const payload = JSON.stringify(body)
   writeCors(res)
   if (setCookie !== undefined) res.setHeader('Set-Cookie', setCookie)

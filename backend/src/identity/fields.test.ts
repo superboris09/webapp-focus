@@ -85,13 +85,23 @@ describe('parseSignup', () => {
 
 describe('parseLogin', () => {
   it('does not apply the signup minimum and still caps the length', () => {
-    assert.equal(parseLogin({ email: '  a@b.c  ', password: ' ' }).ok, true)
-    assert.equal(parseLogin({ email: 'a@b.c', password: 'short' }).ok, true)
-    assert.deepEqual(parseLogin({ email: 'a@b.c', password: '' }), {
+    assert.equal(parseLogin({ username: '  ada  ', password: ' ' }).ok, true)
+    assert.equal(parseLogin({ username: 'ada', password: 'short' }).ok, true)
+    const parsed = parseLogin({ username: '  Ada_Lovelace  ', password: 'secret' })
+    assert.equal(parsed.ok, true)
+    if (parsed.ok) {
+      assert.equal(parsed.value.username, 'Ada_Lovelace')
+      assert.equal(parsed.value.usernameKey, 'ada_lovelace')
+    }
+    assert.deepEqual(parseLogin({ username: 'ada', password: '' }), {
       ok: false,
       errors: { password: 'Enter your password.' },
     })
-    assert.deepEqual(parseLogin({ email: 'a@b.c', password: 'a'.repeat(129) }), {
+    assert.deepEqual(parseLogin({ username: '', password: 'secret' }), {
+      ok: false,
+      errors: { username: 'Enter your username.' },
+    })
+    assert.deepEqual(parseLogin({ username: 'ada', password: 'a'.repeat(129) }), {
       ok: false,
       errors: { password: 'Use 128 characters or fewer.' },
     })

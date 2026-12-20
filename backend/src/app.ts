@@ -41,6 +41,14 @@ import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
 import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
 import { createIdentity } from './identity/index.js'
+import { createOAuth } from './identity/oauth.js'
+import { readOAuthConfig, type OAuthRuntimeConfig } from './identity/oauth-config.js'
+import type { OAuthHttp } from './identity/oauth-providers.js'
+import {
+  SqliteOAuthPendingRepository,
+  SqliteOAuthStateRepository,
+  SqliteSocialIdentityRepository,
+} from './identity/oauth-sqlite-repository.js'
 import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
 import { createNotes } from './notes/index.js'
 import { SqliteNoteRepository } from './notes/sqlite-repository.js'
@@ -51,17 +59,33 @@ import { publicSite } from './public/index.js'
 import type { SqlDatabase } from './storage/sql.js'
 
 /** Modules composed into the single application. */
-export function createApp(db: SqlDatabase, options?: { now?: () => number }) {
+export function createApp(
+  db: SqlDatabase,
+  options?: { now?: () => number; oauth?: OAuthRuntimeConfig; oauthHttp?: OAuthHttp },
+) {
   const notes = createNotes(new SqliteNoteRepository(db))
   const rateLimits = options?.now
     ? createAuthRateLimiter(db, { now: options.now })
     : createAuthRateLimiter(db)
+  const accounts = new SqliteAccountRepository(db)
+  const identity = createIdentity(accounts, new SqliteSessionRepository(db), rateLimits)
+  const oauthConfig = options?.oauth ?? readOAuthConfig()
   return {
     identity: {
       name: 'identity' as const,
       implemented: true as const,
-      ...createIdentity(new SqliteAccountRepository(db), new SqliteSessionRepository(db), rateLimits),
+      ...identity,
     },
+    oauth: createOAuth({
+      config: oauthConfig,
+      identity,
+      accounts,
+      identities: new SqliteSocialIdentityRepository(db),
+      states: new SqliteOAuthStateRepository(db),
+      pending: new SqliteOAuthPendingRepository(db),
+      ...(options?.oauthHttp ? { http: options.oauthHttp } : {}),
+      ...(options?.now ? { now: options.now } : {}),
+    }),
     planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
     notes,

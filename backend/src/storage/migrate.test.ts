@@ -47,6 +47,7 @@ describe('migrations', () => {
       '0012_check_in_updated_at.sql',
       '0013_focus_stop_reason.sql',
       '0014_focus_page_track.sql',
+      '0015_social_identities.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -72,6 +73,7 @@ describe('migrations', () => {
         '0012_check_in_updated_at',
         '0013_focus_stop_reason',
         '0014_focus_page_track',
+        '0015_social_identities',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -91,6 +93,7 @@ describe('migrations', () => {
           '0012_check_in_updated_at',
           '0013_focus_stop_reason',
           '0014_focus_page_track',
+          '0015_social_identities',
         ],
       )
 
@@ -114,7 +117,10 @@ describe('migrations', () => {
         'note_study_slices',
         'note_topics',
         'notes',
+        'oauth_pending',
+        'oauth_states',
         'schema_migrations',
+        'social_identities',
         'transition_warning_settings',
         'weekly_reflections',
       ])

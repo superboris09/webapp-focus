@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   '/check-in': 'Check-in · Focus',
   '/reflection': 'Weekly reflection · Focus',
   '/signup': 'Sign up · Focus',
+  '/signup/username': 'Choose a username · Focus',
   '/login': 'Log in · Focus',
   '/terms': 'Terms · Focus',
   '/contact': 'Contact · Focus',

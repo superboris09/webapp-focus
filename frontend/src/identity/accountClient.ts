@@ -28,7 +28,9 @@ export const LOGIN_UNAVAILABLE =
 export const SIGNUP_UNAVAILABLE =
   'The account service is not connected. No account was created, and no confirmation email was sent.'
 
-const LOGIN_REJECTED = 'The email or password does not match an account.'
+const LOGIN_REJECTED = 'The username or password does not match an account.'
+
+export const OAUTH_FAILED = 'Could not continue with that sign-in. Try again, or use your username and password.'
 
 const SIGNUP_REJECTED = 'The account could not be created.'
 
@@ -46,8 +48,8 @@ export function showsAccountAlert(result: AccountResult): boolean {
   return result.state === 'invalid' || result.state === 'unavailable' || result.state === 'limited'
 }
 
-export function assessLogin(email: string, password: string): AccountResult {
-  const errors = loginErrors(email, password)
+export function assessLogin(username: string, password: string): AccountResult {
+  const errors = loginErrors(username, password)
   if (Object.keys(errors).length > 0) return { state: 'invalid', errors, message: INVALID_MESSAGE }
   return { state: 'submitting', errors: {}, message: '' }
 }
@@ -66,12 +68,12 @@ export function assessSignup(input: AccountInput): AccountResult {
 const STALE_SESSION = 'Sign in to continue.'
 
 /** A stale signed-out answer and an empty leftover draft do not block the next attempt. */
-export function assessLoginAttempt(email: string, password: string, _previous?: AccountResult): AccountResult {
-  return assessLogin(email, password)
+export function assessLoginAttempt(username: string, password: string, _previous?: AccountResult): AccountResult {
+  return assessLogin(username, password)
 }
 
-export function requestLogin(email: string, password: string): Promise<AccountResult> {
-  const body = { email: email.trim(), password }
+export function requestLogin(username: string, password: string): Promise<AccountResult> {
+  const body = { username: username.trim(), password }
   const copy = { unavailable: LOGIN_UNAVAILABLE, rejected: LOGIN_REJECTED }
   return postAccount('/api/login', body, copy).then(async (result) => {
     if (result.state !== 'invalid' || result.message !== STALE_SESSION) return result
@@ -129,6 +131,73 @@ export async function readCurrentStudent(): Promise<Student | null> {
 }
 
 /** `server` is true when the account accepted the logout. A down service still finishes on this device. */
+export type OAuthProviders = {
+  google: boolean
+  facebook: boolean
+}
+
+export async function readOAuthProviders(): Promise<OAuthProviders> {
+  try {
+    const response = await fetch('/api/auth/providers', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+    if (!response.ok) return { google: false, facebook: false }
+    const body = await readBody(response)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return { google: false, facebook: false }
+    const record = body as Record<string, unknown>
+    return { google: record.google === true, facebook: record.facebook === true }
+  } catch {
+    return { google: false, facebook: false }
+  }
+}
+
+export type PendingSocial = {
+  suggestedUsername: string
+  provider: 'google' | 'facebook'
+  nextPath: string
+}
+
+export async function readPendingSocial(): Promise<PendingSocial | null> {
+  try {
+    const response = await fetch('/api/auth/pending', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+    if (!response.ok) return null
+    const body = await readBody(response)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const record = body as Record<string, unknown>
+    if (typeof record.suggestedUsername !== 'string' || record.suggestedUsername.length === 0) return null
+    if (record.provider !== 'google' && record.provider !== 'facebook') return null
+    if (typeof record.nextPath !== 'string') return null
+    return {
+      suggestedUsername: record.suggestedUsername,
+      provider: record.provider,
+      nextPath: record.nextPath,
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function requestSocialUsername(username: string): Promise<AccountResult> {
+  return postAccount(
+    '/api/auth/complete',
+    { username: username.trim() },
+    { unavailable: SIGNUP_UNAVAILABLE, rejected: SIGNUP_REJECTED },
+  )
+}
+
+export function oauthStartPath(provider: 'google' | 'facebook', next: string | null): string {
+  const query = next ? `?next=${encodeURIComponent(next)}` : ''
+  return `/api/auth/${provider}/start${query}`
+}
+
 export async function requestLogout(): Promise<{ server: boolean }> {
   try {
     const response = await fetch('/api/logout', {

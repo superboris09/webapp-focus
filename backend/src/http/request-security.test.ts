@@ -85,7 +85,7 @@ describe('https cookie', () => {
           'Content-Type': 'application/json',
           'X-Forwarded-Proto': 'https, http',
         },
-        body: JSON.stringify({ email: 'secure-ada@example.com', password: 'correct horse' }),
+        body: JSON.stringify({ username: 'secure_ada', password: 'correct horse' }),
       })
       const loginCookie = httpEdge.headers.getSetCookie()[0] ?? ''
       assert.equal(loginCookie.includes('Secure'), false)

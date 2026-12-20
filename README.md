@@ -55,6 +55,11 @@ The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET 
 | `NOTES_ROOT` | Optional directory for Notes files. Tests use a temporary directory, never real uploads. |
 | `NOTES_ORPHAN_SWEEP` | Startup cleanup is disabled by default. Set `1` only after verifying that the database and Notes directory belong together. |
 | `FOCUS_SESSION_FILE` | Optional path for the legacy timer JSON import. Isolated tests set a temporary path. A successful import archives the source as `.imported`. |
+| `PUBLIC_BASE_URL` | Public site origin used to build OAuth redirect URIs. Local development defaults to `http://127.0.0.1:5173` when this is unset. Production leaves social login off until this is set. `APP_PUBLIC_URL` is accepted as an alias. |
+| `GOOGLE_CLIENT_ID` | Google OAuth client id. Google login stays hidden unless this, `GOOGLE_CLIENT_SECRET`, and a public base URL are all set. |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret. Never commit it. |
+| `FACEBOOK_APP_ID` | Meta app id. Facebook login stays hidden unless this, `FACEBOOK_APP_SECRET`, and a public base URL are all set. |
+| `FACEBOOK_APP_SECRET` | Meta app secret. Never commit it. |
 
 When neither path is set, the file is `backend/data/app.db`. `backend/data/` is gitignored, so the database, its WAL sidecars, and the imported JSON file stay out of git.
 
@@ -62,15 +67,30 @@ A public HTTPS launch needs `TRUST_PROXY=1` and a proxy that sends `X-Forwarded-
 
 The SQLite adapter turns on `PRAGMA foreign_keys`, sets `PRAGMA journal_mode = WAL`, and sets a 5 second busy timeout. Those statements live only in the adapter.
 
+## Sign-in and sign-up
+
+A new student can create an account with a username, email, and password, or continue with Google or Facebook when those providers are configured. A returning student logs in with the username chosen at sign-up, or with Google or Facebook.
+
+Social login uses the authorization-code flow on the server. The browser never stores a Google or Facebook token. After the provider returns, the app sets the same httpOnly session cookie as password login. A first-time social user must pick a username before the account is created.
+
+A social identity is stored in `social_identities`, keyed by provider and provider user id. The app links a Google identity to an existing account only when Google reports the email as verified. Facebook does not report that flag on the endpoint this app uses, so a Facebook email is never used to merge into an existing account.
+
+When a provider's env vars are unset, that provider's button is hidden. Username and password still work.
+
+Copy [`.env.example`](.env.example) and fill in the values. Redirect URIs:
+
+- Local: `http://127.0.0.1:5173/api/auth/google/callback` and `http://127.0.0.1:5173/api/auth/facebook/callback`
+- Production: `https://YOUR_DOMAIN/api/auth/google/callback` and `https://YOUR_DOMAIN/api/auth/facebook/callback`
+
 ## Sign-in and sign-up limits
 
 Guessing a password, or creating a lot of accounts from one place, is slowed down. There is no password-change page.
 
 | What is limited | Default |
 | --- | --- |
-| Wrong password for one email from one address | 10 every 15 minutes |
-| Wrong password for one email, from every address together | 30 every 15 minutes |
-| Wrong password from one address, any email | 50 every 15 minutes |
+| Wrong password for one username from one address | 10 every 15 minutes |
+| Wrong password for one username, from every address together | 30 every 15 minutes |
+| Wrong password from one address, any username | 50 every 15 minutes |
 | Sign-up attempts from one address | 20 every hour |
 
 A correct password clears the count for that email and that address. The wider counts stay, so one success does not erase a burst of other wrong tries.
@@ -79,7 +99,7 @@ The address is the connection the server sees. `X-Forwarded-For` is ignored unle
 
 A limited request gets HTTP 429, a `Retry-After` header, and `{ "error": "rate_limited", "errors": {}, "message": "Too many attempts. Please try again in 15 minutes." }`. The message does not say whether that email has an account. The login and sign-up pages show that same message in the existing form alert.
 
-The counts are stored in SQLite (`auth_rate_limits`, migration `0011_auth_rate_limits`). Restarting the app does not clear an active lockout. Expired rows are deleted, and the table is kept to 10,000 rows. The numbers above live in `backend/src/identity/auth-limits.ts`.
+The counts are stored in SQLite (`auth_rate_limits`, migration `0011_auth_rate_limits`). Restarting the app does not clear an active lockout. Expired rows are deleted, and the table is kept to 10,000 rows. The numbers above live in `backend/src/identity/auth-limits.ts`. The login counters are keyed by username.
 
 A login that fails the field checks, such as a blank password, is not counted. A sign-up body that is JSON is counted even when the fields are wrong. A sign-up body that is not JSON is rejected as a bad request and is not counted.
 
@@ -94,6 +114,7 @@ Current files:
 - `0001_identity.sql` — `accounts` and `login_sessions`
 - `0002_focus_sessions.sql` — `focus_sessions`
 - `0003_notes.sql` — `notes` metadata, ready for the notes module to use
+- `0015_social_identities.sql` — `social_identities`, `oauth_states`, and `oauth_pending`
 
 `0003_notes.sql` does not add a notes repository. The table matches the notes document shape: text ids, `student_id` referencing `accounts`, nullable `topic_id` with no topics table yet, integer `0`/`1` for `thumb_available` and `preview_pdf_available`, and ISO-8601 `created_at`, `updated_at`, and nullable `deleted_at`.
 

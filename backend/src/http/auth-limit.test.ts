@@ -22,7 +22,7 @@ const LIMITED = {
 const LOGIN_FAILED = {
   error: 'invalid',
   errors: {},
-  message: 'The email or password does not match an account.',
+  message: 'The username or password does not match an account.',
 }
 
 type ApiResult = {
@@ -106,12 +106,12 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
 
     const knownWrong = await api.post(
       '/api/login',
-      { email: 'Ada@Example.com', password: 'not-the-password' },
+      { username: 'ada_limit', password: 'not-the-password' },
       '::ffff:203.0.113.10',
     )
     const unknownWrong = await api.post(
       '/api/login',
-      { email: 'nobody@example.com', password: 'not-the-password' },
+      { username: 'nobody_user', password: 'not-the-password' },
       '203.0.113.11',
     )
     assert.equal(knownWrong.status, 401)
@@ -121,7 +121,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     for (let i = 0; i < 4; i += 1) {
       const again = await api.post(
         '/api/login',
-        { email: 'ada@example.com', password: 'still-wrong' },
+        { username: 'ada_limit', password: 'still-wrong' },
         '203.0.113.10',
       )
       assert.equal(again.status, 401)
@@ -129,7 +129,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     for (let i = 0; i < 5; i += 1) {
       const again = await api.post(
         '/api/login',
-        { email: 'ADA@example.com', password: 'still-wrong' },
+        { username: 'ADA_LIMIT', password: 'still-wrong' },
         '::ffff:203.0.113.10',
       )
       assert.equal(again.status, 401)
@@ -137,7 +137,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
 
     const knownLimited = await api.post(
       '/api/login',
-      { email: 'ada@example.com', password: 'not-the-password' },
+      { username: 'ada_limit', password: 'not-the-password' },
       '203.0.113.10',
     )
     assert.equal(knownLimited.status, 429)
@@ -150,14 +150,14 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     for (let i = 0; i < 9; i += 1) {
       const again = await api.post(
         '/api/login',
-        { email: 'nobody@example.com', password: 'not-the-password' },
+        { username: 'nobody_user', password: 'not-the-password' },
         '203.0.113.11',
       )
       assert.equal(again.status, 401)
     }
     const unknownLimited = await api.post(
       '/api/login',
-      { email: 'nobody@example.com', password: 'not-the-password' },
+      { username: 'nobody_user', password: 'not-the-password' },
       '203.0.113.11',
     )
     assert.equal(unknownLimited.status, 429)
@@ -167,7 +167,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     api.clock.now += AUTH_LIMITS.loginAccountIp.windowMs - 1000
     const still = await api.post(
       '/api/login',
-      { email: 'ada@example.com', password: 'not-the-password' },
+      { username: 'ada_limit', password: 'not-the-password' },
       '203.0.113.10',
     )
     assert.equal(still.status, 429)
@@ -176,7 +176,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     api.clock.now += 1000
     const expired = await api.post(
       '/api/login',
-      { email: 'ada@example.com', password: 'not-the-password' },
+      { username: 'ada_limit', password: 'not-the-password' },
       '203.0.113.10',
     )
     assert.equal(expired.status, 401)
@@ -185,29 +185,29 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
 
   it('clears the email and address counter after the password matches', async () => {
     api.reset()
-    const email = 'reset@example.com'
+    const username = 'reset_user'
     const ip = '203.0.113.20'
     assert.equal(
-      (await api.post('/api/signup', { username: 'reset_user', email, password: 'correct horse' }, ip)).status,
+      (await api.post('/api/signup', { username, email: 'reset@example.com', password: 'correct horse' }, ip)).status,
       201,
     )
     for (let i = 0; i < 9; i += 1) {
-      const wrong = await api.post('/api/login', { email, password: 'not-the-password' }, ip)
+      const wrong = await api.post('/api/login', { username, password: 'not-the-password' }, ip)
       assert.equal(wrong.status, 401)
     }
-    const signedIn = await api.post('/api/login', { email, password: 'correct horse' }, ip)
+    const signedIn = await api.post('/api/login', { username, password: 'correct horse' }, ip)
     assert.equal(signedIn.status, 200)
     assert.equal(
-      api.db.get('SELECT attempts FROM auth_rate_limits WHERE bucket = ?', [authLimitKeys.loginPair(email, ip)]),
+      api.db.get('SELECT attempts FROM auth_rate_limits WHERE bucket = ?', [authLimitKeys.loginPair(username, ip)]),
       undefined,
     )
     const accountRow = api.db.get('SELECT attempts FROM auth_rate_limits WHERE bucket = ?', [
-      authLimitKeys.loginAccount(email),
+      authLimitKeys.loginAccount(username),
     ])
     assert.ok(accountRow)
     assert.equal(requiredInteger(accountRow, 'attempts'), 9)
 
-    const wrongAgain = await api.post('/api/login', { email, password: 'not-the-password' }, ip)
+    const wrongAgain = await api.post('/api/login', { username, password: 'not-the-password' }, ip)
     assert.equal(wrongAgain.status, 401)
   })
 
@@ -232,27 +232,27 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     for (let i = 0; i < 10; i += 1) {
       const wrong = await api.post(
         '/api/login',
-        { email: 'pair-ada@example.com', password: 'not-the-password' },
+        { username: 'pair_ada', password: 'not-the-password' },
         ip,
       )
       assert.equal(wrong.status, 401)
     }
     const locked = await api.post(
       '/api/login',
-      { email: 'pair-ada@example.com', password: 'not-the-password' },
+      { username: 'pair_ada', password: 'not-the-password' },
       ip,
     )
     assert.equal(locked.status, 429)
 
     const otherAddress = await api.post(
       '/api/login',
-      { email: 'pair-ada@example.com', password: 'not-the-password' },
+      { username: 'pair_ada', password: 'not-the-password' },
       '203.0.113.31',
     )
     assert.equal(otherAddress.status, 401)
     const otherEmail = await api.post(
       '/api/login',
-      { email: 'pair-grace@example.com', password: 'not-the-password' },
+      { username: 'pair_grace', password: 'not-the-password' },
       ip,
     )
     assert.equal(otherEmail.status, 401)
@@ -264,20 +264,20 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     for (let i = 0; i < 10; i += 1) {
       const wrong = await api.post(
         '/api/login',
-        { email: 'spoof@example.com', password: 'not-the-password' },
+        { username: 'spoof_user', password: 'not-the-password' },
         `9.9.9.9, ${real}`,
       )
       assert.equal(wrong.status, 401)
     }
     const sameClient = await api.post(
       '/api/login',
-      { email: 'spoof@example.com', password: 'not-the-password' },
+      { username: 'spoof_user', password: 'not-the-password' },
       real,
     )
     assert.equal(sameClient.status, 429)
     const otherClient = await api.post(
       '/api/login',
-      { email: 'spoof@example.com', password: 'not-the-password' },
+      { username: 'spoof_user', password: 'not-the-password' },
       '198.51.100.9',
     )
     assert.equal(otherClient.status, 401)
@@ -286,18 +286,18 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
   it('does not count a login that fails the field checks', async () => {
     api.reset()
     for (let i = 0; i < 15; i += 1) {
-      const empty = await api.post('/api/login', { email: 'ada@example.com', password: '' }, '203.0.113.40')
+      const empty = await api.post('/api/login', { username: 'ada_limit', password: '' }, '203.0.113.40')
       assert.equal(empty.status, 400)
     }
     assert.equal(
       api.db.get('SELECT attempts FROM auth_rate_limits WHERE bucket = ?', [
-        authLimitKeys.loginPair('ada@example.com', '203.0.113.40'),
+        authLimitKeys.loginPair('ada_limit', '203.0.113.40'),
       ]),
       undefined,
     )
     const wrong = await api.post(
       '/api/login',
-      { email: 'counted@example.com', password: 'not-the-password' },
+      { username: 'counted_user', password: 'not-the-password' },
       '203.0.113.40',
     )
     assert.equal(wrong.status, 401)
@@ -361,7 +361,7 @@ describe('auth limits over HTTP', { concurrency: false }, () => {
     )
     const results = await Promise.all(
       Array.from({ length: 25 }, () =>
-        api.post('/api/login', { email: 'race@example.com', password: 'not-the-password' }, ip),
+        api.post('/api/login', { username: 'race_user', password: 'not-the-password' }, ip),
       ),
     )
     const counts = { denied: 0, limited: 0 }
@@ -403,14 +403,14 @@ describe('auth limits ignore forwarded headers by default', { concurrency: false
     for (let i = 0; i < 10; i += 1) {
       const wrong = await api.post(
         '/api/login',
-        { email: 'direct@example.com', password: 'not-the-password' },
+        { username: 'direct_user', password: 'not-the-password' },
         '203.0.113.70',
       )
       assert.equal(wrong.status, 401)
     }
     const spoofed = await api.post(
       '/api/login',
-      { email: 'direct@example.com', password: 'not-the-password' },
+      { username: 'direct_user', password: 'not-the-password' },
       '198.51.100.70',
     )
     assert.equal(spoofed.status, 429)

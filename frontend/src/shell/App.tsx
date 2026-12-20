@@ -9,6 +9,7 @@ import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
 import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
+import UsernamePage from '../identity/UsernamePage'
 import NotesPage from '../notes/NotesPage'
 import SharePage from '../notes/SharePage'
 import ContactPage from '../public/ContactPage'
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/signup/username" element={<UsernamePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/contact" element={<ContactPage />} />

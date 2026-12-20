@@ -106,10 +106,10 @@ describe('signupErrors', () => {
 
 describe('loginErrors', () => {
   it('returns field messages and nothing for a shape that can be submitted', () => {
-    expect(loginErrors('a@b..c', '')).toEqual({
-      email: 'Enter an email address with a name and a domain.',
+    expect(loginErrors('', '')).toEqual({
+      username: 'Enter your username.',
       password: 'Enter your password.',
     })
-    expect(loginErrors('  a@b.c  ', ' ')).toEqual({})
+    expect(loginErrors('  ada  ', ' ')).toEqual({})
   })
 })

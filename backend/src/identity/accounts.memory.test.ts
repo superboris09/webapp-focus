@@ -16,7 +16,7 @@ describe('in-memory identity', () => {
     assert.equal(identity.currentStudent(created.setCookie.split(';')[0])?.id, created.student.id)
 
     const loggedIn = await identity.login(
-      { email: 'ada@example.com', password: 'correct horse' },
+      { username: 'Ada_Lovelace', password: 'correct horse' },
       created.setCookie.split(';')[0],
     )
     assert.notEqual(loggedIn.setCookie, created.setCookie)

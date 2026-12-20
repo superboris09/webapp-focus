@@ -570,7 +570,14 @@ html.timer-night .day-hard .day-minutes {
   color: var(--ink);
   font: 600 1rem/1 var(--font-body);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.account-stack {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
 }
 
 .provider:hover { background: var(--clay-wash); }

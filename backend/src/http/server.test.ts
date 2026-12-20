@@ -147,7 +147,7 @@ describe('http api', { concurrency: false }, () => {
     const loggedIn = await api('/api/login', {
       method: 'POST',
       cookie,
-      body: JSON.stringify({ email: 'ada@example.com', password: 'correct horse' }),
+      body: JSON.stringify({ username: 'ada_lovelace', password: 'correct horse' }),
     })
     assert.equal(loggedIn.status, 200)
     assert.deepEqual(studentOf(loggedIn.body), student)
@@ -240,26 +240,26 @@ describe('http api', { concurrency: false }, () => {
 
     const rejected = await api('/api/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'ada@example.com', password: ' ' }),
+      body: JSON.stringify({ username: 'ada_lovelace', password: ' ' }),
     })
     assert.equal(rejected.status, 401)
     assert.deepEqual(rejected.body, {
       error: 'invalid',
       errors: {},
-      message: 'The email or password does not match an account.',
+      message: 'The username or password does not match an account.',
     })
     assert.equal(rejected.cookies.length, 0)
 
     const emptyPassword = await api('/api/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'ada@example.com', password: '' }),
+      body: JSON.stringify({ username: 'ada_lovelace', password: '' }),
     })
     assert.equal(emptyPassword.status, 400)
     assert.equal((emptyPassword.body as { errors?: { password?: string } }).errors?.password, 'Enter your password.')
 
     const longPassword = await api('/api/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'ada@example.com', password: 'a'.repeat(129) }),
+      body: JSON.stringify({ username: 'ada_lovelace', password: 'a'.repeat(129) }),
     })
     assert.equal(longPassword.status, 400)
     assert.equal(
@@ -277,12 +277,12 @@ describe('http api', { concurrency: false }, () => {
     const cookie = cookiePair(created.cookies)
     const wrong = await api('/api/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'spaced@example.com', password: '1234567' }),
+      body: JSON.stringify({ username: 'spaced_pw', password: '1234567' }),
     })
     assert.equal(wrong.status, 401)
     const right = await api('/api/login', {
       method: 'POST',
-      body: JSON.stringify({ email: 'spaced@example.com', password: ' 1234567' }),
+      body: JSON.stringify({ username: 'spaced_pw', password: ' 1234567' }),
     })
     assert.equal(right.status, 200)
     assert.equal((await api('/api/me', { cookie })).status, 200)

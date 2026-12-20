@@ -11,11 +11,11 @@ export type AuthLimitRule = {
 }
 
 export type AuthLimitSettings = {
-  /** Wrong password for one email from one client address. */
+  /** Wrong password for one username from one client address. */
   loginAccountIp: AuthLimitRule
-  /** Wrong password for one email, counted across every address. */
+  /** Wrong password for one username, counted across every address. */
   loginAccount: AuthLimitRule
-  /** Wrong password from one address, any email. Looser than the per-email caps. */
+  /** Wrong password from one address, any username. Looser than the per-username caps. */
   loginIp: AuthLimitRule
   /** Sign-up attempts from one address, including a body that fails the field checks. */
   signupIp: AuthLimitRule

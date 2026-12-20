@@ -12,6 +12,15 @@
  */
 
 export { IdentityError, createIdentity, malformedAccountRequest } from './accounts.js'
-export type { AuthResult, IdentityService, StudentView } from './accounts.js'
+export type { AuthClient, AuthResult, IdentityService, StudentView } from './accounts.js'
 export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository.js'
 export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
+export { createOAuth } from './oauth.js'
+export type { OAuthService, PendingSocialView } from './oauth.js'
+export { readOAuthConfig, oauthProviderStatus } from './oauth-config.js'
+export type { OAuthRuntimeConfig } from './oauth-config.js'
+export {
+  SqliteOAuthPendingRepository,
+  SqliteOAuthStateRepository,
+  SqliteSocialIdentityRepository,
+} from './oauth-sqlite-repository.js'
