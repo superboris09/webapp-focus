@@ -21,8 +21,8 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
   },
   performance: {
     summary:
-      'Charts of study, sleep, and exams. The numbers are a sample student, so you can see the kind of picture the page draws. They are not your hours. The page says so at the top.',
-    alt: 'The Performance page with sample charts and a banner that says the numbers are a demo student, not yours.',
+      'Charts of your study hours, tasks, exams, and check-ins. A new account starts at zero. The figures come from Pomodoro, the timetable, notes, and check-in.',
+    alt: 'The Performance page with study charts. A new account shows zeros until there is real study data.',
   },
   notes: {
     summary:

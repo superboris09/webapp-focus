@@ -21,13 +21,11 @@ export type PerformancePreview =
     }
   | { kind: 'unavailable'; message: string }
 
-const UNAVAILABLE = 'Performance will show your own study data when that page stops using the sample student.'
+const UNAVAILABLE = 'Open Performance to see your own study hours, tasks, and exams.'
 
 /**
- * The Performance page is still the sample student.
- * This preview repeats a few of those sample figures and never folds them
- * into the real week. A snapshot that is not marked as a demo contributes
- * no numbers at all.
+ * The weekly reflection page does not copy Performance figures.
+ * A demo snapshot is ignored. Live numbers stay on the Performance page.
  */
 export function performancePreview(snapshot: InsightsSnapshot): PerformancePreview {
   if (snapshot.isDemo !== true) return { kind: 'unavailable', message: UNAVAILABLE }

@@ -179,6 +179,13 @@ async function dispatch(
     return
   }
 
+  if (pathname === '/api/performance') {
+    const studentId = await authenticatedStudent(application, req, res)
+    if (studentId === null) return
+    await application.performance.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
   if (pathname === '/api/brain-dump' || pathname.startsWith('/api/brain-dump/')) {
     const studentId = await authenticatedStudent(application, req, res)
     if (studentId === null) return

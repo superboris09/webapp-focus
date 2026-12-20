@@ -55,6 +55,7 @@ import { SqliteNoteRepository } from './notes/sqlite-repository.js'
 import { createPlanning } from './planning/index.js'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
 import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository.js'
+import { createPerformance } from './performance/index.js'
 import { publicSite } from './public/index.js'
 import type { SqlDatabase } from './storage/sql.js'
 
@@ -90,6 +91,7 @@ export function createApp(
     public: publicSite,
     notes,
     checkIn: createCheckIn(new SqliteCheckInRepository(db)),
+    performance: options?.now ? createPerformance(db, () => new Date(options.now!())) : createPerformance(db),
     reflection: createReflection(new SqliteReflectionRepository(db)),
     transitionWarnings: createTransitionWarnings(new SqliteTransitionRepository(db)),
     brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {

@@ -6,7 +6,6 @@ import { ownerForSave, readPresence, signedOutForCertain, viewerFor, type Viewer
 import { loadFocusHistory } from '../focus/focusHistory'
 import { returnQuery } from '../identity/returnPath'
 import { shortDate } from '../insights/domain/dates'
-import { DEMO_SNAPSHOT } from '../insights/data/demoFixture'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, reflectionCanSave, syncAccountReflections } from './actions'
@@ -22,7 +21,6 @@ import {
   type WeekSummary,
 } from './domain'
 import { clearDraft, readDraft, readGuestReflection, writeDraft } from './guestStore'
-import { performancePreview } from './performancePreview'
 import {
   ACCOUNT_STORAGE_LABEL,
   BRAIN_EMPTY,
@@ -557,59 +555,15 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
 }
 
 function PerformanceBlock() {
-  const preview = performancePreview(DEMO_SNAPSHOT)
   return (
     <section className="reflection-sample" aria-labelledby="reflection-performance">
       <h2 id="reflection-performance">Performance</h2>
-      {preview.kind === 'sample' ? (
-        <>
-          <p className="reflection-sample-label" role="note">
-            {preview.label}
-          </p>
-          <p>{preview.note}</p>
-          <dl className="reflection-sample-stats">
-            <div>
-              <dt>Sample study time</dt>
-              <dd>{preview.study}</dd>
-            </div>
-            <div>
-              <dt>Sample target</dt>
-              <dd>{preview.goal}</dd>
-            </div>
-            <div>
-              <dt>Sample credits</dt>
-              <dd>
-                {preview.earned} of {preview.target}
-              </dd>
-            </div>
-          </dl>
-          <h3>Module progress</h3>
-          <ul className="reflection-modules">
-            {preview.modules.map((module) => (
-              <li key={module.id}>
-                {module.name}: {module.statusLabel}, {module.ects} credits
-              </li>
-            ))}
-          </ul>
-          {preview.exam ? (
-            <>
-              <h3>Exam recommendation</h3>
-              <p>
-                {preview.exam.name}, {preview.exam.dateLabel}. {preview.exam.verdict}. Estimate {preview.exam.score} out of 100.
-              </p>
-            </>
-          ) : (
-            <p>No sample exam is scheduled.</p>
-          )}
-          <p>
-            <Link className="button" to="/performance">
-              Open the sample performance page
-            </Link>
-          </p>
-        </>
-      ) : (
-        <p>{preview.message}</p>
-      )}
+      <p>Open Performance to see your own study hours, tasks, and exams.</p>
+      <p>
+        <Link className="button" to="/performance">
+          Open Performance
+        </Link>
+      </p>
     </section>
   )
 }

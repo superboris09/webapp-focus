@@ -51,7 +51,7 @@ export interface GlanceModel {
   chaptersInProgress: number
   chaptersNotStarted: number
   chaptersSentence: string
-  nextExamDays: number | null
+  nextExamDays: number
   nextExamSentence: string
   emptyWeek: boolean
   lightWeekSentence: string
@@ -154,7 +154,7 @@ export function buildGlance(snapshot: InsightsSnapshot, today: string): GlanceMo
     .filter((module) => module.exam && module.exam.date >= today)
     .sort((left, right) => (left.exam!.date < right.exam!.date ? -1 : 1))
   const next = upcoming[0]
-  const days = next?.exam ? Math.max(0, daysBetween(today, next.exam.date)) : null
+  const days = next?.exam ? Math.max(0, daysBetween(today, next.exam.date)) : 0
   return {
     focusMinutes: focus,
     focusSentence: focusPeriodSentence(focus, lastFocus, goalMinutes(snapshot, week), 'week', true),
@@ -165,7 +165,7 @@ export function buildGlance(snapshot: InsightsSnapshot, today: string): GlanceMo
     chaptersNotStarted: notStarted,
     chaptersSentence: chaptersSentence(done, inProgress),
     nextExamDays: days,
-    nextExamSentence: nextExamSentence(next?.name ?? null, days),
+    nextExamSentence: nextExamSentence(next?.name ?? null, next ? days : null),
     emptyWeek: focus <= 0,
     lightWeekSentence: lightWeekSentence(snapshot, today),
   }
@@ -686,11 +686,33 @@ export function healthSeries(
 export function focusShare(snapshot: InsightsSnapshot, today: string, period: Period): SlicePoint[] {
   const range = periodRange(snapshot, today, period)
   const totals = new Map<string, number>()
+  let pomodoro = 0
+  let notes = 0
   for (const row of snapshot.dailyStudy) {
-    if (!row.moduleId || row.date < range.start || row.date > range.end) continue
-    totals.set(row.moduleId, (totals.get(row.moduleId) ?? 0) + row.focusMinutes / 60)
+    if (row.date < range.start || row.date > range.end) continue
+    const hours = row.focusMinutes / 60
+    if (row.source === 'pomodoro') {
+      pomodoro += hours
+      continue
+    }
+    if (row.source === 'notes') {
+      notes += hours
+      continue
+    }
+    if (!row.moduleId) continue
+    totals.set(row.moduleId, (totals.get(row.moduleId) ?? 0) + hours)
   }
-  return snapshot.modules
+  const slices = snapshot.modules
     .map((module) => ({ label: module.name, value: totals.get(module.id) ?? 0 }))
     .filter((slice) => slice.value > 0)
+  let deleted = 0
+  for (const [moduleId, value] of totals) {
+    if (value <= 0) continue
+    if (snapshot.modules.some((module) => module.id === moduleId)) continue
+    deleted += value
+  }
+  if (deleted > 0) slices.push({ label: 'Deleted module', value: deleted })
+  if (pomodoro > 0) slices.push({ label: 'Pomodoro', value: pomodoro })
+  if (notes > 0) slices.push({ label: 'Notes', value: notes })
+  return slices
 }
