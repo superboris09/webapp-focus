@@ -47,6 +47,8 @@ export interface DailyStudyRollup {
    * Total sessions = sessionsCompleted + sessionsLeftEarly.
    */
   sessionsLeftEarly: number
+  /** Where the minutes came from. Demo rows omit this and stay tagged by module. */
+  source?: 'pomodoro' | 'notes' | 'timetable'
 }
 
 export interface DailyQuizRollup {
@@ -84,6 +86,8 @@ export interface InsightsSnapshot {
   goals: WeeklyGoal[]
   /** Absent until a health integration exists. */
   health?: HealthDay[]
+  /** Signed-in check-ins, bucketed to a local calendar day. */
+  checkIns?: Array<{ date: ISODate; energy: string }>
 }
 
 /** Built by `toExamInput`. Never stored. */

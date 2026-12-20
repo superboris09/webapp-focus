@@ -139,28 +139,30 @@ export default function InsightChart({
 
   if (kind === 'donut') {
     const data = slices.filter((slice) => slice.value > 0)
-    if (data.length === 0) return <p className="chart-empty">No figures for this view yet.</p>
+    const empty = data.length === 0
+    const pieData = empty ? [{ label: 'None', value: 1 }] : data
     return (
       <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
+        <PieChart margin={{ top: 12, right: 36, left: 36, bottom: 12 }}>
           <Customized component={() => <Patterns prefix={prefix} palette={palette} />} />
           <Pie
-            data={data}
+            data={pieData}
             dataKey="value"
             nameKey="label"
             innerRadius="56%"
             outerRadius="76%"
-            paddingAngle={2}
-            isAnimationActive={animate}
+            paddingAngle={empty ? 0 : 2}
+            isAnimationActive={animate && !empty}
             animationDuration={300}
             animationEasing="ease-out"
             stroke={palette.paper}
-            label={(entry: { name?: string; value?: number }) =>
-              `${entry.name ?? ''} ${formatTick(Number(entry.value ?? 0), unit)}`
-            }
+            label={false}
           >
-            {data.map((slice, index) => (
-              <Cell key={slice.label} fill={`url(#${prefix}-${PATTERN[index % 4]})`} />
+            {pieData.map((slice, index) => (
+              <Cell
+                key={slice.label}
+                fill={empty ? palette.band : `url(#${prefix}-${PATTERN[index % 4]})`}
+              />
             ))}
           </Pie>
         </PieChart>

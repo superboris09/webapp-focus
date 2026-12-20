@@ -7,6 +7,7 @@ import SiteFooter from '../../shell/SiteFooter'
 import SiteHeader from '../../shell/SiteHeader'
 import { EXPLANATION, INSIGHTS_CONFIG } from '../domain/config'
 import { VERDICT_LABEL } from '../domain/examRecommendation'
+import { mondayOf } from '../domain/dates'
 import { pickNextAction } from '../domain/nextAction'
 import {
   buildGlance,
@@ -42,7 +43,9 @@ import {
   waterSentence,
   type Period,
 } from '../domain/wording'
-import { DemoInsightsSource } from '../data/demoInsightsSource'
+import { fetchBackendPerformance, localTimeZone } from '../data/backendPerformance'
+import { buildLiveSnapshot } from '../data/liveInsights'
+import { readTimetableFacts } from '../data/timetableFacts'
 import InsightChart, {
   ExamChart,
   formatTick,
@@ -70,12 +73,6 @@ function localISODate() {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
-function sampleToday(snapshot: InsightsSnapshot, clockToday: string) {
-  const stamped = snapshot.generatedAt.slice(0, 10)
-  if (snapshot.isDemo && /^\d{4}-\d{2}-\d{2}$/.test(stamped)) return stamped
-  return clockToday
-}
-
 export default function PerformancePage() {
   const reduced = usePrefersReducedMotion()
   const { theme } = useTheme()
@@ -83,10 +80,17 @@ export default function PerformancePage() {
   const [snapshot, setSnapshot] = useState<InsightsSnapshot | null>(null)
 
   useEffect(() => {
-    const source = new DemoInsightsSource()
     let live = true
-    source.getSnapshot(clockToday).then((next) => {
-      if (live) setSnapshot(next)
+    const timeZone = localTimeZone()
+    fetchBackendPerformance(timeZone).then((backend) => {
+      if (!live) return
+      setSnapshot(
+        buildLiveSnapshot({
+          today: clockToday,
+          backend,
+          timetable: readTimetableFacts(),
+        }),
+      )
     })
     return () => {
       live = false
@@ -104,20 +108,18 @@ export default function PerformancePage() {
       <SiteHeader />
       <main className="performance-page" style={paletteStyle(palette)}>
         <div className="performance-wrap">
-          <SampleBanner />
           <nav className="performance-nav" aria-label="Performance sections">
             <a href="#glance">Glance</a>
             <a href="#study">Study</a>
             <a href="#credits">Credits</a>
             <a href="#exams">Exams</a>
-            <a href="#health">Health</a>
+            {/* Health returns later as its own feature. Keep the section code below. */}
           </nav>
           <div className="title-row">
             <h1>Performance</h1>
-            <p className="demo-tag">Demo data</p>
           </div>
           {snapshot ? (
-            <Loaded snapshot={snapshot} today={sampleToday(snapshot, clockToday)} reduced={reduced} dark={theme === 'dark'} />
+            <Loaded snapshot={snapshot} today={clockToday} reduced={reduced} dark={theme === 'dark'} />
           ) : (
             <Skeleton />
           )}
@@ -163,12 +165,20 @@ function Loaded({
         <p className="section-lead">Four numbers for this week, then one next step.</p>
         <div className="glance-grid">
           <Tile label="Study time this week" value={formatDuration(glance.focusMinutes)} sentence={glance.focusSentence} />
-          <Tile label="Focus sessions" value={String(glance.sessions)} unit="sessions" sentence={glance.sessionsSentence} />
+          <Tile
+            label="Focus sessions"
+            value={String(glance.sessions)}
+            unit="sessions"
+            sentence={checkInSentence(
+              glance.sessionsSentence,
+              (snapshot.checkIns ?? []).filter((item) => item.date >= mondayOf(today) && item.date <= today).length,
+            )}
+          />
           <Tile label="Chapters read" value={String(glance.chaptersDone)} unit="done" sentence={glance.chaptersSentence} />
           <Tile
             label="Next exam"
-            value={glance.nextExamDays === null ? '—' : String(glance.nextExamDays)}
-            unit={glance.nextExamDays === null ? undefined : 'days'}
+            value={String(glance.nextExamDays)}
+            unit="days"
             sentence={glance.nextExamSentence}
           />
         </div>
@@ -198,7 +208,7 @@ function Loaded({
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Hours are focus minutes added up. The goal line is the weekly goal. The short bar in the week of 5 Oct is the light week."
+            details="Hours add Pomodoro focus time, notes reading time, and confirmed timetable minutes. The goal line is the weekly timetable goal when one is stored."
             build={(period, compare) => {
               const summary = studyPeriodSummary(snapshot, today, period)
               return {
@@ -255,7 +265,11 @@ function Loaded({
             label="Quiz accuracy"
             value={quizHeadline(snapshot)}
             unit="%"
-            sentence="Quiz accuracy uses answers from this term. A topic needs answers before it appears."
+            sentence={
+              snapshot.dailyQuiz.length === 0
+                ? '0% so far. Quiz answers will show here when that feature is in the app.'
+                : 'Quiz accuracy uses answers from this term. A topic needs answers before it appears.'
+            }
             kinds={['line', 'bar']}
             defaultKind="line"
             defaultPeriod="term"
@@ -281,9 +295,16 @@ function Loaded({
 
       <CreditsSection snapshot={snapshot} today={today} reduced={reduced} palette={palette} />
       <ExamSection snapshot={snapshot} today={today} reduced={reduced} palette={palette} />
-      <HealthSection snapshot={snapshot} today={today} reduced={reduced} palette={palette} />
+      {/* Health and fitness stay in this file so the section can return later. */}
+      {false ? <HealthSection snapshot={snapshot} today={today} reduced={reduced} palette={palette} /> : null}
     </>
   )
+}
+
+function checkInSentence(sentence: string, count: number) {
+  if (count <= 0) return `${sentence} 0 check-ins.`
+  if (count === 1) return `${sentence} 1 check-in.`
+  return `${sentence} ${count} check-ins.`
 }
 
 function Tile({ label, value, unit, sentence }: { label: string; value: string; unit?: string; sentence: string }) {
@@ -382,7 +403,7 @@ function quizHeadline(snapshot: InsightsSnapshot) {
     answered += row.questionsAnswered
     correct += row.questionsCorrect
   }
-  if (answered === 0) return '—'
+  if (answered === 0) return '0'
   return String(Math.round((correct / answered) * 100))
 }
 
@@ -798,6 +819,7 @@ function ExamSection({
     <section id="exams" className="performance-section" aria-labelledby="exams-title">
       <h2 id="exams-title">Exams this term</h2>
       <p className="section-lead">Chance of being ready is an estimate, not a grade.</p>
+      {exams.length === 0 ? <p className="section-lead">No exam is scheduled this term.</p> : null}
       <ul className="exam-list">
         {exams.map((exam) => (
           <li key={exam.moduleId} className="exam-row">
@@ -1180,21 +1202,10 @@ function MoodFace({ mood }: { mood: 'low' | 'okay' | 'good' }) {
   )
 }
 
-function SampleBanner() {
-  return (
-    <div className="sample-banner" role="note">
-      <span className="info-icon" aria-hidden="true">
-        i
-      </span>
-      <p style={{ margin: 0 }}>Sample data. This is a demo student, not your numbers.</p>
-    </div>
-  )
-}
-
 function Skeleton() {
   return (
     <div aria-busy="true" aria-live="polite">
-      <p className="sr-only">Loading sample performance.</p>
+      <p className="sr-only">Loading performance.</p>
       <div className="glance-grid">
         <div className="skeleton" />
         <div className="skeleton" />
