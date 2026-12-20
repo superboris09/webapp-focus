@@ -23,9 +23,14 @@ export type SignupInput = {
 }
 
 export type LoginInput = {
-  email: string
-  emailKey: string
+  username: string
+  usernameKey: string
   password: string
+}
+
+export type UsernameInput = {
+  username: string
+  usernameKey: string
 }
 
 export type FieldParse<T> =
@@ -61,16 +66,33 @@ export function parseLogin(body: unknown): FieldParse<LoginInput> {
   if (!record) return { ok: false, errors: {} }
 
   const errors: Record<string, string> = {}
-  const email = emailValue(record.email, errors)
+  const username = loginUsername(record.username, errors)
   const password = loginPassword(record.password, errors)
-  if (email === null || password === null) return { ok: false, errors }
+  if (username === null || password === null) return { ok: false, errors }
 
   return {
     ok: true,
     value: {
-      email,
-      emailKey: email.toLowerCase(),
+      username,
+      usernameKey: username.toLowerCase(),
       password,
+    },
+  }
+}
+
+export function parseUsernameChoice(body: unknown): FieldParse<UsernameInput> {
+  const record = asRecord(body)
+  if (!record) return { ok: false, errors: {} }
+
+  const errors: Record<string, string> = {}
+  const username = usernameValue(record.username, errors)
+  if (username === null) return { ok: false, errors }
+
+  return {
+    ok: true,
+    value: {
+      username,
+      usernameKey: username.toLowerCase(),
     },
   }
 }
@@ -91,6 +113,20 @@ function readOwn(body: object, key: string): unknown {
 
 function asText(value: unknown): string | null {
   return typeof value === 'string' ? value : null
+}
+
+function loginUsername(value: unknown, errors: Record<string, string>): string | null {
+  const text = asText(value)
+  const username = text === null ? '' : text.trim()
+  if (!username) {
+    errors.username = 'Enter your username.'
+    return null
+  }
+  if (username.length > USERNAME_MAX) {
+    errors.username = `Use ${USERNAME_MAX} characters or fewer.`
+    return null
+  }
+  return username
 }
 
 function usernameValue(value: unknown, errors: Record<string, string>): string | null {

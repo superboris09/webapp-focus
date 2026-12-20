@@ -19,14 +19,14 @@ export type RateLimitDecision =
 
 export type AuthRateLimiter = {
   /**
-   * Reserve one failed sign-in for this email and address.
+   * Reserve one failed sign-in for this username and address.
    * Returns a block when any of the three caps is already full.
    * A block does not add to the count and does not move the window.
    */
   beginLogin(emailKey: string, ip: string): RateLimitDecision
   /**
-   * The password matched. Clears the email+address counter and removes
-   * the reservation from the wider email and address counters.
+   * The password matched. Clears the username+address counter and removes
+   * the reservation from the wider username and address counters.
    */
   recordLoginSuccess(emailKey: string, ip: string): void
   /** Reserve one sign-up attempt from this address. */

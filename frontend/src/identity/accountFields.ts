@@ -46,10 +46,17 @@ export function signupPasswordError(password: string): string | null {
   return null
 }
 
-export function loginErrors(email: string, password: string): Record<string, string> {
+export function loginUsernameError(username: string): string | null {
+  const value = username.trim()
+  if (!value) return 'Enter your username.'
+  if (value.length > USERNAME_MAX) return `Use ${USERNAME_MAX} characters or fewer.`
+  return null
+}
+
+export function loginErrors(username: string, password: string): Record<string, string> {
   const errors: Record<string, string> = {}
-  const emailMessage = emailError(email)
-  if (emailMessage) errors.email = emailMessage
+  const usernameMessage = loginUsernameError(username)
+  if (usernameMessage) errors.username = usernameMessage
   const passwordMessage = loginPasswordError(password)
   if (passwordMessage) errors.password = passwordMessage
   return errors

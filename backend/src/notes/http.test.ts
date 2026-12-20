@@ -116,7 +116,7 @@ describe('notes http', () => {
       const json = await api('/api/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: 'notes-large@example.com', password: 'p'.repeat(20 * 1024) }),
+        body: JSON.stringify({ username: 'notes_large', password: 'p'.repeat(20 * 1024) }),
       })
       jsonRejected = json.status === 400
     } catch {

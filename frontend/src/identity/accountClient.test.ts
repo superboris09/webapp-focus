@@ -12,9 +12,13 @@ import {
   assessSignup,
   idleAccount,
   readCurrentStudent,
+  oauthStartPath,
+  readOAuthProviders,
+  readPendingSocial,
   requestLogin,
   requestLogout,
   requestSignup,
+  requestSocialUsername,
   reviseAccount,
   showsAccountAlert,
 } from './accountClient'
@@ -54,7 +58,7 @@ describe('account client', () => {
     expect(idleAccount).not.toHaveProperty('ready')
     expect(idleAccount).not.toHaveProperty('authenticated')
 
-    const shape = assessLogin('student@school.edu', ' ')
+    const shape = assessLogin('ada', ' ')
     expect(shape.state).toBe('submitting')
     expect(shape.message).toBe('')
     expect(shape).not.toHaveProperty('ready')
@@ -66,7 +70,7 @@ describe('account client', () => {
   })
 
   it('keeps an invalid login as invalid, including a blank password', () => {
-    const result = assessLogin('a@b.c', '')
+    const result = assessLogin('ada', '')
     expect(result.state).toBe('invalid')
     expect(result.message).toBe(INVALID_MESSAGE)
     expect(result.errors.password).toBe('Enter your password.')
@@ -75,7 +79,7 @@ describe('account client', () => {
   it('signs in when login returns the student', async () => {
     const fetchMock = mockFetch(() => jsonResponse(200, ada))
 
-    const result = await requestLogin('  a@b.c  ', 'long-enough')
+    const result = await requestLogin('  ada  ', 'long-enough')
 
     expect(result.state).toBe('authenticated')
     expect(result.errors).toEqual({})
@@ -83,7 +87,7 @@ describe('account client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/login', expect.objectContaining({
       method: 'POST',
       credentials: 'include',
-      body: JSON.stringify({ email: 'a@b.c', password: 'long-enough' }),
+      body: JSON.stringify({ username: 'ada', password: 'long-enough' }),
     }))
   })
 
@@ -125,14 +129,14 @@ describe('account client', () => {
     const fetchMock = mockFetch(() => jsonResponse(401, {
       error: 'invalid',
       errors: {},
-      message: 'The email or password does not match an account.',
+      message: 'The username or password does not match an account.',
     }))
 
-    const result = await requestLogin('a@b.c', 'wrong-password')
+    const result = await requestLogin('ada', 'wrong-password')
 
     expect(result.state).toBe('invalid')
     expect(result.errors).toEqual({})
-    expect(result.message).toBe('The email or password does not match an account.')
+    expect(result.message).toBe('The username or password does not match an account.')
     expect(result.message).not.toBe(LOGIN_UNAVAILABLE)
     expect(fetchMock).toHaveBeenCalledWith('/api/login', expect.objectContaining({ credentials: 'include' }))
   })
@@ -175,7 +179,7 @@ describe('account client', () => {
   it('does not pretend a login succeeded when the service is down', async () => {
     mockFetch(() => Promise.reject(new TypeError('network down')))
 
-    const result = await requestLogin('a@b.c', 'long-enough')
+    const result = await requestLogin('ada', 'long-enough')
 
     expect(result.state).toBe('unavailable')
     expect(result.message).toBe(LOGIN_UNAVAILABLE)
@@ -195,7 +199,7 @@ describe('account client', () => {
   it('does not treat a success status without a student as signed in', async () => {
     mockFetch(() => jsonResponse(200, { error: 'invalid' }))
 
-    const result = await requestLogin('a@b.c', 'long-enough')
+    const result = await requestLogin('ada', 'long-enough')
 
     expect(result.state).toBe('unavailable')
     expect(result.message).toBe(LOGIN_UNAVAILABLE)
@@ -249,9 +253,9 @@ describe('account client', () => {
 
     const stale = { state: 'invalid' as const, errors: {}, message: 'Sign in to continue.' }
     expect(assessLoginAttempt('', '', stale).state).toBe('invalid')
-    expect(assessLoginAttempt('a@b.c', 'long-enough', stale).state).toBe('submitting')
+    expect(assessLoginAttempt('ada', 'long-enough', stale).state).toBe('submitting')
 
-    const result = await requestLogin('a@b.c', 'long-enough')
+    const result = await requestLogin('ada', 'long-enough')
     expect(result.state).toBe('authenticated')
     expect(fetchMock).toHaveBeenCalledWith('/api/logout', expect.objectContaining({ method: 'POST' }))
   })
@@ -286,7 +290,7 @@ describe('account client', () => {
       message: 'Too many attempts. Please try again later.',
     }, { 'Retry-After': '900' }))
 
-    const result = await requestLogin('a@b.c', 'long-enough')
+    const result = await requestLogin('ada', 'long-enough')
 
     expect(result.state).toBe('limited')
     expect(result.errors).toEqual({})
@@ -317,7 +321,7 @@ describe('account client', () => {
       errors: {},
       message: 'Too many attempts. Please try again in 2 minutes.',
     }, { 'Retry-After': '120' }))
-    const fromHeader = await requestLogin('a@b.c', 'long-enough')
+    const fromHeader = await requestLogin('ada', 'long-enough')
     expect(fromHeader.message).toBe('Too many attempts. Please try again in 2 minutes.')
     expect(reviseAccount(fromHeader, { email: 'Enter an email address.' })).toEqual(fromHeader)
 
@@ -334,5 +338,35 @@ describe('account client', () => {
     expect(html).toContain('role="alert"')
     expect(html).toContain('Too many attempts. Please try again in 2 minutes.')
     expect(renderToStaticMarkup(createElement(AccountSummary, { result: idleAccount }))).toBe('')
+  })
+
+  it('hides social providers when the account service says they are off', async () => {
+    mockFetch(() => jsonResponse(200, { google: false, facebook: false }))
+    await expect(readOAuthProviders()).resolves.toEqual({ google: false, facebook: false })
+  })
+
+  it('reads a pending social signup without exposing tokens', async () => {
+    mockFetch(() => jsonResponse(200, {
+      suggestedUsername: 'ada_lovelace',
+      provider: 'google',
+      nextPath: '/timer',
+    }))
+    await expect(readPendingSocial()).resolves.toEqual({
+      suggestedUsername: 'ada_lovelace',
+      provider: 'google',
+      nextPath: '/timer',
+    })
+    expect(oauthStartPath('google', '/dashboard')).toBe('/api/auth/google/start?next=%2Fdashboard')
+  })
+
+  it('creates the social account after the student picks a username', async () => {
+    const fetchMock = mockFetch(() => jsonResponse(201, ada))
+    const result = await requestSocialUsername('  ada  ')
+    expect(result.state).toBe('authenticated')
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/complete', expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+      body: JSON.stringify({ username: 'ada' }),
+    }))
   })
 })

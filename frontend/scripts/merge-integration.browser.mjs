@@ -111,7 +111,7 @@ try {
   await page.getByRole('button', { name: 'Log out', exact: true }).click()
   await page.getByRole('link', { name: 'Log in', exact: true }).waitFor()
   await page.goto(`${origin}/login?next=%2Ftimetable`)
-  await page.locator('input[name=email]').fill('merge_ada@example.test')
+  await page.locator('input[name=username]').fill('merge_ada')
   await page.locator('input[name=password]').fill('Merge-test-passphrase-42')
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
   await page.waitForURL('**/timetable')
