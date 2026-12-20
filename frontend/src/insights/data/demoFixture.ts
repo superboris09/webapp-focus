@@ -9,6 +9,12 @@ import type {
   WeeklyGoal,
 } from '../domain/types'
 
+/**
+ * Sample student snapshot. The live Performance tab does not load this.
+ * To bring the demo back: point PerformancePage at DemoInsightsSource, which
+ * returns DEMO_SNAPSHOT, and render SampleBanner plus the Demo data tag from
+ * frontend/src/insights/ui/demoBanner.tsx.
+ */
 /** The sample student is scored on this calendar day. */
 export const DEMO_TODAY = '2026-11-16'
 const TERM_START = '2026-08-24'
