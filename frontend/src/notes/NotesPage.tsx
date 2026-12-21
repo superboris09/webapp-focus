@@ -44,6 +44,8 @@ import {
   type WeekPoint,
 } from './notesModel'
 import NotesToolbar from './NotesToolbar'
+import StudyLinkPicker from '../study-link/StudyLinkPicker'
+import type { StudyLinkValue } from '../study-link/options'
 import TopicSidebar from './TopicSidebar'
 import WeeklyStudyChart from './WeeklyStudyChart'
 import { dragHasFiles } from './noteDrag'
@@ -198,6 +200,21 @@ export default function NotesPage() {
     return true
   }
 
+  async function linkNote(id: string, link: StudyLinkValue) {
+    if (!ensureStudent()) return
+    const result = await updateDocument(id, link)
+    if (!result.ok) {
+      if (result.kind === 'unauthenticated') {
+        await dropToGuestIfConfirmed()
+        return
+      }
+      setBanner(result.message)
+      return
+    }
+    setDocuments((current) => current.map((document) => (document.id === id ? result.data : document)))
+    setOpened((current) => (current && current.id === id ? result.data : current))
+  }
+
   const needSignIn = () => setSignIn(true)
 
   const dropToGuestIfConfirmed = async () => {
@@ -330,6 +347,20 @@ export default function NotesPage() {
             onRename={(id, name) => {
               if (!ensureStudent()) return
               void updateTopic(id, { name }).then(async (result) => {
+                if (!result.ok) {
+                  if (result.kind === 'unauthenticated') {
+                    await dropToGuestIfConfirmed()
+                    return
+                  }
+                  setBanner(result.message)
+                  return
+                }
+                await refresh()
+              })
+            }}
+            onLinkTopic={(id, link) => {
+              if (!ensureStudent()) return
+              void updateTopic(id, link).then(async (result) => {
                 if (!result.ok) {
                   if (result.kind === 'unauthenticated') {
                     await dropToGuestIfConfirmed()
@@ -477,6 +508,18 @@ export default function NotesPage() {
           trackStudy={signedIn}
           onClose={() => navigate('/notes')}
           onProgress={(progress) => applyProgress(viewing.id, progress, setDocuments, setOpened)}
+          link={
+            signedIn ? (
+              <StudyLinkPicker
+                id={`note-link-${viewing.id}`}
+                legend="Link this note"
+                value={{ moduleId: viewing.moduleId ?? null, taskId: viewing.taskId ?? null }}
+                onChange={(link) => {
+                  void linkNote(viewing.id, link)
+                }}
+              />
+            ) : null
+          }
         />
       ) : null}
       {viewerMissing ? (

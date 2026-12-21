@@ -21,7 +21,7 @@ export class SqlitePerformanceReader {
   private sessions(studentId: string): FocusFact[] {
     return this.db
       .all(
-        `SELECT id, mode, duration_seconds, started_at, status, elapsed_seconds, student_id
+        `SELECT id, mode, duration_seconds, started_at, status, elapsed_seconds, student_id, module_id, task_id
          FROM focus_sessions
          WHERE student_id = ?`,
         [studentId],
@@ -37,6 +37,8 @@ export class SqlitePerformanceReader {
           status: status === 'running' ? 'running' : 'stopped',
           elapsedSeconds: optionalInteger(row, 'elapsed_seconds'),
           studentId: optionalText(row, 'student_id'),
+          moduleId: optionalText(row, 'module_id'),
+          taskId: optionalText(row, 'task_id'),
         }
       })
   }
@@ -46,7 +48,8 @@ export class SqlitePerformanceReader {
       .all(
         `SELECT notes.id, notes.original_name, notes.topic_id, note_topics.name AS topic_name,
                 COALESCE(note_progress.max_percent, 0) AS max_percent,
-                notes.deleted_at
+                notes.deleted_at, notes.module_id, notes.task_id,
+                note_topics.module_id AS topic_module_id, note_topics.task_id AS topic_task_id
          FROM notes
          LEFT JOIN note_progress
            ON note_progress.document_id = notes.id AND note_progress.student_id = notes.student_id
@@ -62,6 +65,10 @@ export class SqlitePerformanceReader {
         topicName: optionalText(row, 'topic_name'),
         maxPercent: requiredInteger(row, 'max_percent'),
         deleted: optionalText(row, 'deleted_at') !== null,
+        moduleId: optionalText(row, 'module_id'),
+        taskId: optionalText(row, 'task_id'),
+        topicModuleId: optionalText(row, 'topic_module_id'),
+        topicTaskId: optionalText(row, 'topic_task_id'),
       }))
   }
 
@@ -83,7 +90,7 @@ export class SqlitePerformanceReader {
   private checkIns(studentId: string): CheckInFact[] {
     return this.db
       .all(
-        `SELECT id, created_at, energy, mood
+        `SELECT id, created_at, energy, mood, module_id, task_id
          FROM check_ins
          WHERE student_id = ?`,
         [studentId],
@@ -93,6 +100,8 @@ export class SqlitePerformanceReader {
         createdAt: requiredText(row, 'created_at'),
         energy: requiredText(row, 'energy'),
         mood: optionalText(row, 'mood'),
+        moduleId: optionalText(row, 'module_id'),
+        taskId: optionalText(row, 'task_id'),
       }))
   }
 }

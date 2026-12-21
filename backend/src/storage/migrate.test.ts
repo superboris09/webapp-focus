@@ -48,6 +48,7 @@ describe('migrations', () => {
       '0013_focus_stop_reason.sql',
       '0014_focus_page_track.sql',
       '0015_social_identities.sql',
+      '0016_study_links.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -74,6 +75,7 @@ describe('migrations', () => {
         '0013_focus_stop_reason',
         '0014_focus_page_track',
         '0015_social_identities',
+        '0016_study_links',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -94,6 +96,7 @@ describe('migrations', () => {
           '0013_focus_stop_reason',
           '0014_focus_page_track',
           '0015_social_identities',
+          '0016_study_links',
         ],
       )
 
@@ -304,6 +307,48 @@ describe('migrations', () => {
       assert.equal(saved?.stop_reason, null)
       assert.equal(saved?.resume_generation, 0)
       assert.equal(saved?.page_track, null)
+    })
+  })
+
+  it('adds optional study links without changing existing rows', () => {
+    withDatabase((db, directory) => {
+      const older = join(directory, 'older')
+      mkdirSync(older)
+      for (const name of readdirSync(migrationsDirectory)) {
+        if (name === '0016_study_links.sql') continue
+        copyFileSync(join(migrationsDirectory, name), join(older, name))
+      }
+      migrate(db, older)
+      db.run(
+        `INSERT INTO accounts (
+           id, username, username_key, email, email_key, password_hash, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['student-1', 'Ada', 'ada', 'ada@example.com', 'ada@example.com', 'scrypt$s$k', '2026-06-15T12:00:00.000Z'],
+      )
+      db.run(
+        `INSERT INTO focus_sessions (
+           id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['run-1', 'work', 300, '2026-06-14T12:00:00.000Z', 'stopped', '2026-06-14T12:05:00.000Z', 300, 'student-1'],
+      )
+      db.run(
+        `INSERT INTO check_ins (id, student_id, energy, mood, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['check-1', 'student-1', 'okay', null, null, '2026-11-18T09:00:00.000Z', '2026-11-18T09:00:00.000Z'],
+      )
+
+      const applied = migrate(db, migrationsDirectory)
+      assert.deepEqual(applied, ['0016_study_links'])
+      const session = db.get('SELECT id, module_id, task_id FROM focus_sessions WHERE id = ?', ['run-1'])
+      assert.equal(session?.id, 'run-1')
+      assert.equal(session?.module_id, null)
+      assert.equal(session?.task_id, null)
+      const check = db.get('SELECT id, module_id, task_id FROM check_ins WHERE id = ?', ['check-1'])
+      assert.equal(check?.id, 'check-1')
+      assert.equal(check?.module_id, null)
+      assert.equal(check?.task_id, null)
+      assert.equal(db.get("SELECT name FROM pragma_table_info('notes') WHERE name = 'module_id'")?.name, 'module_id')
+      assert.equal(db.get("SELECT name FROM pragma_table_info('note_topics') WHERE name = 'task_id'")?.name, 'task_id')
     })
   })
 })

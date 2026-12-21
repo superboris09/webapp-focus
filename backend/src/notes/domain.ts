@@ -169,6 +169,9 @@ export type NoteDocument = {
   id: string
   studentId: string
   topicId: string | null
+  /** Optional timetable module. A topic link is used when both of these are empty. */
+  moduleId?: string | null
+  taskId?: string | null
   originalName: string
   storedName: string
   ext: Extension
@@ -205,6 +208,8 @@ export type DocumentProgressView = {
 export type DocumentView = {
   id: string
   topicId: string | null
+  moduleId: string | null
+  taskId: string | null
   name: string
   ext: Extension
   mime: string
@@ -246,6 +251,8 @@ export type NoteTopic = {
   sortOrder: number
   createdAt: string
   updatedAt: string
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type TopicView = {
@@ -253,6 +260,8 @@ export type TopicView = {
   name: string
   sortOrder: number
   documentCount: number
+  moduleId: string | null
+  taskId: string | null
 }
 
 export type StoredProgress = {
@@ -350,6 +359,8 @@ export function toDocumentView(document: NoteDocument, progress?: DocumentProgre
   return {
     id: document.id,
     topicId: document.topicId,
+    moduleId: document.moduleId ?? null,
+    taskId: document.taskId ?? null,
     name: document.originalName,
     ext: document.ext,
     mime: document.mime,

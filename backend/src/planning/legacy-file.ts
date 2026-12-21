@@ -68,6 +68,8 @@ function parseRow(row: unknown): FocusSessionRow {
     stopReason: null,
     resumeGeneration: 0,
     pageTrack: null,
+    moduleId: null,
+    taskId: null,
   }
 }
 

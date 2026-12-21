@@ -11,6 +11,8 @@ export type CheckInView = {
   note: string | null
   createdAt: string
   updatedAt: string
+  moduleId: string | null
+  taskId: string | null
 }
 
 export class CheckInError extends Error {
@@ -78,6 +80,8 @@ export function createCheckInService(
         note: input.note,
         createdAt,
         updatedAt,
+        moduleId: input.moduleId,
+        taskId: input.taskId,
       }
       try {
         repository.insert(row)
@@ -115,6 +119,8 @@ function keepOrUpdate(
     mood: input.mood,
     note: input.note,
     updatedAt: nextVersion(existing.updatedAt, clock),
+    moduleId: input.linkPresent ? input.moduleId : (existing.moduleId ?? null),
+    taskId: input.linkPresent ? input.taskId : (existing.taskId ?? null),
   })
 }
 
@@ -141,7 +147,9 @@ function nextVersion(existing: string | null, now: Date): string {
 }
 
 function sameContent(existing: CheckInRow, input: SaveInput): boolean {
-  return existing.energy === input.energy && existing.mood === input.mood && existing.note === input.note
+  if (existing.energy !== input.energy || existing.mood !== input.mood || existing.note !== input.note) return false
+  if (!input.linkPresent) return true
+  return (existing.moduleId ?? null) === input.moduleId && (existing.taskId ?? null) === input.taskId
 }
 
 function toView(row: CheckInRow): CheckInView {
@@ -152,5 +160,7 @@ function toView(row: CheckInRow): CheckInView {
     note: row.note,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    moduleId: row.moduleId ?? null,
+    taskId: row.taskId ?? null,
   }
 }

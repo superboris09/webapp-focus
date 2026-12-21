@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { App } from '../app.js'
 import { IdentityError } from '../identity/index.js'
+import { readStudyLink } from '../study-link.js'
 import { clientAddress } from './client-address.js'
 import { requestIsSecure } from './request-security.js'
 import { applySecurityHeaders } from './security-headers.js'
@@ -456,6 +457,8 @@ async function createSession(application: App, req: IncomingMessage, res: Server
     const context: FocusSessionContext = {
       studentId: callerStudentId(application, req),
       mode: created.mode,
+      moduleId: created.moduleId,
+      taskId: created.taskId,
     }
     if (created.id !== undefined && created.capability !== undefined) {
       context.id = created.id
@@ -575,7 +578,14 @@ function writeSessionError(res: ServerResponse, error: unknown): void {
 
 function readCreate(
   body: unknown,
-): { durationSeconds: number; mode: FocusSessionMode; id?: string; capability?: string } | null {
+): {
+  durationSeconds: number
+  mode: FocusSessionMode
+  id?: string
+  capability?: string
+  moduleId: string | null
+  taskId: string | null
+} | null {
   const durationSeconds = readDuration(body)
   if (durationSeconds === null || body === null || typeof body !== 'object' || Array.isArray(body)) return null
   const record = body as Record<string, unknown>
@@ -584,12 +594,21 @@ function readCreate(
     if (!isFocusSessionMode(record.mode)) return null
     mode = record.mode
   }
+  const link = readStudyLink(record)
+  if (!link.ok) return null
   const hasId = Object.hasOwn(record, 'id')
   const hasCapability = Object.hasOwn(record, 'capability')
   if (hasId !== hasCapability) return null
-  if (!hasId) return { durationSeconds, mode }
+  if (!hasId) return { durationSeconds, mode, moduleId: link.link.moduleId, taskId: link.link.taskId }
   if (typeof record.id !== 'string' || typeof record.capability !== 'string') return null
-  return { durationSeconds, mode, id: record.id, capability: record.capability }
+  return {
+    durationSeconds,
+    mode,
+    id: record.id,
+    capability: record.capability,
+    moduleId: link.link.moduleId,
+    taskId: link.link.taskId,
+  }
 }
 
 function readCapability(req: IncomingMessage): string | undefined {

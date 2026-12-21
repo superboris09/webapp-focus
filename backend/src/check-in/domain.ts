@@ -3,6 +3,8 @@
  * Energy is required. Mood and the note are optional. Nothing here touches the database.
  */
 
+import { readStudyLink } from '../study-link.js'
+
 export const MAX_NOTE_LENGTH = 280
 
 export const ENERGY_REQUIRED = 'Choose low, okay, or great.'
@@ -10,6 +12,7 @@ export const MOOD_INVALID = 'Choose a mood from the list, or leave it blank.'
 export const NOTE_TOO_LONG = 'That note is a bit long. A short line is enough.'
 export const NOTE_INVALID = 'That note could not be saved.'
 export const CHECK_IN_INVALID = 'That check-in could not be saved.'
+export const LINK_INVALID = 'Choose a subject or task from your timetable.'
 
 export const ENERGIES = ['low', 'okay', 'great'] as const
 export type Energy = (typeof ENERGIES)[number]
@@ -38,6 +41,10 @@ export type SaveInput = {
    * A phone copy is applied only when this still matches the row.
    */
   baseUpdatedAt: string | null
+  /** True when the body named a module or task, including an explicit clear. */
+  linkPresent: boolean
+  moduleId: string | null
+  taskId: string | null
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -113,6 +120,8 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
   if (!sentAt.ok) return sentAt
   const base = readBaseUpdatedAt(body)
   if (!base.ok) return base
+  const link = readStudyLink(body)
+  if (!link.ok) return { ok: false, message: LINK_INVALID }
 
   return {
     ok: true,
@@ -124,6 +133,9 @@ export function parseSave(body: unknown): { ok: true; value: SaveInput } | { ok:
       createdAt,
       phoneCopy: base.phoneCopy || updatedAt.present || sentAt.present,
       baseUpdatedAt: base.baseUpdatedAt,
+      linkPresent: link.present,
+      moduleId: link.link.moduleId,
+      taskId: link.link.taskId,
     },
   }
 }

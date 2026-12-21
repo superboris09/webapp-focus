@@ -172,6 +172,9 @@ function Loaded({
             sentence={checkInSentence(
               glance.sessionsSentence,
               (snapshot.checkIns ?? []).filter((item) => item.date >= mondayOf(today) && item.date <= today).length,
+              (snapshot.checkIns ?? []).filter(
+                (item) => item.date >= mondayOf(today) && item.date <= today && (item.moduleId || item.taskId),
+              ).length,
             )}
           />
           <Tile label="Chapters read" value={String(glance.chaptersDone)} unit="done" sentence={glance.chaptersSentence} />
@@ -301,10 +304,11 @@ function Loaded({
   )
 }
 
-function checkInSentence(sentence: string, count: number) {
-  if (count <= 0) return `${sentence} 0 check-ins.`
-  if (count === 1) return `${sentence} 1 check-in.`
-  return `${sentence} ${count} check-ins.`
+function checkInSentence(sentence: string, count: number, linked = 0) {
+  const base = count <= 0 ? `${sentence} 0 check-ins.` : count === 1 ? `${sentence} 1 check-in.` : `${sentence} ${count} check-ins.`
+  if (linked <= 0) return base
+  if (linked === 1) return `${base} 1 is linked to a subject.`
+  return `${base} ${linked} are linked to a subject.`
 }
 
 function Tile({ label, value, unit, sentence }: { label: string; value: string; unit?: string; sentence: string }) {

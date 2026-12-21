@@ -30,7 +30,7 @@ npm downloads are cached from both `backend/package-lock.json` and `frontend/pac
 
 Frontend checks: run `npm test` and `npm run build` in `frontend/`. With `npm run preview -- --port 4173` running, `npm run test:merge:browser` checks all feature routes and account changes against its own temporary SQLite/Notes backend. `npm run test:merge:ocr:browser` checks actual local OCR under the production CSP. Both use isolated browser profiles. Flashcard regression scripts remain available as `test:flashcards:*:browser`.
 
-Timer history and Notes viewer statistics remain separate from confirmed Timetable learning allocations. Flashcard ratings do not generate learning minutes. Backend tests redirect Notes files and legacy JSON imports to temporary test directories.
+Timer history and Notes viewer statistics remain separate from confirmed Timetable learning allocations. Performance can still roll linked Pomodoro, notes, and check-in rows into a timetable subject or task when the student chooses one. Flashcard ratings do not generate learning minutes. Backend tests redirect Notes files and legacy JSON imports to temporary test directories.
 
 ```sh
 cd backend

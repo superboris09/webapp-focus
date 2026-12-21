@@ -147,4 +147,81 @@ describe('performance http', { concurrency: false }, () => {
     assert.equal(otherView.totals.pomodoroMinutes, 0)
     assert.deepEqual(otherView.daily, [])
   })
+
+  it('keeps linked hours on the owner and leaves another student at zero', async () => {
+    const owner = await signup('perf_link_owner', 'perf-link-owner@example.com')
+    const other = await signup('perf_link_other', 'perf-link-other@example.com')
+    const moduleId = '00000000-0000-4000-8000-000000000111'
+    const taskId = '00000000-0000-4000-8000-000000000222'
+    const rejected = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ durationSeconds: 60, mode: 'work', moduleId: 'biology' }),
+    })
+    assert.equal(rejected.status, 400)
+
+    const started = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ durationSeconds: 60, mode: 'work', moduleId, taskId }),
+    })
+    assert.equal(started.status, 201)
+    const session = started.body as { id?: unknown; moduleId?: unknown; taskId?: unknown }
+    assert.equal(session.moduleId, moduleId)
+    assert.equal(session.taskId, taskId)
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    assert.equal(
+      (await api(`/api/focus-sessions/${encodeURIComponent(String(session.id))}/stop`, { method: 'POST', cookie: owner.cookie }))
+        .status,
+      200,
+    )
+    const unlinked = await api('/api/focus-sessions', {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ durationSeconds: 30, mode: 'work' }),
+    })
+    assert.equal(unlinked.status, 201)
+    const unlinkedId = (unlinked.body as { id?: unknown }).id
+    assert.equal(
+      (await api(`/api/focus-sessions/${encodeURIComponent(String(unlinkedId))}/stop`, { method: 'POST', cookie: owner.cookie }))
+        .status,
+      200,
+    )
+
+    const check = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: owner.cookie,
+      body: JSON.stringify({ energy: 'great', moduleId, taskId }),
+    })
+    assert.equal(check.status, 201)
+    const saved = check.body as { moduleId?: unknown; taskId?: unknown }
+    assert.equal(saved.moduleId, moduleId)
+    assert.equal(saved.taskId, taskId)
+    const otherCheck = await api('/api/check-ins', {
+      method: 'POST',
+      cookie: other.cookie,
+      body: JSON.stringify({ energy: 'low', moduleId, taskId }),
+    })
+    assert.equal(otherCheck.status, 201)
+
+    const ownerView = snapshotOf((await api('/api/performance?tz=America/New_York', { cookie: owner.cookie })).body)
+    assert.equal(ownerView.timeZone, 'America/New_York')
+    assert.ok(ownerView.totals.checkIns >= 1)
+    const links = (ownerView as { links?: Array<{ moduleId: string | null; taskId: string | null; pomodoroMinutes: number; checkIns: number }> }).links
+    assert.ok(Array.isArray(links))
+    const linked = links?.find((row) => row.moduleId === moduleId && row.taskId === taskId)
+    const open = links?.find((row) => row.moduleId === null && row.taskId === null)
+    assert.ok(linked)
+    assert.ok((linked?.pomodoroMinutes ?? 0) >= 1 / 60)
+    assert.equal(linked?.checkIns, 1)
+    assert.ok(open)
+    const summed = (links ?? []).reduce((sum, row) => sum + row.pomodoroMinutes, 0)
+    assert.ok(Math.abs(summed - ownerView.totals.pomodoroMinutes) < 0.001)
+
+    const otherView = snapshotOf((await api('/api/performance?tz=UTC', { cookie: other.cookie })).body)
+    assert.equal(otherView.totals.pomodoroMinutes, 0)
+    assert.equal(otherView.totals.checkIns, 1)
+    const otherLinks = (otherView as { links?: Array<{ moduleId: string | null; pomodoroMinutes: number }> }).links ?? []
+    assert.equal(otherLinks.some((row) => (row.pomodoroMinutes ?? 0) > 0), false)
+  })
 })

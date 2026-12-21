@@ -16,6 +16,7 @@ import {
 import { canChooseSessionMode, loadFocusHistory, localHistory, subscribeVisitHistory, type FocusHistoryView, type HistoryRange } from './focusHistory'
 import type { SaveState } from './timerRun'
 import SessionTimelapse from './SessionTimelapse'
+import StudyLinkPicker from '../study-link/StudyLinkPicker'
 import './timer.css'
 import '../check-in/checkIn.css'
 
@@ -236,6 +237,13 @@ export default function TimerPage() {
               ) : null}
             </fieldset>
             <TimerPrompt timerBusy={timer.phase !== 'idle'} suggestedMinutes={suggestedMinutes} />
+            <StudyLinkPicker
+              id="timer-study-link"
+              value={timer.studyLink}
+              onChange={timer.setStudyLink}
+              disabled={running}
+              legend="Link this session"
+            />
             <div className="timer-actions">
               <button
                 type="button"

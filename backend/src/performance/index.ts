@@ -16,4 +16,4 @@ export function createPerformance(db: SqlDatabase, now?: () => Date) {
 }
 
 export { aggregatePerformance, dateInTimeZone, percentOf, todayInTimeZone } from './domain.js'
-export type { PerformanceSnapshot } from './domain.js'
+export type { PerformanceSnapshot, StudyLinkRollup } from './domain.js'

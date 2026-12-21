@@ -10,6 +10,8 @@ import SiteHeader from '../shell/SiteHeader'
 import { flushAccountCheckIns, importGuestCheckIns, mergeHeldCheckIns, pendingGuestCount, persistCheckIn, visibleCheckIns, type SaveResult } from './actions'
 import { listCheckIns, saveCheckIn, savePhoneCheckIn } from './client'
 import InsightsPanel from './InsightsPanel'
+import StudyLinkPicker from '../study-link/StudyLinkPicker'
+import type { StudyLinkValue } from '../study-link/options'
 import {
   ENERGIES,
   MOODS,
@@ -42,6 +44,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const [energy, setEnergy] = useState<Energy | null>(null)
   const [mood, setMood] = useState<Mood | null>(null)
   const [note, setNote] = useState('')
+  const [studyLink, setStudyLink] = useState<StudyLinkValue>({ moduleId: null, taskId: null })
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [held, setHeld] = useState<CheckIn | null>(null)
@@ -58,6 +61,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const energyRef = useRef<Energy | null>(null)
   const moodRef = useRef<Mood | null>(null)
   const noteRef = useRef('')
+  const linkRef = useRef<StudyLinkValue>({ moduleId: null, taskId: null })
   const modeRef = useRef<Mode>('guest')
   const itemsRef = useRef<CheckIn[]>([])
   const noteTimer = useRef<number | null>(null)
@@ -71,6 +75,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   energyRef.current = energy
   moodRef.current = mood
   noteRef.current = note
+  linkRef.current = studyLink
   modeRef.current = mode
   itemsRef.current = items
 
@@ -196,6 +201,8 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       energy: energyRef.current,
       mood: moodRef.current,
       note: noteRef.current,
+      moduleId: linkRef.current.moduleId,
+      taskId: linkRef.current.taskId,
     }
     if (!snapshot.energy) return Promise.resolve(false)
     if (!createdAtRef.current) createdAtRef.current = new Date().toISOString()
@@ -452,6 +459,16 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
               <p id="check-in-note-hint" className="check-in-hint">
                 No typing needed. A few words is plenty.
               </p>
+              <StudyLinkPicker
+                id="check-in-study-link"
+                legend="Link this check-in"
+                value={studyLink}
+                onChange={(next) => {
+                  linkRef.current = next
+                  setStudyLink(next)
+                  if (energyRef.current) void enqueueSave()
+                }}
+              />
 
               {suggestion ? (
                 <section className="check-in-suggestion" aria-labelledby="check-in-suggestion-heading">

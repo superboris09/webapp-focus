@@ -3,6 +3,8 @@ import { motion } from 'framer-motion'
 import ConfirmDialog from './ConfirmDialog'
 import { dragHasFiles, dragHasNotes, readDragIds } from './noteDrag'
 import { deleteTopicCopy, topicNameError, type NoteTopic, type TopicFilter } from './notesModel'
+import StudyLinkPicker from '../study-link/StudyLinkPicker'
+import type { StudyLinkValue } from '../study-link/options'
 
 type Props = {
   collapsed: boolean
@@ -19,6 +21,7 @@ type Props = {
   onDropFiles: (topicId: string | null, files: File[]) => void
   signedIn: boolean
   onNeedSignIn: () => void
+  onLinkTopic?: (id: string, link: StudyLinkValue) => void
 }
 
 export default function TopicSidebar({
@@ -36,6 +39,7 @@ export default function TopicSidebar({
   onDropFiles,
   signedIn,
   onNeedSignIn,
+  onLinkTopic,
 }: Props) {
   const [draft, setDraft] = useState('')
   const [draftError, setDraftError] = useState<string | null>(null)
@@ -216,6 +220,19 @@ export default function TopicSidebar({
             </div>
             {draftError ? <p role="alert">{draftError}</p> : null}
           </form>
+          {onLinkTopic && topics.some((topic) => topic.id === filter) ? (
+            <StudyLinkPicker
+              id={`topic-link-${filter}`}
+              legend="Link this topic"
+              value={{
+                moduleId: topics.find((topic) => topic.id === filter)?.moduleId ?? null,
+                taskId: topics.find((topic) => topic.id === filter)?.taskId ?? null,
+              }}
+              onChange={(link) => {
+                if (typeof filter === 'string') onLinkTopic(filter, link)
+              }}
+            />
+          ) : null}
         </div>
       )}
       {pendingDelete ? (

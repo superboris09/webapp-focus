@@ -66,5 +66,7 @@ function parseStoredCheckIn(value: unknown): CheckIn | null {
     mood: isMood(record.mood) ? record.mood : null,
     note: note.length > 0 ? note : null,
     createdAt: record.createdAt,
+    ...(typeof record.moduleId === 'string' ? { moduleId: record.moduleId } : {}),
+    ...(typeof record.taskId === 'string' ? { taskId: record.taskId } : {}),
   }
 }

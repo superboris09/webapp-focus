@@ -26,6 +26,12 @@ export interface NoteRepository {
     updatedAt: string,
   ): Promise<NoteDocument | null>
   renameDocument(studentId: string, documentId: string, name: string, updatedAt: string): Promise<NoteDocument | null>
+  setDocumentLink(
+    studentId: string,
+    documentId: string,
+    link: { moduleId: string | null; taskId: string | null },
+    updatedAt: string,
+  ): Promise<NoteDocument | null>
 
   insertTopic(topic: NoteTopic): Promise<void>
   getTopic(studentId: string, topicId: string): Promise<NoteTopic | null>
@@ -33,7 +39,7 @@ export interface NoteRepository {
   updateTopic(
     studentId: string,
     topicId: string,
-    patch: { name?: string; sortOrder?: number; updatedAt: string },
+    patch: { name?: string; sortOrder?: number; moduleId?: string | null; taskId?: string | null; updatedAt: string },
   ): Promise<NoteTopic | null>
   deleteTopic(
     studentId: string,
@@ -124,6 +130,20 @@ export class MemoryNoteRepository implements NoteRepository {
     return clone(document)
   }
 
+  async setDocumentLink(
+    studentId: string,
+    documentId: string,
+    link: { moduleId: string | null; taskId: string | null },
+    updatedAt: string,
+  ): Promise<NoteDocument | null> {
+    const document = this.owned(studentId, documentId)
+    if (!document) return null
+    document.moduleId = link.moduleId
+    document.taskId = link.taskId
+    document.updatedAt = updatedAt
+    return clone(document)
+  }
+
   async insertTopic(topic: NoteTopic): Promise<void> {
     if (this.topics.has(topic.id)) throw new Error('duplicate topic id')
     this.topics.set(topic.id, cloneTopic(topic))
@@ -147,12 +167,14 @@ export class MemoryNoteRepository implements NoteRepository {
   async updateTopic(
     studentId: string,
     topicId: string,
-    patch: { name?: string; sortOrder?: number; updatedAt: string },
+    patch: { name?: string; sortOrder?: number; moduleId?: string | null; taskId?: string | null; updatedAt: string },
   ): Promise<NoteTopic | null> {
     const topic = this.topics.get(topicId)
     if (!topic || topic.studentId !== studentId) return null
     if (patch.name !== undefined) topic.name = patch.name
     if (patch.sortOrder !== undefined) topic.sortOrder = patch.sortOrder
+    if (patch.moduleId !== undefined) topic.moduleId = patch.moduleId
+    if (patch.taskId !== undefined) topic.taskId = patch.taskId
     topic.updatedAt = patch.updatedAt
     return cloneTopic(topic)
   }
@@ -228,6 +250,8 @@ function cloneTopic(topic: NoteTopic): NoteTopic {
     sortOrder: topic.sortOrder,
     createdAt: topic.createdAt,
     updatedAt: topic.updatedAt,
+    moduleId: topic.moduleId ?? null,
+    taskId: topic.taskId ?? null,
   }
 }
 
@@ -273,5 +297,7 @@ function clone(document: NoteDocument): NoteDocument {
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
     deletedAt: document.deletedAt,
+    moduleId: document.moduleId ?? null,
+    taskId: document.taskId ?? null,
   }
 }

@@ -38,6 +38,9 @@ describe('check-in requests', () => {
         createdAt: null,
         phoneCopy: false,
         baseUpdatedAt: null,
+        linkPresent: false,
+        moduleId: null,
+        taskId: null,
       },
     })
     const saved = parseSave(
@@ -59,6 +62,9 @@ describe('check-in requests', () => {
         createdAt: '2026-11-18T21:20:00.000Z',
         phoneCopy: false,
         baseUpdatedAt: null,
+        linkPresent: false,
+        moduleId: null,
+        taskId: null,
       },
     })
     const based = parseSave({

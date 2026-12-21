@@ -71,27 +71,86 @@ export function buildLiveSnapshot(input: {
     current.sessionsLeftEarly += row.sessionsLeftEarly
   }
 
-  for (const row of backend.daily) {
-    if (!ISO.test(row.date)) continue
-    if (row.pomodoroMinutes > 0 || row.pomodoroFinished > 0 || row.pomodoroEndedEarly > 0) {
-      add({
-        date: row.date,
-        moduleId: null,
-        source: 'pomodoro',
-        focusMinutes: Math.max(0, row.pomodoroMinutes),
-        sessionsCompleted: Math.max(0, row.pomodoroFinished),
-        sessionsLeftEarly: Math.max(0, row.pomodoroEndedEarly),
-      })
+  const links = backend.links ?? []
+  if (links.length === 0) {
+    for (const row of backend.daily) {
+      if (!ISO.test(row.date)) continue
+      if (row.pomodoroMinutes > 0 || row.pomodoroFinished > 0 || row.pomodoroEndedEarly > 0) {
+        add({
+          date: row.date,
+          moduleId: null,
+          source: 'pomodoro',
+          focusMinutes: Math.max(0, row.pomodoroMinutes),
+          sessionsCompleted: Math.max(0, row.pomodoroFinished),
+          sessionsLeftEarly: Math.max(0, row.pomodoroEndedEarly),
+        })
+      }
+      if (row.notesMinutes > 0) {
+        add({
+          date: row.date,
+          moduleId: null,
+          source: 'notes',
+          focusMinutes: Math.max(0, row.notesMinutes),
+          sessionsCompleted: 0,
+          sessionsLeftEarly: 0,
+        })
+      }
     }
-    if (row.notesMinutes > 0) {
-      add({
-        date: row.date,
-        moduleId: null,
-        source: 'notes',
-        focusMinutes: Math.max(0, row.notesMinutes),
-        sessionsCompleted: 0,
-        sessionsLeftEarly: 0,
-      })
+  } else {
+    const used = new Map<string, { pomodoro: number; notes: number }>()
+    for (const row of links) {
+      if (!ISO.test(row.date)) continue
+      const moduleId = resolveModuleId(row.moduleId, row.taskId, input.timetable)
+      const bucket = used.get(row.date) ?? { pomodoro: 0, notes: 0 }
+      if (row.pomodoroMinutes > 0 || row.pomodoroFinished > 0 || row.pomodoroEndedEarly > 0) {
+        add({
+          date: row.date,
+          moduleId,
+          source: 'pomodoro',
+          focusMinutes: Math.max(0, row.pomodoroMinutes),
+          sessionsCompleted: Math.max(0, row.pomodoroFinished),
+          sessionsLeftEarly: Math.max(0, row.pomodoroEndedEarly),
+        })
+        bucket.pomodoro += Math.max(0, row.pomodoroMinutes)
+      }
+      if (row.notesMinutes > 0) {
+        add({
+          date: row.date,
+          moduleId,
+          source: 'notes',
+          focusMinutes: Math.max(0, row.notesMinutes),
+          sessionsCompleted: 0,
+          sessionsLeftEarly: 0,
+        })
+        bucket.notes += Math.max(0, row.notesMinutes)
+      }
+      used.set(row.date, bucket)
+    }
+    for (const row of backend.daily) {
+      if (!ISO.test(row.date)) continue
+      const bucket = used.get(row.date) ?? { pomodoro: 0, notes: 0 }
+      const pomodoroGap = Math.max(0, row.pomodoroMinutes - bucket.pomodoro)
+      const notesGap = Math.max(0, row.notesMinutes - bucket.notes)
+      if (pomodoroGap > 0) {
+        add({
+          date: row.date,
+          moduleId: null,
+          source: 'pomodoro',
+          focusMinutes: pomodoroGap,
+          sessionsCompleted: 0,
+          sessionsLeftEarly: 0,
+        })
+      }
+      if (notesGap > 0) {
+        add({
+          date: row.date,
+          moduleId: null,
+          source: 'notes',
+          focusMinutes: notesGap,
+          sessionsCompleted: 0,
+          sessionsLeftEarly: 0,
+        })
+      }
     }
   }
 
@@ -115,11 +174,18 @@ export function buildLiveSnapshot(input: {
     toInsightModule(module, progressByModule.get(module.id) ?? 0, hoursByModule.get(module.id) ?? 0, today),
   )
 
+  const studiedTasks = linkedTaskIds(links, backend.notes)
   const chapters: Chapter[] = [
-    ...liveBlocks.map((block, index) => blockChapter(block, index, input.timetable.activity.sessions)),
+    ...liveBlocks.map((block, index) => {
+      const chapter = blockChapter(block, index, input.timetable.activity.sessions)
+      if (chapter.status === 'not_started' && studiedTasks.has(block.id)) {
+        return { ...chapter, status: 'in_progress' as const }
+      }
+      return chapter
+    }),
     ...backend.notes.map((note, index) => ({
       id: `note-${note.id}`,
-      moduleId: note.topicId ?? 'notes',
+      moduleId: note.moduleId ?? note.topicId ?? 'notes',
       title: note.name,
       order: liveBlocks.length + index + 1,
       status: note.status,
@@ -152,8 +218,39 @@ export function buildLiveSnapshot(input: {
     dailyStudy: [...daily.values()].sort((left, right) => (left.date < right.date ? -1 : 1)),
     dailyQuiz: [],
     goals: weeklyGoals(input.timetable.activity),
-    checkIns: backend.checkIns.map((item) => ({ date: item.date, energy: item.energy })),
+    checkIns: backend.checkIns.map((item) => ({
+      date: item.date,
+      energy: item.energy,
+      moduleId: item.moduleId ?? null,
+      taskId: item.taskId ?? null,
+    })),
   }
+}
+
+function resolveModuleId(moduleId: string | null, taskId: string | null, timetable: TimetableFacts): string | null {
+  if (moduleId) return moduleId
+  if (!taskId) return null
+  const live = timetable.activity.blocks.find((block) => block.id === taskId)
+  if (live) return live.moduleId
+  const archived = timetable.activity.archivedBlocks.find((entry) => entry.block.id === taskId)
+  return archived?.block.moduleId ?? null
+}
+
+function linkedTaskIds(
+  links: BackendPerformance['links'],
+  notes: BackendPerformance['notes'],
+): Set<string> {
+  const ids = new Set<string>()
+  for (const row of links) {
+    if (!row.taskId) continue
+    if (row.pomodoroMinutes > 0 || row.notesMinutes > 0) ids.add(row.taskId)
+  }
+  for (const note of notes) {
+    if (note.taskId && (note.status === 'in_progress' || note.status === 'done' || note.maxPercent > 0)) {
+      ids.add(note.taskId)
+    }
+  }
+  return ids
 }
 
 export function taskCompletionPercent(chapters: readonly Chapter[]): number {

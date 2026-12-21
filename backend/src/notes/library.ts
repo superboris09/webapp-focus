@@ -23,6 +23,7 @@ import {
   type TopicView,
 } from './domain.js'
 import type { NoteRepository } from './repository.js'
+import { readStudyLink } from '../study-link.js'
 import { documentDirectory, readInside } from './storage.js'
 import { deleteNoteDocument } from './sweep.js'
 
@@ -100,6 +101,8 @@ export function createLibrary(options: {
       name: topic.name,
       sortOrder: topic.sortOrder,
       documentCount: documents.filter((document) => document.topicId === topic.id).length,
+      moduleId: topic.moduleId ?? null,
+      taskId: topic.taskId ?? null,
     }
   }
 
@@ -174,7 +177,13 @@ export function createLibrary(options: {
       if (!owner || !id) return missing()
       const parsed = asRecord(body)
       if (!parsed) return invalid('Nothing to update.')
-      const patch: { name?: string; sortOrder?: number; updatedAt: string } = { updatedAt: now().toISOString() }
+      const patch: {
+        name?: string
+        sortOrder?: number
+        moduleId?: string | null
+        taskId?: string | null
+        updatedAt: string
+      } = { updatedAt: now().toISOString() }
       if ('name' in parsed) {
         if (typeof parsed.name !== 'string') return invalid('Enter a topic name.')
         const name = cleanTopicName(parsed.name)
@@ -188,7 +197,15 @@ export function createLibrary(options: {
         }
         patch.sortOrder = sortOrder
       }
-      if (patch.name === undefined && patch.sortOrder === undefined) return invalid('Nothing to update.')
+      const topicLink = readStudyLink(parsed)
+      if (!topicLink.ok) return invalid('Choose a subject or task from your timetable.')
+      if (topicLink.present) {
+        patch.moduleId = topicLink.link.moduleId
+        patch.taskId = topicLink.link.taskId
+      }
+      if (patch.name === undefined && patch.sortOrder === undefined && !topicLink.present) {
+        return invalid('Nothing to update.')
+      }
       return withLock(owner, async () => {
         const updated = await repository.updateTopic(owner, id, patch)
         if (!updated) return missing()
@@ -233,6 +250,8 @@ export function createLibrary(options: {
       if (!parsed) return invalid('Nothing to update.')
       let nextTopic: string | null | undefined
       let nextName: string | undefined
+      const documentLink = readStudyLink(parsed)
+      if (!documentLink.ok) return invalid('Choose a subject or task from your timetable.')
       if ('topicId' in parsed) {
         if (parsed.topicId === null) {
           nextTopic = null
@@ -252,7 +271,9 @@ export function createLibrary(options: {
         if (!name.ok) return invalid(name.message)
         nextName = name.value
       }
-      if (nextTopic === undefined && nextName === undefined) return invalid('Nothing to update.')
+      if (nextTopic === undefined && nextName === undefined && !documentLink.present) {
+        return invalid('Nothing to update.')
+      }
       const stamp = now().toISOString()
       return withLock(owner, async () => {
         const existing = await repository.get(owner, id)
@@ -266,6 +287,10 @@ export function createLibrary(options: {
         if (nextName !== undefined) {
           const renamed = await repository.renameDocument(owner, id, nextName, stamp)
           if (!renamed) return missing()
+        }
+        if (documentLink.present) {
+          const linked = await repository.setDocumentLink(owner, id, documentLink.link, stamp)
+          if (!linked) return missing()
         }
         const document = await repository.get(owner, id)
         if (!document) return missing()
