@@ -98,12 +98,16 @@ export type CheckIn = {
   createdAt: string
   /** The account's version of this check-in, when the account has answered. Left off a live save. */
   updatedAt?: string
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type CheckInDraft = {
   energy: Energy | null
   mood: Mood | null
   note: string
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type OpenTask = {
@@ -241,6 +245,7 @@ export function completeCheckIn(
       mood: draft.mood,
       note: note.note,
       createdAt,
+      ...(draft.moduleId || draft.taskId ? { moduleId: draft.moduleId ?? null, taskId: draft.taskId ?? null } : {}),
     },
   }
 }

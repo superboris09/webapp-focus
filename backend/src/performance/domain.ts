@@ -14,6 +14,8 @@ export type FocusFact = {
   status: 'running' | 'stopped'
   elapsedSeconds: number | null
   studentId: string | null
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type NoteFact = {
@@ -23,6 +25,10 @@ export type NoteFact = {
   topicName: string | null
   maxPercent: number
   deleted: boolean
+  moduleId?: string | null
+  taskId?: string | null
+  topicModuleId?: string | null
+  topicTaskId?: string | null
 }
 
 export type SliceFact = {
@@ -36,6 +42,8 @@ export type CheckInFact = {
   createdAt: string
   energy: string
   mood: string | null
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type PerformanceFacts = {
@@ -61,6 +69,20 @@ export type NoteProgress = {
   topicName: string | null
   maxPercent: number
   status: 'done' | 'in_progress' | 'not_started'
+  moduleId: string | null
+  taskId: string | null
+}
+
+/** One day's minutes or check-ins for a module/task pair. Null ids are unlinked. */
+export type StudyLinkRollup = {
+  date: string
+  moduleId: string | null
+  taskId: string | null
+  pomodoroMinutes: number
+  pomodoroFinished: number
+  pomodoroEndedEarly: number
+  notesMinutes: number
+  checkIns: number
 }
 
 export type PerformanceSnapshot = {
@@ -68,8 +90,16 @@ export type PerformanceSnapshot = {
   timeZone: string
   today: string
   daily: DailyPerformance[]
+  links: StudyLinkRollup[]
   notes: NoteProgress[]
-  checkIns: Array<{ id: string; date: string; energy: string; mood: string | null }>
+  checkIns: Array<{
+    id: string
+    date: string
+    energy: string
+    mood: string | null
+    moduleId: string | null
+    taskId: string | null
+  }>
   totals: {
     pomodoroMinutes: number
     pomodoroFinished: number
@@ -165,6 +195,41 @@ function emptyDay(date: string): DailyPerformance {
   }
 }
 
+function emptyLink(date: string, moduleId: string | null, taskId: string | null): StudyLinkRollup {
+  return {
+    date,
+    moduleId,
+    taskId,
+    pomodoroMinutes: 0,
+    pomodoroFinished: 0,
+    pomodoroEndedEarly: 0,
+    notesMinutes: 0,
+    checkIns: 0,
+  }
+}
+
+function linkKey(date: string, moduleId: string | null, taskId: string | null): string {
+  return `${date}|${moduleId ?? ''}|${taskId ?? ''}`
+}
+
+function linkOf(
+  map: Map<string, StudyLinkRollup>,
+  date: string,
+  moduleId: string | null,
+  taskId: string | null,
+): StudyLinkRollup {
+  const key = linkKey(date, moduleId, taskId)
+  const existing = map.get(key)
+  if (existing) return existing
+  const created = emptyLink(date, moduleId, taskId)
+  map.set(key, created)
+  return created
+}
+
+function storedId(value: string | null | undefined): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
 function dayOf(map: Map<string, DailyPerformance>, date: string): DailyPerformance {
   const existing = map.get(date)
   if (existing) return existing
@@ -186,6 +251,7 @@ export function aggregatePerformance(
   const timeZone = isValidTimeZone(input.timeZone) ? input.timeZone : 'UTC'
   const today = todayInTimeZone(input.now, timeZone)
   const days = new Map<string, DailyPerformance>()
+  const links = new Map<string, StudyLinkRollup>()
 
   for (const session of facts.sessions) {
     if (session.studentId !== input.studentId) continue
@@ -196,12 +262,24 @@ export function aggregatePerformance(
     if (elapsed <= 0 && session.status === 'running') continue
     const row = dayOf(days, date)
     row.pomodoroMinutes += elapsed / 60
-    if (finishedWork(session, elapsed)) row.pomodoroFinished += 1
+    const finished = finishedWork(session, elapsed)
+    if (finished) row.pomodoroFinished += 1
     else row.pomodoroEndedEarly += 1
+    const linked = linkOf(links, date, storedId(session.moduleId), storedId(session.taskId))
+    linked.pomodoroMinutes += elapsed / 60
+    if (finished) linked.pomodoroFinished += 1
+    else linked.pomodoroEndedEarly += 1
   }
 
   const liveNotes = facts.notes.filter((note) => !note.deleted)
   const liveIds = new Set(liveNotes.map((note) => note.id))
+  const noteLinks = new Map<string, { moduleId: string | null; taskId: string | null }>()
+  for (const note of liveNotes) {
+    const ownModule = storedId(note.moduleId)
+    const ownTask = storedId(note.taskId)
+    if (ownModule || ownTask) noteLinks.set(note.id, { moduleId: ownModule, taskId: ownTask })
+    else noteLinks.set(note.id, { moduleId: storedId(note.topicModuleId), taskId: storedId(note.topicTaskId) })
+  }
 
   for (const slice of facts.slices) {
     if (!liveIds.has(slice.documentId)) continue
@@ -209,6 +287,8 @@ export function aggregatePerformance(
     const date = dateInTimeZone(slice.createdAt, timeZone)
     if (!date) continue
     dayOf(days, date).notesMinutes += slice.seconds / 60
+    const noteLink = noteLinks.get(slice.documentId) ?? { moduleId: null, taskId: null }
+    linkOf(links, date, noteLink.moduleId, noteLink.taskId).notesMinutes += slice.seconds / 60
   }
 
   const checkIns: PerformanceSnapshot['checkIns'] = []
@@ -216,11 +296,15 @@ export function aggregatePerformance(
     const date = dateInTimeZone(item.createdAt, timeZone)
     if (!date) continue
     dayOf(days, date).checkIns += 1
-    checkIns.push({ id: item.id, date, energy: item.energy, mood: item.mood })
+    const moduleId = storedId(item.moduleId)
+    const taskId = storedId(item.taskId)
+    linkOf(links, date, moduleId, taskId).checkIns += 1
+    checkIns.push({ id: item.id, date, energy: item.energy, mood: item.mood, moduleId, taskId })
   }
 
   const notes: NoteProgress[] = liveNotes.map((note) => {
     const maxPercent = clampPercent(note.maxPercent)
+    const link = noteLinks.get(note.id) ?? { moduleId: null, taskId: null }
     return {
       id: note.id,
       name: note.name,
@@ -228,10 +312,18 @@ export function aggregatePerformance(
       topicName: note.topicName,
       maxPercent,
       status: noteStatus(maxPercent),
+      moduleId: link.moduleId,
+      taskId: link.taskId,
     }
   })
 
   const daily = [...days.values()].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0))
+  const linkRows = [...links.values()].sort((left, right) => {
+    if (left.date !== right.date) return left.date < right.date ? -1 : 1
+    const leftKey = `${left.moduleId ?? ''}|${left.taskId ?? ''}`
+    const rightKey = `${right.moduleId ?? ''}|${right.taskId ?? ''}`
+    return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0
+  })
   const totals = {
     pomodoroMinutes: 0,
     pomodoroFinished: 0,
@@ -263,6 +355,7 @@ export function aggregatePerformance(
     timeZone,
     today,
     daily,
+    links: linkRows,
     notes,
     checkIns,
     totals,

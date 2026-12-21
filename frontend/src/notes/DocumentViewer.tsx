@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { notesViewerTitle } from '../shell/documentTitle'
 import { renderMarkdown } from './renderMarkdown'
@@ -37,6 +37,7 @@ type Props = {
   trackStudy: boolean
   onClose?: () => void
   onProgress?: (progress: ReadingProgress) => void
+  link?: ReactNode
 }
 
 export default function DocumentViewer({
@@ -48,6 +49,7 @@ export default function DocumentViewer({
   trackStudy,
   onClose,
   onProgress,
+  link,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const progressRef = useRef(note.progress)
@@ -136,6 +138,7 @@ export default function DocumentViewer({
     return (
       <article className="viewer-page">
         {toolbar}
+        {link}
         <div className="viewer-stage">{body}</div>
       </article>
     )
@@ -153,6 +156,7 @@ export default function DocumentViewer({
     >
       <div className="viewer-dialog-inner">
         {toolbar}
+        {link}
         <div className="viewer-stage">{body}</div>
       </div>
     </dialog>

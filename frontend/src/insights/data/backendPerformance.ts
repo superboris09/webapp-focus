@@ -7,6 +7,17 @@ export type BackendDaily = {
   checkIns: number
 }
 
+export type BackendLink = {
+  date: string
+  moduleId: string | null
+  taskId: string | null
+  pomodoroMinutes: number
+  pomodoroFinished: number
+  pomodoroEndedEarly: number
+  notesMinutes: number
+  checkIns: number
+}
+
 export type BackendNote = {
   id: string
   name: string
@@ -14,6 +25,8 @@ export type BackendNote = {
   topicName: string | null
   maxPercent: number
   status: 'done' | 'in_progress' | 'not_started'
+  moduleId: string | null
+  taskId: string | null
 }
 
 export type BackendPerformance = {
@@ -21,8 +34,9 @@ export type BackendPerformance = {
   timeZone: string
   today: string
   daily: BackendDaily[]
+  links: BackendLink[]
   notes: BackendNote[]
-  checkIns: Array<{ id: string; date: string; energy: string; mood: string | null }>
+  checkIns: Array<{ id: string; date: string; energy: string; mood: string | null; moduleId: string | null; taskId: string | null }>
   totals: {
     pomodoroMinutes: number
     pomodoroFinished: number
@@ -42,6 +56,7 @@ export function emptyBackendPerformance(today: string, timeZone: string): Backen
     timeZone,
     today,
     daily: [],
+    links: [],
     notes: [],
     checkIns: [],
     totals: {
@@ -82,11 +97,20 @@ export function parseBackendPerformance(value: unknown): BackendPerformance | nu
   if (!Array.isArray(value.daily) || !Array.isArray(value.notes) || !Array.isArray(value.checkIns) || !isRecord(value.totals)) {
     return null
   }
+  if (value.links !== undefined && !Array.isArray(value.links)) return null
   const daily: BackendDaily[] = []
   for (const row of value.daily) {
     const parsed = parseDaily(row)
     if (!parsed) return null
     daily.push(parsed)
+  }
+  const links: BackendLink[] = []
+  if (Array.isArray(value.links)) {
+    for (const row of value.links) {
+      const parsed = parseLink(row)
+      if (!parsed) return null
+      links.push(parsed)
+    }
   }
   const notes: BackendNote[] = []
   for (const row of value.notes) {
@@ -104,6 +128,8 @@ export function parseBackendPerformance(value: unknown): BackendPerformance | nu
       date: row.date,
       energy: row.energy,
       mood: typeof row.mood === 'string' ? row.mood : null,
+      moduleId: typeof row.moduleId === 'string' ? row.moduleId : null,
+      taskId: typeof row.taskId === 'string' ? row.taskId : null,
     })
   }
   const totals = value.totals
@@ -112,6 +138,7 @@ export function parseBackendPerformance(value: unknown): BackendPerformance | nu
     timeZone: value.timeZone,
     today: value.today,
     daily,
+    links,
     notes,
     checkIns,
     totals: {
@@ -125,6 +152,16 @@ export function parseBackendPerformance(value: unknown): BackendPerformance | nu
       checkIns: num(totals.checkIns),
       notesReadPercent: num(totals.notesReadPercent),
     },
+  }
+}
+
+function parseLink(value: unknown): BackendLink | null {
+  const daily = parseDaily(value)
+  if (!daily || !isRecord(value)) return null
+  return {
+    ...daily,
+    moduleId: typeof value.moduleId === 'string' ? value.moduleId : null,
+    taskId: typeof value.taskId === 'string' ? value.taskId : null,
   }
 }
 
@@ -151,6 +188,8 @@ function parseNote(value: unknown): BackendNote | null {
     topicName: typeof value.topicName === 'string' ? value.topicName : null,
     maxPercent: num(value.maxPercent),
     status,
+    moduleId: typeof value.moduleId === 'string' ? value.moduleId : null,
+    taskId: typeof value.taskId === 'string' ? value.taskId : null,
   }
 }
 

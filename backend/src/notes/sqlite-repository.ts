@@ -15,7 +15,7 @@ import type { SqlDatabase, SqlRow } from '../storage/sql.js'
 const COLUMNS = `
   id, student_id, topic_id, original_name, stored_name, ext, mime, size_bytes,
   checksum_sha256, status, page_count, thumb_available, preview_pdf_available,
-  preview_source, created_at, updated_at, deleted_at
+  preview_source, created_at, updated_at, deleted_at, module_id, task_id
 `
 
 /**
@@ -28,7 +28,7 @@ export class SqliteNoteRepository implements NoteRepository {
 
   async insert(document: NoteDocument): Promise<void> {
     this.db.run(
-      `INSERT INTO notes (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO notes (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parameters(document),
     )
   }
@@ -122,17 +122,42 @@ export class SqliteNoteRepository implements NoteRepository {
     return this.get(studentId, documentId)
   }
 
+  async setDocumentLink(
+    studentId: string,
+    documentId: string,
+    link: { moduleId: string | null; taskId: string | null },
+    updatedAt: string,
+  ): Promise<NoteDocument | null> {
+    const result = this.db.run(
+      `UPDATE notes
+       SET module_id = ?, task_id = ?, updated_at = ?
+       WHERE id = ? AND student_id = ? AND deleted_at IS NULL`,
+      [link.moduleId, link.taskId, updatedAt, documentId, studentId],
+    )
+    if (result.changes === 0) return null
+    return this.get(studentId, documentId)
+  }
+
   async insertTopic(topic: NoteTopic): Promise<void> {
     this.db.run(
-      `INSERT INTO note_topics (id, student_id, name, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [topic.id, topic.studentId, topic.name, topic.sortOrder, topic.createdAt, topic.updatedAt],
+      `INSERT INTO note_topics (id, student_id, name, sort_order, created_at, updated_at, module_id, task_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        topic.id,
+        topic.studentId,
+        topic.name,
+        topic.sortOrder,
+        topic.createdAt,
+        topic.updatedAt,
+        topic.moduleId ?? null,
+        topic.taskId ?? null,
+      ],
     )
   }
 
   async getTopic(studentId: string, topicId: string): Promise<NoteTopic | null> {
     const row = this.db.get(
-      `SELECT id, student_id, name, sort_order, created_at, updated_at
+      `SELECT id, student_id, name, sort_order, created_at, updated_at, module_id, task_id
        FROM note_topics WHERE id = ? AND student_id = ?`,
       [topicId, studentId],
     )
@@ -142,7 +167,7 @@ export class SqliteNoteRepository implements NoteRepository {
   async listTopics(studentId: string): Promise<NoteTopic[]> {
     return this.db
       .all(
-        `SELECT id, student_id, name, sort_order, created_at, updated_at
+        `SELECT id, student_id, name, sort_order, created_at, updated_at, module_id, task_id
          FROM note_topics
          WHERE student_id = ?
          ORDER BY sort_order, created_at, id`,
@@ -154,7 +179,7 @@ export class SqliteNoteRepository implements NoteRepository {
   async updateTopic(
     studentId: string,
     topicId: string,
-    patch: { name?: string; sortOrder?: number; updatedAt: string },
+    patch: { name?: string; sortOrder?: number; moduleId?: string | null; taskId?: string | null; updatedAt: string },
   ): Promise<NoteTopic | null> {
     const sets = ['updated_at = ?']
     const params: Array<string | number | null> = [patch.updatedAt]
@@ -165,6 +190,14 @@ export class SqliteNoteRepository implements NoteRepository {
     if (patch.sortOrder !== undefined) {
       sets.unshift('sort_order = ?')
       params.unshift(patch.sortOrder)
+    }
+    if (patch.moduleId !== undefined) {
+      sets.push('module_id = ?')
+      params.push(patch.moduleId)
+    }
+    if (patch.taskId !== undefined) {
+      sets.push('task_id = ?')
+      params.push(patch.taskId)
     }
     params.push(topicId, studentId)
     const result = this.db.run(
@@ -283,6 +316,8 @@ function parameters(document: NoteDocument): Array<string | number | null> {
     document.createdAt,
     document.updatedAt,
     document.deletedAt,
+    document.moduleId ?? null,
+    document.taskId ?? null,
   ]
 }
 
@@ -307,6 +342,8 @@ function mapDocument(row: SqlRow): NoteDocument {
     createdAt: requiredText(row, 'created_at'),
     updatedAt: requiredText(row, 'updated_at'),
     deletedAt: optionalText(row, 'deleted_at'),
+    moduleId: optionalText(row, 'module_id'),
+    taskId: optionalText(row, 'task_id'),
   }
 }
 
@@ -331,6 +368,8 @@ function mapTopic(row: SqlRow): NoteTopic {
     sortOrder: requiredInteger(row, 'sort_order'),
     createdAt: requiredText(row, 'created_at'),
     updatedAt: requiredText(row, 'updated_at'),
+    moduleId: optionalText(row, 'module_id'),
+    taskId: optionalText(row, 'task_id'),
   }
 }
 

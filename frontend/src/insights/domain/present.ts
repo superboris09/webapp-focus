@@ -691,6 +691,10 @@ export function focusShare(snapshot: InsightsSnapshot, today: string, period: Pe
   for (const row of snapshot.dailyStudy) {
     if (row.date < range.start || row.date > range.end) continue
     const hours = row.focusMinutes / 60
+    if (row.moduleId) {
+      totals.set(row.moduleId, (totals.get(row.moduleId) ?? 0) + hours)
+      continue
+    }
     if (row.source === 'pomodoro') {
       pomodoro += hours
       continue
@@ -699,8 +703,6 @@ export function focusShare(snapshot: InsightsSnapshot, today: string, period: Pe
       notes += hours
       continue
     }
-    if (!row.moduleId) continue
-    totals.set(row.moduleId, (totals.get(row.moduleId) ?? 0) + hours)
   }
   const slices = snapshot.modules
     .map((module) => ({ label: module.name, value: totals.get(module.id) ?? 0 }))

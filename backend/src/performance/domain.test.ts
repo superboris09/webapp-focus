@@ -214,4 +214,138 @@ describe('aggregatePerformance', () => {
     assert.equal(snapshot.totals.notesInProgress, 1)
     assert.equal(snapshot.totals.notesReadPercent, 20)
   })
+
+  it('rolls linked minutes into the subject and keeps unlinked minutes separate', () => {
+    const snapshot = aggregatePerformance(
+      {
+        sessions: [
+          {
+            id: 'linked',
+            mode: 'work',
+            durationSeconds: 1800,
+            startedAt: '2026-12-20T10:00:00.000Z',
+            status: 'stopped',
+            elapsedSeconds: 1800,
+            studentId: STUDENT,
+            moduleId: '00000000-0000-4000-8000-0000000000aa',
+            taskId: '00000000-0000-4000-8000-0000000000bb',
+          },
+          {
+            id: 'open',
+            mode: 'work',
+            durationSeconds: 600,
+            startedAt: '2026-12-20T11:00:00.000Z',
+            status: 'stopped',
+            elapsedSeconds: 600,
+            studentId: STUDENT,
+          },
+        ],
+        notes: [
+          {
+            id: 'own',
+            name: 'Own',
+            topicId: 'topic',
+            topicName: 'Chem',
+            maxPercent: 50,
+            deleted: false,
+            moduleId: '00000000-0000-4000-8000-0000000000aa',
+            taskId: null,
+            topicModuleId: '00000000-0000-4000-8000-0000000000cc',
+            topicTaskId: null,
+          },
+          {
+            id: 'inherited',
+            name: 'Inherited',
+            topicId: 'topic',
+            topicName: 'Chem',
+            maxPercent: 0,
+            deleted: false,
+            topicModuleId: '00000000-0000-4000-8000-0000000000cc',
+            topicTaskId: '00000000-0000-4000-8000-0000000000dd',
+          },
+          {
+            id: 'plain',
+            name: 'Plain',
+            topicId: null,
+            topicName: null,
+            maxPercent: 0,
+            deleted: false,
+          },
+        ],
+        slices: [
+          { documentId: 'own', seconds: 1200, createdAt: '2026-12-20T09:00:00.000Z' },
+          { documentId: 'inherited', seconds: 600, createdAt: '2026-12-20T09:10:00.000Z' },
+          { documentId: 'plain', seconds: 300, createdAt: '2026-12-20T09:20:00.000Z' },
+        ],
+        checkIns: [
+          {
+            id: 'c-linked',
+            createdAt: '2026-12-20T08:00:00.000Z',
+            energy: 'great',
+            mood: null,
+            moduleId: '00000000-0000-4000-8000-0000000000aa',
+            taskId: '00000000-0000-4000-8000-0000000000bb',
+          },
+          { id: 'c-open', createdAt: '2026-12-20T08:30:00.000Z', energy: 'okay', mood: null },
+        ],
+      },
+      { studentId: STUDENT, timeZone: 'UTC', now: NOW },
+    )
+
+    assert.equal(snapshot.totals.pomodoroMinutes, 40)
+    assert.equal(snapshot.totals.notesMinutes, 35)
+    assert.equal(snapshot.totals.checkIns, 2)
+    const linked = snapshot.links.find(
+      (row) => row.moduleId === '00000000-0000-4000-8000-0000000000aa' && row.taskId === '00000000-0000-4000-8000-0000000000bb',
+    )
+    const ownNote = snapshot.links.find(
+      (row) => row.moduleId === '00000000-0000-4000-8000-0000000000aa' && row.taskId === null,
+    )
+    const inherited = snapshot.links.find((row) => row.moduleId === '00000000-0000-4000-8000-0000000000cc')
+    const unlinked = snapshot.links.find((row) => row.moduleId === null && row.taskId === null)
+    assert.equal(linked?.pomodoroMinutes, 30)
+    assert.equal(ownNote?.notesMinutes, 20)
+    assert.equal(linked?.checkIns, 1)
+    assert.equal(inherited?.notesMinutes, 10)
+    assert.equal(unlinked?.pomodoroMinutes, 10)
+    assert.equal(unlinked?.notesMinutes, 5)
+    assert.equal(unlinked?.checkIns, 1)
+    const minutes = snapshot.links.reduce(
+      (sum, row) => sum + row.pomodoroMinutes + row.notesMinutes,
+      0,
+    )
+    assert.equal(minutes, snapshot.totals.pomodoroMinutes + snapshot.totals.notesMinutes)
+    assert.equal(snapshot.notes.find((note) => note.id === 'own')?.moduleId, '00000000-0000-4000-8000-0000000000aa')
+    assert.equal(snapshot.notes.find((note) => note.id === 'inherited')?.taskId, '00000000-0000-4000-8000-0000000000dd')
+    assert.equal(snapshot.notes.find((note) => note.id === 'plain')?.moduleId, null)
+  })
+
+  it('keeps a deleted module id on the rollup instead of dropping the hours', () => {
+    const snapshot = aggregatePerformance(
+      {
+        sessions: [
+          {
+            id: 'gone',
+            mode: 'work',
+            durationSeconds: 900,
+            startedAt: '2026-12-21T03:30:00.000Z',
+            status: 'stopped',
+            elapsedSeconds: 900,
+            studentId: STUDENT,
+            moduleId: 'deleted-module',
+            taskId: 'deleted-task',
+          },
+        ],
+        notes: [],
+        slices: [],
+        checkIns: [],
+      },
+      { studentId: STUDENT, timeZone: 'America/New_York', now: NOW },
+    )
+    assert.equal(snapshot.daily[0]?.date, '2026-12-20')
+    assert.equal(snapshot.links[0]?.date, '2026-12-20')
+    assert.equal(snapshot.links[0]?.moduleId, 'deleted-module')
+    assert.equal(snapshot.links[0]?.pomodoroMinutes, 15)
+    assert.equal(snapshot.totals.pomodoroMinutes, 15)
+  })
 })

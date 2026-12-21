@@ -54,6 +54,8 @@ export function parseCheckIn(value: unknown): CheckIn | null {
     note: typeof value.note === 'string' && value.note.trim().length > 0 ? value.note : null,
     createdAt: value.createdAt,
     ...(updatedAt ? { updatedAt } : {}),
+    ...(typeof value.moduleId === 'string' ? { moduleId: value.moduleId } : {}),
+    ...(typeof value.taskId === 'string' ? { taskId: value.taskId } : {}),
   }
 }
 

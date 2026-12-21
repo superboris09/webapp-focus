@@ -8,6 +8,8 @@ export type CheckInRow = {
   note: string | null
   createdAt: string
   updatedAt: string
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 /**

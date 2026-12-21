@@ -92,6 +92,8 @@ export type ReadingProgress = {
 export type NoteDocument = {
   id: string
   topicId: string | null
+  moduleId?: string | null
+  taskId?: string | null
   name: string
   ext: string
   mime: string
@@ -111,6 +113,8 @@ export type NoteTopic = {
   name: string
   sortOrder: number
   documentCount: number
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type UploadFileError = {

@@ -88,6 +88,7 @@ export function liveCheckInBody(checkIn: CheckIn): {
     mood: checkIn.mood,
     note: checkIn.note,
     createdAt: checkIn.createdAt,
+    ...(checkIn.moduleId || checkIn.taskId ? { moduleId: checkIn.moduleId ?? null, taskId: checkIn.taskId ?? null } : {}),
   }
 }
 

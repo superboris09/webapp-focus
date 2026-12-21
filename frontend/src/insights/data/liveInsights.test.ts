@@ -194,4 +194,134 @@ describe('buildLiveSnapshot', () => {
     expect(buildGlance(snapshot, TODAY).focusMinutes).toBe(30)
     expect(focusShare(snapshot, TODAY, 'week')).toEqual([{ label: 'Deleted module', value: 0.5 }])
   })
+
+  it('rolls linked Pomodoro and notes into the subject without counting them twice', () => {
+    const backend: BackendPerformance = {
+      ...emptyBackendPerformance(TODAY, 'UTC'),
+      daily: [
+        {
+          date: TODAY,
+          pomodoroMinutes: 40,
+          pomodoroFinished: 1,
+          pomodoroEndedEarly: 1,
+          notesMinutes: 20,
+          checkIns: 2,
+        },
+      ],
+      links: [
+        {
+          date: TODAY,
+          moduleId: 'bio',
+          taskId: 'keep',
+          pomodoroMinutes: 30,
+          pomodoroFinished: 1,
+          pomodoroEndedEarly: 0,
+          notesMinutes: 15,
+          checkIns: 1,
+        },
+        {
+          date: TODAY,
+          moduleId: null,
+          taskId: null,
+          pomodoroMinutes: 10,
+          pomodoroFinished: 0,
+          pomodoroEndedEarly: 1,
+          notesMinutes: 5,
+          checkIns: 1,
+        },
+      ],
+      notes: [
+        {
+          id: 'n1',
+          name: 'Lecture',
+          topicId: null,
+          topicName: null,
+          maxPercent: 40,
+          status: 'in_progress',
+          moduleId: 'bio',
+          taskId: 'keep',
+        },
+      ],
+      checkIns: [
+        { id: 'c1', date: TODAY, energy: 'great', mood: null, moduleId: 'bio', taskId: 'keep' },
+        { id: 'c2', date: TODAY, energy: 'okay', mood: null, moduleId: null, taskId: null },
+      ],
+    }
+    const snapshot = buildLiveSnapshot({
+      today: TODAY,
+      backend,
+      timetable: facts({
+        modules: [
+          {
+            id: 'bio',
+            name: 'Biology',
+            examDate: null,
+            creditPoints: 5,
+            examAttempt: 1,
+            difficulty: 'medium',
+            createdAt: '2026-09-01T00:00:00.000Z',
+            updatedAt: '2026-09-01T00:00:00.000Z',
+          },
+        ],
+        activity: {
+          ...emptyActivityDocument(),
+          blocks: [block('keep', 'bio')],
+        },
+      }),
+    })
+    expect(buildGlance(snapshot, TODAY).focusMinutes).toBe(60)
+    expect(focusShare(snapshot, TODAY, 'week')).toEqual([
+      { label: 'Biology', value: 45 / 60 },
+      { label: 'Pomodoro', value: 10 / 60 },
+      { label: 'Notes', value: 5 / 60 },
+    ])
+    expect(snapshot.chapters.find((chapter) => chapter.id === 'keep')?.status).toBe('in_progress')
+    expect(snapshot.checkIns?.filter((item) => item.moduleId === 'bio')).toHaveLength(1)
+  })
+
+  it('keeps hours for a deleted linked task and a missing module', () => {
+    const snapshot = buildLiveSnapshot({
+      today: TODAY,
+      backend: {
+        ...emptyBackendPerformance(TODAY, 'America/New_York'),
+        daily: [
+          {
+            date: TODAY,
+            pomodoroMinutes: 15,
+            pomodoroFinished: 1,
+            pomodoroEndedEarly: 0,
+            notesMinutes: 0,
+            checkIns: 0,
+          },
+        ],
+        links: [
+          {
+            date: TODAY,
+            moduleId: 'gone',
+            taskId: 'gone-task',
+            pomodoroMinutes: 15,
+            pomodoroFinished: 1,
+            pomodoroEndedEarly: 0,
+            notesMinutes: 0,
+            checkIns: 0,
+          },
+        ],
+      },
+      timetable: facts({
+        modules: [],
+        activity: {
+          ...emptyActivityDocument(),
+          archivedBlocks: [
+            {
+              block: block('gone-task', 'gone'),
+              archivedAt: '2026-12-19T00:00:00.000Z',
+              reason: 'deleted',
+            },
+          ],
+        },
+      }),
+    })
+    expect(buildGlance(snapshot, TODAY).focusMinutes).toBe(15)
+    expect(focusShare(snapshot, TODAY, 'week')).toEqual([{ label: 'Deleted module', value: 0.25 }])
+  })
 })

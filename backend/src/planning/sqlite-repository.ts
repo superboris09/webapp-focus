@@ -4,7 +4,7 @@ import type { FocusCancellationRow, FocusSessionRepository, FocusSessionRow } fr
 
 const COLUMNS = `
   id, mode, duration_seconds, started_at, status, stopped_at, elapsed_seconds, student_id, capability_hash,
-  stop_reason, resume_generation, page_track
+  stop_reason, resume_generation, page_track, module_id, task_id
 `
 
 export class SqliteFocusSessionRepository implements FocusSessionRepository {
@@ -16,14 +16,14 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
 
   insert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       parameters(row),
     )
   }
 
   upsert(row: FocusSessionRow): void {
     this.db.run(
-      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO focus_sessions (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          mode = excluded.mode,
          duration_seconds = excluded.duration_seconds,
@@ -35,7 +35,9 @@ export class SqliteFocusSessionRepository implements FocusSessionRepository {
          capability_hash = excluded.capability_hash,
          stop_reason = excluded.stop_reason,
          resume_generation = excluded.resume_generation,
-         page_track = excluded.page_track`,
+         page_track = excluded.page_track,
+         module_id = excluded.module_id,
+         task_id = excluded.task_id`,
       parameters(row),
     )
   }
@@ -188,6 +190,8 @@ function parameters(row: FocusSessionRow): Array<string | number | null> {
     row.stopReason,
     row.resumeGeneration,
     row.pageTrack,
+    row.moduleId ?? null,
+    row.taskId ?? null,
   ]
 }
 
@@ -209,5 +213,7 @@ function mapRow(row: SqlRow): FocusSessionRow {
     stopReason: readStopReason(row),
     resumeGeneration: optionalInteger(row, 'resume_generation') ?? 0,
     pageTrack: optionalText(row, 'page_track'),
+    moduleId: optionalText(row, 'module_id'),
+    taskId: optionalText(row, 'task_id'),
   }
 }

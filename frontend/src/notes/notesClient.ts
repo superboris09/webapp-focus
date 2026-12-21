@@ -76,7 +76,7 @@ export function createTopic(name: string): Promise<NotesResult<NoteTopic>> {
 
 export function updateTopic(
   id: string,
-  patch: { name?: string; sortOrder?: number },
+  patch: { name?: string; sortOrder?: number; moduleId?: string | null; taskId?: string | null },
 ): Promise<NotesResult<NoteTopic>> {
   return send(`/api/notes/topics/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch }, parseTopic)
 }
@@ -106,7 +106,7 @@ export function getDocument(id: string): Promise<NotesResult<NoteDocument>> {
 
 export function updateDocument(
   id: string,
-  patch: { topicId?: string | null; name?: string },
+  patch: { topicId?: string | null; name?: string; moduleId?: string | null; taskId?: string | null },
 ): Promise<NotesResult<NoteDocument>> {
   return send(`/api/notes/documents/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch }, parseDocument)
 }
@@ -309,6 +309,8 @@ function parseTopic(value: unknown): NoteTopic | null {
     name: value.name,
     sortOrder: typeof value.sortOrder === 'number' ? value.sortOrder : 0,
     documentCount: typeof value.documentCount === 'number' ? value.documentCount : 0,
+    ...(typeof value.moduleId === 'string' ? { moduleId: value.moduleId } : {}),
+    ...(typeof value.taskId === 'string' ? { taskId: value.taskId } : {}),
   }
 }
 
@@ -319,6 +321,8 @@ function parseDocument(value: unknown): NoteDocument | null {
   return {
     id: value.id,
     topicId: typeof value.topicId === 'string' ? value.topicId : null,
+    ...(typeof value.moduleId === 'string' ? { moduleId: value.moduleId } : {}),
+    ...(typeof value.taskId === 'string' ? { taskId: value.taskId } : {}),
     name: value.name,
     ext: typeof value.ext === 'string' ? value.ext.toLowerCase() : '',
     mime: typeof value.mime === 'string' ? value.mime : '',

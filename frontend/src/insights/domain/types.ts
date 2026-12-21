@@ -87,7 +87,7 @@ export interface InsightsSnapshot {
   /** Absent until a health integration exists. */
   health?: HealthDay[]
   /** Signed-in check-ins, bucketed to a local calendar day. */
-  checkIns?: Array<{ date: ISODate; energy: string }>
+  checkIns?: Array<{ date: ISODate; energy: string; moduleId?: string | null; taskId?: string | null }>
 }
 
 /** Built by `toExamInput`. Never stored. */

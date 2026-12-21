@@ -17,6 +17,8 @@ export type RunningFocusSession = {
   capability?: string
   /** Present after a reload continues the session. The next leave-stop must echo it. */
   resumeGeneration?: number
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export type StoppedFocusSession = {
@@ -43,6 +45,8 @@ export type FocusSessionHistoryItem = {
   startedAt: string
   stoppedAt: string | null
   status: FocusSessionStatus
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 /** Matches the timer inputs: at least one second, at most 99:59:59. */
@@ -84,6 +88,10 @@ export type FocusSessionContext = {
   pageId?: string
   /** The page load this one replaced, when the user reloaded. */
   previousPageId?: string
+  /** Optional timetable module chosen when the session starts. */
+  moduleId?: string | null
+  /** Optional timetable task chosen when the session starts. */
+  taskId?: string | null
 }
 
 export type FocusSessionErrorCode =
@@ -210,6 +218,8 @@ export function createFocusSessions(
           stopReason: null,
           resumeGeneration: 0,
           pageTrack: null,
+          moduleId: context.moduleId ?? null,
+          taskId: context.taskId ?? null,
         }
         try {
           repo.insert(session)
@@ -487,6 +497,8 @@ function toRunning(session: FocusSessionRow, capability: string | null): Running
   }
   if (session.resumeGeneration > 0) running.resumeGeneration = session.resumeGeneration
   if (capability) running.capability = capability
+  if (session.moduleId) running.moduleId = session.moduleId
+  if (session.taskId) running.taskId = session.taskId
   return running
 }
 
@@ -500,7 +512,7 @@ function toStopped(session: FocusSessionRow): StoppedFocusSession {
 }
 
 function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem {
-  return {
+  const item: FocusSessionHistoryItem = {
     id: session.id,
     mode: session.mode,
     durationSeconds: session.durationSeconds,
@@ -509,6 +521,9 @@ function toHistory(session: FocusSessionRow, now: Date): FocusSessionHistoryItem
     stoppedAt: session.stoppedAt,
     status: session.status,
   }
+  if (session.moduleId) item.moduleId = session.moduleId
+  if (session.taskId) item.taskId = session.taskId
+  return item
 }
 
 /**

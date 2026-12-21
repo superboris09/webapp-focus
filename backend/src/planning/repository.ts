@@ -17,6 +17,10 @@ export type FocusSessionRow = {
   resumeGeneration: number
   /** Which page loads have continued or closed this session. Null until one does. */
   pageTrack: string | null
+  /** Optional timetable module. Null when the session is general. */
+  moduleId?: string | null
+  /** Optional timetable task. Null when the session is not tied to a task. */
+  taskId?: string | null
 }
 
 export type FocusCancellationRow = {

@@ -44,6 +44,8 @@ export type ListedFocusSession = {
   startedAt: string
   stoppedAt: string | null
   status: string
+  moduleId?: string | null
+  taskId?: string | null
 }
 
 export function createSessionCredentials(): SessionCredentials {
@@ -98,7 +100,10 @@ export function startFocusSession(
   signal?: AbortSignal,
   mode: SessionMode = 'work',
   credentials?: SessionCredentials,
+  link?: { moduleId: string | null; taskId: string | null },
 ) {
+  const study =
+    link && (link.moduleId || link.taskId) ? { moduleId: link.moduleId, taskId: link.taskId } : {}
   return request(
     '/api/focus-sessions',
     {
@@ -106,6 +111,7 @@ export function startFocusSession(
       body: JSON.stringify({
         durationSeconds,
         mode,
+        ...study,
         ...(credentials ? { id: credentials.id, capability: credentials.capability } : {}),
       }),
       signal,
@@ -233,6 +239,8 @@ function parseListedSession(row: unknown): ListedFocusSession | null {
     startedAt: record.startedAt,
     stoppedAt: typeof record.stoppedAt === 'string' ? record.stoppedAt : null,
     status,
+    ...(typeof record.moduleId === 'string' ? { moduleId: record.moduleId } : {}),
+    ...(typeof record.taskId === 'string' ? { taskId: record.taskId } : {}),
   }
 }
 

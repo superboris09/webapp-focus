@@ -37,6 +37,7 @@ import {
   type PersistedRun,
 } from './runResume'
 import { remainingWholeSeconds, TimerRun, type Phase, type SaveState, type TimerRunSnapshot } from './timerRun'
+import { EMPTY_STUDY_LINK, type StudyLinkValue } from '../study-link/options'
 
 const EXTEND_SECONDS = 5 * 60
 const USER_STOP_KEY = 'focus.userStop'
@@ -70,6 +71,8 @@ export type FocusTimerValue = {
   chooseMode: (mode: SessionMode) => void
   start: () => void
   stop: () => void
+  studyLink: StudyLinkValue
+  setStudyLink: (value: StudyLinkValue) => void
   extend: (extraSeconds?: number) => boolean
   applyVisitMinutes: (value: string | null) => void
 }
@@ -100,6 +103,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const [deadlineMs, setDeadlineMs] = useState(0)
   const [extendGeneration, setExtendGeneration] = useState(0)
   const [runSerial, setRunSerial] = useState(0)
+  const [studyLink, setStudyLink] = useState<StudyLinkValue>(EMPTY_STUDY_LINK)
 
   const phaseRef = useRef<Phase>('idle')
   const modeRef = useRef<SessionMode>('work')
@@ -111,6 +115,8 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const persistedRef = useRef<PersistedRun | null>(null)
   const lockFailedRef = useRef(false)
   const hearRef = useRef<(snapshot: TimerRunSnapshot) => void>(() => {})
+  const studyLinkRef = useRef(studyLink)
+  studyLinkRef.current = studyLink
 
   phaseRef.current = phase
   modeRef.current = mode
@@ -148,7 +154,13 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           } catch {
             lockFailedRef.current = true
           }
-          const session = await startFocusSession(input.durationSeconds, signal, input.mode, input)
+          const session = await startFocusSession(
+            input.durationSeconds,
+            signal,
+            input.mode,
+            input,
+            studyLinkRef.current,
+          )
           serverIdRef.current = session.id
           if (meta) attachVisitServerId(meta.localKey, session.id)
           if (session.startedAt) {
@@ -532,6 +544,8 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     stop,
     extend,
     applyVisitMinutes,
+    studyLink,
+    setStudyLink,
   }
 
   return <FocusTimerContext.Provider value={value}>{children}</FocusTimerContext.Provider>

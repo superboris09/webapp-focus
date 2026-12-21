@@ -1,3 +1,4 @@
+import { labelForLink } from '../study-link/options'
 import {
   formatSpan,
   formatWhen,
@@ -65,6 +66,11 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
                 </span>
                 <span className="timer-lapse-when">{formatWhen(session.startedAt, session.stoppedAt)}</span>
                 <span className="timer-lapse-length">{formatSpan(sessionSpan(session))}</span>
+                {session.moduleId || session.taskId ? (
+                  <span className="timer-lapse-link">
+                    {labelForLink({ moduleId: session.moduleId ?? null, taskId: session.taskId ?? null })}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ol>
