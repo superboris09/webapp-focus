@@ -1,36 +1,23 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useScroll } from 'framer-motion'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import FeatureGuide from './FeatureGuide'
 import IntroEffectsBoundary from './IntroEffectsBoundary'
 import PinnedWeek from './PinnedWeek'
 import SplitScrollText from './SplitScrollText'
-import { useScrollProgress } from './useScrollProgress'
-import { INTRO_GUEST_HREF, INTRO_GUEST_LABEL, INTRO_OPENING_LEAD } from './introCopy'
+import { INTRO_GUEST_HREF } from './introCopy'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
+import { useScrollProgress } from './useScrollProgress'
 import { useTheme } from './useTheme'
 
 const PaperGradient = lazy(() => import('./PaperGradient'))
 const ParticleField = lazy(() => import('./ParticleField'))
 
-const steps = [
-  {
-    title: 'You judge the difficulty.',
-    body: 'Hard, medium, and easy are yours. A subject is hard when you find it hard, not because a catalogue says so.',
-  },
-  {
-    title: 'You accept the week before it is scheduled.',
-    body: 'A draft can be rewritten. The live week changes only when you accept it.',
-  },
-  {
-    title: 'One overrun moves the rest of the week.',
-    body: 'Finished study stays put. What has not started can be rearranged, and each day still keeps its buffer and a single hard subject.',
-  },
-]
-
 export default function IntroPage() {
+  const { t } = useI18n()
   const openingRef = useRef<HTMLElement>(null)
   const shadeRef = useRef<HTMLDivElement>(null)
   const stepsRef = useRef<HTMLElement>(null)
@@ -48,6 +35,12 @@ export default function IntroPage() {
     target: stepsRef,
     offset: ['start end', 'start 0.35'],
   })
+
+  const steps = [
+    { title: t('home.step1Title'), body: t('home.step1Body') },
+    { title: t('home.step2Title'), body: t('home.step2Body') },
+    { title: t('home.step3Title'), body: t('home.step3Body') },
+  ]
 
   useEffect(() => {
     if (reduced) return
@@ -84,22 +77,26 @@ export default function IntroPage() {
       </IntroEffectsBoundary>
       <main>
         <section className="opening" ref={openingRef}>
-          <p className="kicker">Study week</p>
+          <p className="kicker">{t('home.kicker')}</p>
           <SplitScrollText
             as="h1"
-            text="One hard subject a day. Three hours left open."
+            text={t('home.title')}
             progress={openingProgress}
           />
           <SplitScrollText
             as="p"
             className="lede"
-            text="Mark the subjects you need to learn. A week is drafted around the ones you find hard. It is not scheduled until you accept it."
+            text={t('home.lede')}
             progress={openingProgress}
             mode="fade"
           />
           <p className="opening-note">
-            {INTRO_OPENING_LEAD} <Link to={INTRO_GUEST_HREF}>{INTRO_GUEST_LABEL}</Link>,{' '}
-            <Link to="/signup">create an account</Link>, or <Link to="/login">log in</Link>.
+            {t('home.openingLead')} <Link to={INTRO_GUEST_HREF}>{t('home.guest')}</Link>
+            {t('home.openingNoteAfterGuest')}
+            <Link to="/signup">{t('home.createAccount')}</Link>
+            {t('home.openingNoteOr')}
+            <Link to="/login">{t('home.logIn')}</Link>
+            {t('home.openingNoteEnd')}
           </p>
         </section>
 
@@ -109,7 +106,7 @@ export default function IntroPage() {
           <SplitScrollText
             as="h2"
             id="steps-title"
-            text="What you do with a week"
+            text={t('home.stepsTitle')}
             progress={stepsProgress}
             gather
           />

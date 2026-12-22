@@ -1,24 +1,21 @@
 import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 
 export default function TermsPage() {
+  const { t } = useI18n()
   return (
     <>
       <SiteHeader />
       <main className="prose-page">
-        <p className="kicker">Terms</p>
-        <h1>Draft terms for a personal study account.</h1>
+        <p className="kicker">{t('home.termsKicker')}</p>
+        <h1>{t('home.termsTitle')}</h1>
+        <p>{t('home.termsP1')}</p>
+        <p>{t('home.termsP2')}</p>
         <p>
-          Each student has a separate account. The product shows a student their own subjects, weeks,
-          and sessions. The operator’s legal name and address are not published on this page yet.
-        </p>
-        <p>
-          A week becomes scheduled when the student accepts it. Study already finished is kept if a
-          later day is rearranged.
-        </p>
-        <p>
-          <Link to="/contact">Contact</Link> is where the published address will be added.
+          <Link to="/contact">{t('home.termsContact')}</Link>
+          {t('home.termsP3After')}
         </p>
       </main>
       <SiteFooter />

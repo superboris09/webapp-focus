@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState, type FormEvent } from 'react'
 import GridClockBoundary from './GridClockBoundary'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import { returnQuery, safeNextPath } from './returnPath'
 import { signupErrors, type AccountInput } from './accountFields'
 import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
@@ -15,6 +16,7 @@ const GridClock = lazy(() => import('./GridClock'))
 const empty: AccountInput = { username: '', email: '', confirmEmail: '', password: '', confirm: '' }
 
 export default function SignupPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const destination = safeNextPath(params.get('next'))
@@ -51,13 +53,13 @@ export default function SignupPage() {
       <SiteHeader open />
       <main className="signup-page">
         <section className="signup-copy" aria-labelledby="signup-title">
-          <p className="kicker">Sign up</p>
-          <h1 id="signup-title">Create the account that holds your week.</h1>
-          <p>Subjects, accepted weeks, and study time belong to this login. Another student cannot open them.</p>
+          <p className="kicker">{t('auth.signupKicker')}</p>
+          <h1 id="signup-title">{t('auth.signupTitle')}</h1>
+          <p>{t('auth.signupLead')}</p>
           <form className="account-form" onSubmit={onSubmit} noValidate aria-busy={result.state === 'submitting'}>
             <AccountSummary result={result} />
             <label>
-              Username
+              {t('auth.username')}
               <input
                 name="username"
                 autoComplete="username"
@@ -69,7 +71,7 @@ export default function SignupPage() {
               {result.errors.username && <span id="username-error">{result.errors.username}</span>}
             </label>
             <label>
-              Email
+              {t('auth.email')}
               <input
                 name="email"
                 type="email"
@@ -82,7 +84,7 @@ export default function SignupPage() {
               {result.errors.email && <span id="email-error">{result.errors.email}</span>}
             </label>
             <label>
-              Confirm email
+              {t('auth.confirmEmail')}
               <input
                 name="confirmEmail"
                 type="email"
@@ -95,7 +97,7 @@ export default function SignupPage() {
               {result.errors.confirmEmail && <span id="confirm-email-error">{result.errors.confirmEmail}</span>}
             </label>
             <label>
-              Password
+              {t('auth.password')}
               <input
                 name="password"
                 type="password"
@@ -108,7 +110,7 @@ export default function SignupPage() {
               {result.errors.password && <span id="password-error">{result.errors.password}</span>}
             </label>
             <label>
-              Repeat password
+              {t('auth.repeatPassword')}
               <input
                 name="confirm"
                 type="password"
@@ -121,13 +123,15 @@ export default function SignupPage() {
               {result.errors.confirm && <span id="confirm-error">{result.errors.confirm}</span>}
             </label>
             <p className="terms-note">
-              Read the <Link to="/terms">draft terms</Link>. Creating an account does not send a confirmation email.
+              {t('auth.termsNoteBefore')}
+              <Link to="/terms">{t('auth.termsNoteLink')}</Link>
+              {t('auth.termsNoteAfter')}
             </p>
             <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
-              Create account
+              {t('auth.createAccountButton')}
             </button>
             <p className="switch-page">
-              Already have an account? <Link to={`/login${nextLink}`}>Log in</Link>
+              {t('auth.alreadyHave')} <Link to={`/login${nextLink}`}>{t('auth.logIn')}</Link>
             </p>
           </form>
           <ProviderButtons next={params.get('next')} />

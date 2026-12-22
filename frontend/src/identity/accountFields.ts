@@ -1,3 +1,5 @@
+import { t } from '../i18n/translate'
+
 export type AccountInput = {
   username: string
   email: string
@@ -17,39 +19,39 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 export function emailError(email: string): string | null {
   const value = email.trim()
-  if (!value) return 'Enter an email address.'
-  if (value.length > EMAIL_MAX) return `Use ${EMAIL_MAX} characters or fewer.`
+  if (!value) return t('auth.emailEmpty')
+  if (value.length > EMAIL_MAX) return t('auth.emailLength', { max: EMAIL_MAX })
   if (value.includes('..') || !EMAIL_SHAPE.test(value)) {
-    return 'Enter an email address with a name and a domain.'
+    return t('auth.emailShape')
   }
   return null
 }
 
 export function usernameError(username: string): string | null {
   const value = username.trim()
-  if (!value) return 'Choose a username for the account.'
-  if (value.length < USERNAME_MIN) return `Use at least ${USERNAME_MIN} characters.`
-  if (value.length > USERNAME_MAX) return `Use ${USERNAME_MAX} characters or fewer.`
-  if (!USERNAME_CHARS.test(value)) return 'Use letters, numbers, hyphens, or underscores.'
+  if (!value) return t('auth.usernameEmpty')
+  if (value.length < USERNAME_MIN) return t('auth.usernameMin', { min: USERNAME_MIN })
+  if (value.length > USERNAME_MAX) return t('auth.usernameMax', { max: USERNAME_MAX })
+  if (!USERNAME_CHARS.test(value)) return t('auth.usernameChars')
   return null
 }
 
 export function loginPasswordError(password: string): string | null {
-  if (!password) return 'Enter your password.'
-  if (password.length > PASSWORD_MAX) return `Use ${PASSWORD_MAX} characters or fewer.`
+  if (!password) return t('auth.passwordEmpty')
+  if (password.length > PASSWORD_MAX) return t('auth.passwordMax', { max: PASSWORD_MAX })
   return null
 }
 
 export function signupPasswordError(password: string): string | null {
-  if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`
-  if (password.length > PASSWORD_MAX) return `Use ${PASSWORD_MAX} characters or fewer.`
+  if (password.length < PASSWORD_MIN) return t('auth.passwordMin', { min: PASSWORD_MIN })
+  if (password.length > PASSWORD_MAX) return t('auth.passwordMax', { max: PASSWORD_MAX })
   return null
 }
 
 export function loginUsernameError(username: string): string | null {
   const value = username.trim()
-  if (!value) return 'Enter your username.'
-  if (value.length > USERNAME_MAX) return `Use ${USERNAME_MAX} characters or fewer.`
+  if (!value) return t('auth.loginUsernameEmpty')
+  if (value.length > USERNAME_MAX) return t('auth.usernameMax', { max: USERNAME_MAX })
   return null
 }
 
@@ -69,10 +71,10 @@ export function signupErrors(input: AccountInput): Record<string, string> {
   const emailMessage = emailError(input.email)
   if (emailMessage) errors.email = emailMessage
   if (input.confirmEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
-    errors.confirmEmail = 'Enter the same email again.'
+    errors.confirmEmail = t('auth.confirmEmailMismatch')
   }
   const passwordMessage = signupPasswordError(input.password)
   if (passwordMessage) errors.password = passwordMessage
-  if (input.confirm !== input.password) errors.confirm = 'Enter the same password again.'
+  if (input.confirm !== input.password) errors.confirm = t('auth.confirmPassword')
   return errors
 }

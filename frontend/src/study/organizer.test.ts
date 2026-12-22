@@ -66,7 +66,7 @@ describe('Manuelle Semesterplanung und bestätigte Vorschläge', () => {
     expect(html).toContain('Projekt (Semester 6)')
     expect(html).not.toContain('Abgeschlossen')
     expect(html).toContain('Fachsemester 3')
-    expect(documentTitle('/study')).toBe('Studium · Focus')
+    expect(documentTitle('/study')).toBe('Study · Focus')
   })
 })
 

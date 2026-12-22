@@ -1,20 +1,12 @@
 import { useRef } from 'react'
 import { useScroll } from 'framer-motion'
+import { useI18n } from '../i18n'
 import SplitScrollText from './SplitScrollText'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 import { useScrollProgress } from './useScrollProgress'
 
-const days = [
-  { name: 'Mon', subject: 'Algebra', level: 'Hard', minutes: '90 min', lag: '36px' },
-  { name: 'Tue', subject: 'Biology', level: 'Medium', minutes: '60 min', lag: '28px' },
-  { name: 'Wed', subject: 'History', level: 'Easy', minutes: '45 min', lag: '20px' },
-  { name: 'Thu', subject: 'Chemistry', level: 'Medium', minutes: '60 min', lag: '16px' },
-  { name: 'Fri', subject: 'Essay', level: 'Easy', minutes: '45 min', lag: '12px' },
-  { name: 'Sat', subject: 'Review', level: 'Easy', minutes: '30 min', lag: '8px' },
-  { name: 'Sun', subject: 'Open', level: 'Buffer', minutes: 'Rest', lag: '0px' },
-]
-
 export default function PinnedWeek() {
+  const { t } = useI18n()
   const stageRef = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
   useScrollProgress(stageRef, 'pin')
@@ -23,29 +15,39 @@ export default function PinnedWeek() {
     offset: ['start start', 'end end'],
   })
 
+  const days = [
+    { name: t('home.dayMon'), subject: t('home.subjectAlgebra'), level: t('home.levelHard'), levelClass: 'hard', minutes: t('home.minutes90'), lag: '36px' },
+    { name: t('home.dayTue'), subject: t('home.subjectBiology'), level: t('home.levelMedium'), levelClass: 'medium', minutes: t('home.minutes60'), lag: '28px' },
+    { name: t('home.dayWed'), subject: t('home.subjectHistory'), level: t('home.levelEasy'), levelClass: 'easy', minutes: t('home.minutes45'), lag: '20px' },
+    { name: t('home.dayThu'), subject: t('home.subjectChemistry'), level: t('home.levelMedium'), levelClass: 'medium', minutes: t('home.minutes60'), lag: '16px' },
+    { name: t('home.dayFri'), subject: t('home.subjectEssay'), level: t('home.levelEasy'), levelClass: 'easy', minutes: t('home.minutes45'), lag: '12px' },
+    { name: t('home.daySat'), subject: t('home.subjectReview'), level: t('home.levelEasy'), levelClass: 'easy', minutes: t('home.minutes30'), lag: '8px' },
+    { name: t('home.daySun'), subject: t('home.subjectOpen'), level: t('home.levelBuffer'), levelClass: 'buffer', minutes: t('home.rest'), lag: '0px' },
+  ]
+
   return (
     <section className="pin-stage" ref={stageRef} aria-labelledby="week-picture-title">
       <div className="pin-sticky">
         <div className="pin-copy">
-          <p className="kicker">Picture of an accepted week</p>
+          <p className="kicker">{t('home.weekKicker')}</p>
           <SplitScrollText
             as="h2"
             id="week-picture-title"
-            text="Algebra is the only hard subject."
+            text={t('home.weekTitle')}
             progress={scrollYProgress}
             from={0.55}
             to={1}
           />
           <p>
-            The other days stay lighter. The open band is the three-hour buffer.
-            {reduced ? '' : ' Scroll back up and the week returns to where it started.'}
+            {t('home.weekLead')}
+            {reduced ? '' : t('home.weekScroll')}
           </p>
         </div>
-        <div className="week-sheet" aria-label="Sample week">
+        <div className="week-sheet" aria-label={t('home.sampleWeek')}>
           <ol className="week">
             {days.map((day) => (
               <li
-                className={`day day-${day.level.toLowerCase()}`}
+                className={`day day-${day.levelClass}`}
                 key={day.name}
                 style={{ ['--lag' as string]: day.lag }}
               >
@@ -57,8 +59,8 @@ export default function PinnedWeek() {
             ))}
           </ol>
           <p className="buffer-band">
-            <span>3 hours left open</span>
-            <span>Buffer on every day</span>
+            <span>{t('home.hoursOpen')}</span>
+            <span>{t('home.bufferEveryDay')}</span>
           </p>
         </div>
       </div>

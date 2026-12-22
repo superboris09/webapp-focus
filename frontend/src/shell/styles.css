@@ -127,6 +127,21 @@ input:focus-visible {
   transform: translateX(0.92rem);
 }
 
+.language-switch {
+  gap: 0.35rem;
+}
+
+.language-code {
+  min-width: 1.35rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+
+.language-code.is-active {
+  color: var(--ink);
+}
+
 .text-link,
 .switch-page a,
 .opening-note a,

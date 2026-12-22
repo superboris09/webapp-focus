@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
 import { applyHeaderSession, completeLogout } from '../device'
 import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
+import { useI18n } from '../i18n'
 import { useTheme } from '../public/useTheme'
 
 function smoothstep(t: number) {
@@ -15,7 +16,9 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const loggingOut = useRef(false)
   const { pathname } = useLocation()
   const { theme, toggleTheme } = useTheme()
+  const { language, setLanguage, t } = useI18n()
   const dark = theme === 'dark'
+  const german = language === 'de'
   const onDashboard = pathname === '/dashboard'
   const onTimer = pathname === '/timer' || pathname === '/focus'
   const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
@@ -81,7 +84,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
       <Link
         className="wordmark"
         to="/"
-        aria-label="Focus, home"
+        aria-label={t('nav.home')}
         onClick={(event) => {
           if (window.location.pathname === '/') event.preventDefault()
           window.scrollTo(0, 0)
@@ -90,62 +93,76 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <span className="wordmark-mark" aria-hidden="true" />
         Focus
       </Link>
-      <nav className="header-nav" aria-label="Site">
+      <nav className="header-nav" aria-label={t('nav.site')}>
         <button
           type="button"
           className="theme-switch"
           role="switch"
           aria-checked={dark}
-          aria-label={dark ? 'Dark theme' : 'Day theme'}
+          aria-label={dark ? t('nav.darkTheme') : t('nav.dayTheme')}
           onClick={toggleTheme}
         >
           <span className="theme-switch-track" aria-hidden="true">
             <span className="theme-switch-thumb" />
           </span>
-          {dark ? 'Dark' : 'Day'}
+          {dark ? t('nav.dark') : t('nav.day')}
+        </button>
+        <button
+          type="button"
+          className="theme-switch language-switch"
+          role="switch"
+          aria-checked={german}
+          aria-label={t('nav.languageSwitch')}
+          onClick={() => setLanguage(german ? 'en' : 'de')}
+        >
+          <span className={german ? 'language-code' : 'language-code is-active'}>EN</span>
+          <span className="theme-switch-track" aria-hidden="true">
+            <span className="theme-switch-thumb" />
+          </span>
+          <span className={german ? 'language-code is-active' : 'language-code'}>DE</span>
         </button>
         <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
-          Dashboard
+          {t('nav.dashboard')}
         </Link>
         <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
-          Timer
+          {t('nav.timer')}
         </Link>
         <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
-          Timetable
+          {t('nav.timetable')}
         </Link>
         <Link className="text-link" to="/study" aria-current={pathname === '/study' ? 'page' : undefined}>
-          Studium
+          {t('nav.study')}
         </Link>
         <Link className="text-link" to="/flashcards" aria-current={pathname === '/flashcards' ? 'page' : undefined}>
-          Karteikarten
+          {t('nav.flashcards')}
         </Link>
         <Link className="text-link" to="/notes" aria-current={onNotes ? 'page' : undefined}>
-          Notes
+          {t('nav.notes')}
         </Link>
         {student ? (
           <>
             {student.username ? (
               <span className="header-student">
-                <span className="sr-only">Signed in as </span>
+                <span className="sr-only">{t('nav.signedInAs')}</span>
                 {student.username}
               </span>
             ) : null}
             <button type="button" className="button button-solid" onClick={onLogout} disabled={logoutBusy}>
-              Log out
+              {t('nav.logOut')}
             </button>
             {logoutError && (
               <span className="header-alert" role="alert">
-                Could not log out. You are still signed in.
+                {t('nav.logOutFailed')}
               </span>
             )}
           </>
         ) : (
           <>
             <NavLink className="text-link" to="/login">
-              Log in
+              {t('nav.logIn')}
             </NavLink>
             <NavLink className="button button-solid" to="/signup">
-              Sign up
+              {t('nav.signUp')}
             </NavLink>
           </>
         )}

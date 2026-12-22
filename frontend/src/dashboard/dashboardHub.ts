@@ -1,3 +1,5 @@
+import { t } from '../i18n/translate'
+
 export const POMODORO_HREF = '/timer'
 export const POMODORO_TITLE = 'Pomodoro'
 export const POMODORO_ACTION = 'Open timer'
@@ -28,7 +30,22 @@ export const FEATURE_MENU: FeatureOption[] = [
 export const INITIAL_FEATURE_ID = FEATURE_MENU[0].id
 
 export function featureAction(item: FeatureOption): string {
-  return item.id === 'pomodoro' ? POMODORO_ACTION : `Open ${item.label}`
+  return item.id === 'pomodoro' ? t('dashboard.openTimer') : t('dashboard.openFeature', { label: item.label })
+}
+
+export function featureLabel(id: string, fallback: string): string {
+  const keys: Record<string, string> = {
+    pomodoro: 'dashboard.pomodoro',
+    timetable: 'dashboard.timetable',
+    performance: 'dashboard.performance',
+    notes: 'dashboard.notes',
+    'brain-dump': 'dashboard.brainDump',
+    'check-in': 'dashboard.checkIn',
+    reflection: 'dashboard.reflection',
+    quiz: 'dashboard.quiz',
+    chat: 'dashboard.chat',
+  }
+  return keys[id] ? t(keys[id]) : fallback
 }
 
 export type FeatureInput = { type: 'hover'; id: string } | { type: 'key'; key: string }

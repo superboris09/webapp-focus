@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import { returnQuery, safeNextPath } from './returnPath'
 import { loginErrors } from './accountFields'
 import {
@@ -16,6 +17,7 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 
 export default function LoginPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const destination = safeNextPath(params.get('next'))
@@ -50,15 +52,15 @@ export default function LoginPage() {
       <SiteHeader />
       <main className="account-page">
         <div className="account-copy">
-          <p className="kicker">Log in</p>
-          <h1>Open the week already on your account.</h1>
-          <p>This page is only for a student who already has an account.</p>
+          <p className="kicker">{t('auth.loginKicker')}</p>
+          <h1>{t('auth.loginTitle')}</h1>
+          <p>{t('auth.loginLead')}</p>
         </div>
         <div className="account-stack">
           <form className="account-form" onSubmit={onSubmit} noValidate aria-busy={result.state === 'submitting'}>
             <AccountSummary result={result} />
             <label>
-              Username
+              {t('auth.username')}
               <input
                 name="username"
                 autoComplete="username"
@@ -74,7 +76,7 @@ export default function LoginPage() {
               {result.errors.username && <span id="login-username-error">{result.errors.username}</span>}
             </label>
             <label>
-              Password
+              {t('auth.password')}
               <input
                 name="password"
                 type="password"
@@ -91,10 +93,10 @@ export default function LoginPage() {
               {result.errors.password && <span id="login-password-error">{result.errors.password}</span>}
             </label>
             <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
-              Log in
+              {t('auth.logIn')}
             </button>
             <p className="switch-page">
-              New here? <Link to={`/signup${nextLink}`}>Create an account</Link>
+              {t('auth.newHere')} <Link to={`/signup${nextLink}`}>{t('auth.createAccount')}</Link>
             </p>
           </form>
           <ProviderButtons next={params.get('next')} />

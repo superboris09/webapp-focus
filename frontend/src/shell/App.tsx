@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { useI18n } from '../i18n'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import DemoLayout from '../components/demo/DemoLayout'
 import ModulesPage from '../pages/demo/ModulesPage'
@@ -39,11 +40,12 @@ const FlashcardsPage = lazy(() => import('../flashcards/FlashcardsPage'))
 
 export default function App() {
   const { pathname } = useLocation()
+  const { language, t } = useI18n()
   useScrollRestoration()
 
   useLayoutEffect(() => {
     document.title = documentTitle(pathname)
-  }, [pathname])
+  }, [pathname, language])
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -61,7 +63,7 @@ export default function App() {
     <TransitionProvider>
     <div id="app-content">
       <Routes>
-        <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">Die Startseite wird geladen …</main>}><IntroPage /></Suspense>} />
+        <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">{t('nav.loadingHome')}</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/brain-dump" element={<BrainDumpPage />} />
         <Route path="/check-in" element={<CheckInPage />} />
@@ -73,7 +75,7 @@ export default function App() {
         </Route>
         <Route path="/share/n/:token" element={<SharePage />} />
         <Route path="/study" element={<StudyPage />} />
-        <Route path="/flashcards" element={<Suspense fallback={<main className="route-loading" role="status">Karteikarten werden geladen …</main>}><FlashcardsPage /></Suspense>} />
+        <Route path="/flashcards" element={<Suspense fallback={<main className="route-loading" role="status">{t('nav.loadingFlashcards')}</main>}><FlashcardsPage /></Suspense>} />
         <Route path="/timer" element={<TimerPage />} />
         <Route path="/focus" element={<TimerPage />} />
         <Route path="/signup" element={<SignupPage />} />
