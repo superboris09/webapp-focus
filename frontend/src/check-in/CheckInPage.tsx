@@ -4,6 +4,7 @@ import { guestItems } from '../brain-dump/actions'
 import { listBrainItems } from '../brain-dump/client'
 import { readPresence, signedOutForCertain, viewerFor } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -17,6 +18,7 @@ import {
   MOODS,
   completeCheckIn,
   energyLabel,
+  moodLabel,
   openTasks,
   readPromptEnabled,
   storageLabel,
@@ -34,6 +36,7 @@ import {
 import './checkIn.css'
 
 export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' | 'insights' }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<Mode>('guest')
@@ -116,7 +119,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           nextItems = local
           problem =
             listed.status === 401
-              ? 'The account could not be reached. Your check-in is still on this page.'
+              ? t('checkIn.accountUnreachable')
               : listed.message
         }
       }
@@ -135,7 +138,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           setTasksNote('')
         } else {
           setTasks(openTasks(guestItems(localStorage, userIdRef.current)))
-          setTasksNote('Open tasks from your account could not be loaded. Any tasks saved on this device are shown instead.')
+          setTasksNote(t('checkIn.tasksUnavailable'))
         }
       } else {
         setTasks(openTasks(guestItems(localStorage, resolved === 'guest' ? 'guest' : userIdRef.current)))
@@ -230,7 +233,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       } catch {
         if (token !== saveToken.current) return false
         setHeld(built.checkIn)
-        setError('That check-in could not be saved. It is still on this page.')
+        setError(t('checkIn.saveFailed'))
         setStatus('')
         return false
       }
@@ -277,7 +280,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     const next = !promptOn
     const written = writePromptEnabled(localStorage, next)
     if (!written.ok) {
-      setPromptProblem('This browser could not remember that choice.')
+      setPromptProblem(t('checkIn.promptRememberFailed'))
       return
     }
     setPromptProblem('')
@@ -303,11 +306,11 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       if (listed.ok) setItems(listed.items)
       setGuestCount(pendingGuestCount(localStorage, Date.now()))
       if (!result.ok) {
-        setError('Brought some check-ins into your account, but this browser could not update the on-device copy.')
+        setError(t('checkIn.importPartialStorage'))
       } else if (result.remaining.length > 0) {
-        setError('Some check-ins could not be brought in. They are still saved only on this device.')
+        setError(t('checkIn.importPartial'))
       } else {
-        setStatus('Those check-ins are now on your account.')
+        setStatus(t('checkIn.importDone'))
       }
     } finally {
       importing.current = false
@@ -341,8 +344,8 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
 
   const suggestion = energy ? suggest(energy, tasks) : null
   const signIn = `/login${returnQuery(view === 'insights' ? '/check-in/insights' : '/check-in')}`
-  const title = view === 'insights' ? 'Your pattern' : 'Check-in'
-  const kicker = view === 'insights' ? 'Check-in' : 'Energy and mood'
+  const title = view === 'insights' ? t('checkIn.insightsTitle') : t('checkIn.title')
+  const kicker = view === 'insights' ? t('checkIn.title') : t('checkIn.kicker')
 
   return (
     <>
@@ -351,28 +354,26 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
         <p className="kicker">{kicker}</p>
         <h1>{title}</h1>
         <p className="check-in-lead">
-          {view === 'insights'
-            ? 'A calm look at recent check-ins. It fills in when there are a few to compare.'
-            : 'A few seconds. Pick an energy, or skip. Mood and a note are optional.'}
+          {view === 'insights' ? t('checkIn.insightsLead') : t('checkIn.lead')}
         </p>
-        {phase === 'loading' ? <p className="check-in-note">Opening your check-ins.</p> : null}
+        {phase === 'loading' ? <p className="check-in-note">{t('checkIn.opening')}</p> : null}
         {phase === 'ready' && mode === 'student' ? <p className="check-in-note">{storageLabel(mode)}</p> : null}
         {phase === 'ready' && mode !== 'student' ? (
           <p className="check-in-note">
-            {storageLabel(mode)} <Link to={signIn}>Sign in</Link> to keep check-ins with your account.
+            {storageLabel(mode)} <Link to={signIn}>{t('checkIn.signIn')}</Link>{t('checkIn.signInKeep')}
           </p>
         ) : null}
         {mode === 'student' && guestCount > 0 ? (
           <div className="check-in-banner">
-            <p>There are check-ins saved only on this device.</p>
+            <p>{t('checkIn.guestCheckIns')}</p>
             <button type="button" className="button button-solid" onClick={() => void onImport()}>
-              Bring them into my account
+              {t('checkIn.bringIn')}
             </button>
           </div>
         ) : null}
         {loadProblem ? (
           <p className="check-in-alert" role="alert">
-            {loadProblem}
+            {mapUserFacingMessage(loadProblem)}
           </p>
         ) : null}
 
@@ -383,7 +384,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
             ) : null}
             <p className="check-in-actions">
               <Link className="button button-solid" to="/check-in">
-                New check-in
+                {t('checkIn.newCheckIn')}
               </Link>
             </p>
           </>
@@ -391,7 +392,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           <>
             <div className="check-in-actions">
               <button type="button" className="button" onClick={onSkip}>
-                Skip for now
+                {t('checkIn.skip')}
               </button>
             </div>
             <form
@@ -402,7 +403,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
               }}
             >
               <fieldset className="check-in-choices" aria-describedby="check-in-energy-hint">
-                <legend>How is your energy?</legend>
+                <legend>{t('checkIn.energyLegend')}</legend>
                 {ENERGIES.map((option, index) => (
                   <label key={option.id} className="check-in-choice">
                     <input
@@ -413,16 +414,16 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
                       checked={energy === option.id}
                       onChange={() => onEnergy(option.id)}
                     />
-                    <span>{option.label}</span>
+                    <span>{energyLabel(option.id)}</span>
                   </label>
                 ))}
               </fieldset>
               <p className="check-in-hint" id="check-in-energy-hint">
-                Choosing one is enough. You can change it.
+                {t('checkIn.energyHint')}
               </p>
 
               <fieldset className="check-in-choices is-mood">
-                <legend>How is your mood? Optional.</legend>
+                <legend>{t('checkIn.moodLegend')}</legend>
                 {MOODS.map((option) => (
                   <label key={option.id} className="check-in-choice">
                     <input
@@ -432,24 +433,24 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
                       checked={mood === option.id}
                       onChange={() => onMood(option.id)}
                     />
-                    <span>{option.label}</span>
+                    <span>{moodLabel(option.id)}</span>
                   </label>
                 ))}
               </fieldset>
               {mood ? (
                 <button type="button" className="button" onClick={() => onMood(mood)}>
-                  Clear mood
+                  {t('checkIn.clearMood')}
                 </button>
               ) : null}
 
-              <label htmlFor="check-in-note">A short note, if you want</label>
+              <label htmlFor="check-in-note">{t('checkIn.noteLabel')}</label>
               <input
                 id="check-in-note"
                 className="check-in-note-field"
                 type="text"
                 maxLength={280}
                 value={note}
-                placeholder="You can leave this blank"
+                placeholder={t('checkIn.notePlaceholder')}
                 aria-describedby="check-in-note-hint"
                 onChange={(event) => onNote(event.target.value)}
                 onKeyDown={(event) => {
@@ -457,11 +458,11 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
                 }}
               />
               <p id="check-in-note-hint" className="check-in-hint">
-                No typing needed. A few words is plenty.
+                {t('checkIn.noteHint')}
               </p>
               <StudyLinkPicker
                 id="check-in-study-link"
-                legend="Link this check-in"
+                legend={t('checkIn.linkCheckIn')}
                 value={studyLink}
                 onChange={(next) => {
                   linkRef.current = next
@@ -473,7 +474,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
               {suggestion ? (
                 <section className="check-in-suggestion" aria-labelledby="check-in-suggestion-heading">
                   <p className="check-in-kicker">{suggestion.sizeLabel}</p>
-                  <h2 id="check-in-suggestion-heading">{suggestion.minutes} minutes</h2>
+                  <h2 id="check-in-suggestion-heading">{t('checkIn.minutes', { count: suggestion.minutes })}</h2>
                   <p role="status">{suggestion.summary}</p>
                   <p className="check-in-fit">{taskFitCopy(suggestion)}</p>
                   {tasksNote ? <p className="check-in-hint">{tasksNote}</p> : null}
@@ -488,10 +489,10 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
                   ) : null}
                   <div className="check-in-actions">
                     <button type="button" className="button button-solid" disabled={saving} onClick={() => void onStart()}>
-                      {saving ? 'Saving…' : `Start ${suggestion.minutes} minutes`}
+                      {saving ? t('checkIn.saving') : t('checkIn.startMinutes', { count: suggestion.minutes })}
                     </button>
                     <Link className="button" to="/brain-dump">
-                      Brain dump tasks
+                      {t('checkIn.brainDumpTasks')}
                     </Link>
                   </div>
                 </section>
@@ -500,23 +501,23 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
 
             {error ? (
               <div className="check-in-held" role="alert">
-                <p>{error}</p>
+                <p>{mapUserFacingMessage(error)}</p>
                 {held ? (
                   <p>
-                    {energyLabel(held.energy)} is still on this page
+                    {t('checkIn.stillOnPage', { energy: energyLabel(held.energy) })}
                     {held.note ? `: ${held.note}` : ''}.
                   </p>
                 ) : null}
                 {held ? (
                   <button type="button" className="button" onClick={() => void enqueueSave()}>
-                    Try saving again
+                    {t('checkIn.tryAgain')}
                   </button>
                 ) : null}
               </div>
             ) : null}
             {status ? (
               <p className="check-in-note" role="status">
-                {status}
+                {mapUserFacingMessage(status)}
               </p>
             ) : null}
 
@@ -531,19 +532,19 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
                 <span className="theme-switch-track" aria-hidden="true">
                   <span className="theme-switch-thumb" />
                 </span>
-                Show a reminder on the timer
+                {t('checkIn.reminderOnTimer')}
               </button>
               {promptProblem ? (
                 <p className="check-in-alert" role="alert">
                   {promptProblem}
                 </p>
               ) : (
-                <p className="check-in-hint">You can turn this off. The timer still starts either way.</p>
+                <p className="check-in-hint">{t('checkIn.reminderHint')}</p>
               )}
             </div>
             <p className="check-in-actions">
               <Link className="button" to="/check-in/insights">
-                See your pattern
+                {t('checkIn.seePattern')}
               </Link>
             </p>
           </>

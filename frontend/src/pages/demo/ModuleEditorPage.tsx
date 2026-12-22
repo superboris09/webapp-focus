@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
+import { useI18n } from '../../i18n'
 import ModuleForm from '../../components/modules/ModuleForm'
 import { useModules } from '../../modules/useModules'
 import type { ModuleInput } from '../../modules/module.types'
@@ -6,6 +7,7 @@ import { ModuleNotFound } from './ModuleDetailPage'
 import { demoModuleNavigation, type ModuleNavigation } from '../../modules/moduleNavigation'
 
 export default function ModuleEditorPage({ navigation = demoModuleNavigation }: { navigation?: ModuleNavigation }) {
+  const { t } = useI18n()
   const { moduleId } = useParams()
   const { modules, create, update, isLoading, isSaving } = useModules()
   const navigate = useNavigate()
@@ -19,7 +21,7 @@ export default function ModuleEditorPage({ navigation = demoModuleNavigation }: 
   }
 
   return <section>
-    <h1>{moduleId ? 'Modul bearbeiten' : 'Modul erstellen'}</h1>
+    <h1>{moduleId ? t('modules.editModule') : t('modules.createModule')}</h1>
     <ModuleForm key={`${navigation.overview}:${moduleId ?? 'new'}`} initialModule={module}
       busy={isLoading || isSaving} onSave={save} cancelTo={navigation.overview} />
   </section>

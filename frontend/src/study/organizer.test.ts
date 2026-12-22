@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { resetLanguageForTests } from '../i18n/language'
 import { acceptSemesterProposal, emptyOrganizer, normalizeProfile, parseOrganizer, proposeSemesters, semesterLoad, studyProgress, type OrganizerDocument, type OrganizerModule } from './organizer'
 import { ORGANIZER_STORAGE_KEY, OrganizerRepository } from './organizer.repository'
 import { SemesterPlan } from './StudyPage'
 import { documentTitle } from '../shell/documentTitle'
+
+beforeEach(() => { resetLanguageForTests('de') })
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const entry = (n: number, patch: Partial<OrganizerModule> = {}): OrganizerModule => ({ id: id(n), name: `Modul ${n}`, focusModuleId: null, credits: 5, category: 'required', status: 'open', semester: null, ...patch })
@@ -66,7 +69,7 @@ describe('Manuelle Semesterplanung und bestätigte Vorschläge', () => {
     expect(html).toContain('Projekt (Semester 6)')
     expect(html).not.toContain('Abgeschlossen')
     expect(html).toContain('Fachsemester 3')
-    expect(documentTitle('/study')).toBe('Study · Focus')
+    expect(documentTitle('/study')).toBe('Studium · Focus')
   })
 })
 

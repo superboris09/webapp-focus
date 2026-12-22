@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { persistenceFixture, reportNow, reportInput } from './testFixtures'
 import { captureWeeklyGoals, confirmCarryover, createCarryoverPreview } from './service'
 import { LocalAcceptanceDataReader } from '../planning/acceptance'
@@ -11,6 +11,10 @@ import { LocalStorageLearningActivityRepository, LEARNING_ACTIVITY_STORAGE_KEY a
 import { ActivityRevisionConflictError } from '../learning-activity/errors'
 import { previewFixture } from '../planning/previewFixtures'
 import { block } from '../planning/engine/fixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup() {
   const context = await persistenceFixture()

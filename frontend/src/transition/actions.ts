@@ -1,7 +1,7 @@
 import { mayExplicitlyImport, ownerForSave } from '../device/owner'
 import { clearGuestSettings, readOwnedSettings, writeGuestSettings, type SettingsStorage } from './guestStore'
 import {
-  DEVICE_SAVE_FAILED,
+  deviceSaveFailedLabel,
   guestShouldReplace,
   storageLabel,
   type Settings,
@@ -17,7 +17,7 @@ export async function persistSettings(input: {
 }): Promise<{ ok: boolean; settings: Settings; label: string }> {
   const owner = ownerForSave(input.mode, input.userId ?? null)
   const stamped = { ...input.settings, updatedAt: input.settings.updatedAt ?? new Date().toISOString() }
-  if (!owner) return { ok: false, settings: input.settings, label: DEVICE_SAVE_FAILED }
+  if (!owner) return { ok: false, settings: input.settings, label: deviceSaveFailedLabel() }
   if (input.mode === 'student') {
     const saved = await input.save(stamped)
     if (saved.ok) {
@@ -25,12 +25,12 @@ export async function persistSettings(input: {
       return { ok: true, settings: saved.settings, label: storageLabel('student') }
     }
     const written = writeGuestSettings(input.storage, stamped, owner)
-    if (!written.ok) return { ok: false, settings: input.settings, label: DEVICE_SAVE_FAILED }
+    if (!written.ok) return { ok: false, settings: input.settings, label: deviceSaveFailedLabel() }
     return { ok: true, settings: stamped, label: storageLabel('offline') }
   }
 
   const written = writeGuestSettings(input.storage, stamped, owner)
-  if (!written.ok) return { ok: false, settings: input.settings, label: DEVICE_SAVE_FAILED }
+  if (!written.ok) return { ok: false, settings: input.settings, label: deviceSaveFailedLabel() }
   return { ok: true, settings: stamped, label: storageLabel(input.mode) }
 }
 

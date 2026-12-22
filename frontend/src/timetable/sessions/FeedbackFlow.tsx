@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import { useModules } from '../../modules/useModules'
 import type { MissingFeedbackBlock } from './MissingFeedbackList'
 import { browserTimeZone, useSessionActivities } from './useSessionActivities'
@@ -7,10 +8,10 @@ import { displayDate } from '../learning-blocks/calendar'
 import SessionForm from './SessionForm'
 import SessionSummary from './SessionSummary'
 import FeedbackMessage from '../ui/FeedbackMessage'
-import { countLabel } from '../ui/countLabel'
 
 type QueueEntry = MissingFeedbackBlock & { timeZone?: string }
 export default function FeedbackFlow({ blocks, onClose }: { blocks: readonly QueueEntry[]; onClose: () => void }) {
+  const { t } = useI18n()
   const [queue] = useState(() => [...blocks])
   const [state, dispatch] = useReducer(feedbackFlowReducer, queue.map(block => block.id), beginFeedbackFlow)
   const [correcting, setCorrecting] = useState<string[]>([])
@@ -28,24 +29,24 @@ export default function FeedbackFlow({ blocks, onClose }: { blocks: readonly Que
     return () => cancelAnimationFrame(frame)
   }, [state.index])
   const navigation = <>
-    <button type="button" className="planning-secondary" disabled={busy || state.index === 0} onClick={() => { setSuccess(''); dispatch({ type: 'back' }) }}>Zurück</button>
-    {current && <button type="button" className="planning-secondary" disabled={busy} onClick={() => { setSuccess(''); dispatch({ type: existing ? 'next' : 'skip' }) }}>{existing ? 'Weiter' : 'Überspringen'}</button>}
+    <button type="button" className="planning-secondary" disabled={busy || state.index === 0} onClick={() => { setSuccess(''); dispatch({ type: 'back' }) }}>{t('timetable.sessions.back')}</button>
+    {current && <button type="button" className="planning-secondary" disabled={busy} onClick={() => { setSuccess(''); dispatch({ type: existing ? 'next' : 'skip' }) }}>{existing ? t('timetable.sessions.next') : t('timetable.sessions.skip')}</button>}
   </>
   const editing = !!current && (sources.some(block => block.id === currentId) || !!existing) && (!state.savedIds.includes(currentId) || correcting.includes(currentId))
-  return <section className="feedback-flow" aria-label="Rückmeldungen einzeln bearbeiten">
+  return <section className="feedback-flow" aria-label={t('timetable.sessions.flowAria')}>
     {success && <FeedbackMessage kind="success">{success}</FeedbackMessage>}
     {activity.error && <FeedbackMessage kind="error">{activity.error.message}</FeedbackMessage>}
-    <p aria-live="polite">{current ? `Einheit ${state.index + 1} von ${state.ids.length}` : `Durchgang beendet · ${countLabel(state.ids.length, 'Einheit', 'Einheiten')}`}</p>
-    <progress max={Math.max(state.ids.length, 1)} value={current ? state.index + 1 : state.ids.length} aria-label="Position im Rückmeldedurchgang" />
-    <h3 ref={heading} tabIndex={-1}>{current ? current.moduleName ?? modules.find(module => module.id === current.moduleId)?.name ?? 'Gelöschtes Modul' : 'Deine Rückmeldungen im Überblick'}</h3>
+    <p aria-live="polite">{current ? t('timetable.sessions.unitOf', { current: state.index + 1, total: state.ids.length }) : t('timetable.sessions.flowDone', { count: t('timetable.calendarPage.appointments', { count: state.ids.length }) })}</p>
+    <progress max={Math.max(state.ids.length, 1)} value={current ? state.index + 1 : state.ids.length} aria-label={t('timetable.sessions.flowProgress')} />
+    <h3 ref={heading} tabIndex={-1}>{current ? current.moduleName ?? modules.find(module => module.id === current.moduleId)?.name ?? t('timetable.deletedModule') : t('timetable.sessions.overviewTitle')}</h3>
     {current ? <>
-      <p>Geplant: {displayDate(current.date)} · {current.startTime}–{current.endTime} Uhr</p>
+      <p>{t('timetable.sessions.plannedAt', { date: displayDate(current.date), start: current.startTime, end: current.endTime })}</p>
       {existing && state.savedIds.includes(currentId) && !correcting.includes(currentId) && <>
         <SessionSummary session={existing} modules={modules} />
-        <button type="button" disabled={busy} onClick={() => setCorrecting(value => [...value, currentId])}>Rückmeldung korrigieren</button>
+        <button type="button" disabled={busy} onClick={() => setCorrecting(value => [...value, currentId])}>{t('timetable.sessions.correct')}</button>
       </>}
-      {!sources.some(block => block.id === currentId) && !existing && <FeedbackMessage kind="error">Diese Lerneinheit ist nicht mehr verfügbar. Du kannst sie überspringen und die Lerndaten neu laden.</FeedbackMessage>}
-    </> : <p>{countLabel(completed, 'Rückmeldung', 'Rückmeldungen')} vorhanden · {state.ids.length - completed} noch offen. Übersprungene Einheiten bleiben offen.</p>}
+      {!sources.some(block => block.id === currentId) && !existing && <FeedbackMessage kind="error">{t('timetable.sessions.unavailable')}</FeedbackMessage>}
+    </> : <p>{t('timetable.sessions.presentOpen', { present: t('timetable.sessions.feedbackCount', { count: completed }), open: state.ids.length - completed })}</p>}
     {state.visitedIds.map(id => {
       const block = sources.find(block => block.id === id)
       const saved = records.find(session => session.kind === 'planned' && session.planned.blockId === id)
@@ -54,15 +55,15 @@ export default function FeedbackFlow({ blocks, onClose }: { blocks: readonly Que
       return <div key={id} hidden={id !== currentId}>
         <SessionForm key={`${id}/${state.savedIds.includes(id) ? 'correction' : 'initial'}`} focused active={id === currentId}
           block={block} existing={saved} timeZone={entry.timeZone ?? browserTimeZone()} showCancel={false} navigation={id === currentId ? navigation : undefined}
-          submitLabel={state.index === state.ids.length - 1 ? 'Rückmeldung speichern' : 'Speichern und weiter'} onCancel={onClose} onSaved={() => {
-            setCorrecting(value => value.filter(value => value !== id)); setSuccess('Rückmeldung gespeichert.'); dispatch({ type: 'saved', id })
+          submitLabel={state.index === state.ids.length - 1 ? t('timetable.sessions.save') : t('timetable.sessions.saveAndNext')} onCancel={onClose} onSaved={() => {
+            setCorrecting(value => value.filter(value => value !== id)); setSuccess(t('timetable.sessions.saved')); dispatch({ type: 'saved', id })
           }} />
       </div>
     })}
     <div className="module-actions">
       {!editing && navigation}
-      <button type="button" className="planning-secondary" disabled={busy} onClick={onClose}>Zur Übersicht</button>
+      <button type="button" className="planning-secondary" disabled={busy} onClick={onClose}>{t('timetable.sessions.toOverview')}</button>
     </div>
-    {current && <p className="session-hint">Überspringen lässt die Rückmeldung offen. Es bedeutet nicht „Nicht gelernt“.</p>}
+    {current && <p className="session-hint">{t('timetable.sessions.skipHint')}</p>}
   </section>
 }

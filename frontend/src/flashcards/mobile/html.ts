@@ -1,3 +1,5 @@
+import { t } from '../../i18n/translate'
+
 export type CardInline =
   | { type: 'text'; text: string; bold: boolean; italic: boolean; underline: boolean; color?: string }
   | { type: 'break' }
@@ -68,7 +70,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
     if (match[1]) {
       const tag = match[1].toLowerCase()
       if (!ALLOWED.has(tag)) {
-        return { ok: false, reason: `Die HTML-Markierung <${tag}> kann nicht zuverlässig dargestellt werden.` }
+        return { ok: false, reason: t('flashcards.html.unsupportedTag', { tag }) }
       }
       if (tag === 'b' || tag === 'strong' || tag === 'i' || tag === 'em' || tag === 'u' || tag === 'span' || tag === 'font') {
         if (styles.length > 1) {
@@ -97,7 +99,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
     const closing = match[4] === '/'
 
     if (!ALLOWED.has(tag)) {
-      return { ok: false, reason: `Die HTML-Markierung <${tag}> kann nicht zuverlässig dargestellt werden.` }
+      return { ok: false, reason: t('flashcards.html.unsupportedTag', { tag }) }
     }
 
     const attributes = readAttributes(match[3] ?? '')
@@ -114,7 +116,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
     if (tag === 'img') {
       const name = attributes.values.src ?? ''
       if (!isSafeImageName(name)) {
-        return { ok: false, reason: 'Ein Bildverweis in der Karte ist ungültig.' }
+        return { ok: false, reason: t('flashcards.html.badImage') }
       }
       const target = list ? list.current : inlines
       target.push({ type: 'image', name })
@@ -123,7 +125,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
 
     if (tag === 'ul' || tag === 'ol') {
       if (list) {
-        return { ok: false, reason: 'Verschachtelte Listen können nicht zuverlässig dargestellt werden.' }
+        return { ok: false, reason: t('flashcards.html.nestedList') }
       }
       flushParagraph()
       list = { ordered: tag === 'ol', items: [], current: [] }
@@ -132,7 +134,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
 
     if (tag === 'li') {
       if (!list) {
-        return { ok: false, reason: 'Eine Aufzählung in der Karte ist unvollständig.' }
+        return { ok: false, reason: t('flashcards.html.incompleteList') }
       }
       if (list.current.length > 0) {
         list.items.push(list.current)
@@ -170,7 +172,7 @@ export function parseCardHtml(input: string): ParsedCardHtml {
   const text = visibleText(blocks)
 
   if (text.length === 0 && images.length === 0) {
-    return { ok: false, reason: 'Die Kartenseite ist leer.' }
+    return { ok: false, reason: t('flashcards.html.emptySide') }
   }
 
   return { ok: true, blocks, text, images }
@@ -218,7 +220,7 @@ function readAttributes(source: string): { ok: true; values: Record<string, stri
   while ((match = pattern.exec(source)) !== null) {
     const key = match[1]!.toLowerCase()
     if (key.startsWith('on')) {
-      return { ok: false, reason: 'Aktive HTML-Inhalte werden nicht importiert.' }
+      return { ok: false, reason: t('flashcards.html.activeHtml') }
     }
     values[key] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? '')
   }

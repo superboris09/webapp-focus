@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import CompactList from './CompactList'
 import MissingFeedbackList from '../sessions/MissingFeedbackList'
 import { block } from '../planning/engine/fixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Kompakte, zugängliche Listen', () => {
   it('begrenzt die anfängliche Länge, ohne die Quellliste zu verändern oder Einträge unerreichbar zu machen', () => {

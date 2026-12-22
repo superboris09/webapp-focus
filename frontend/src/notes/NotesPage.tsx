@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { signedOutForCertain } from '../device'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import { readCurrentStudent } from '../identity/accountClient'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import SiteFooter from '../shell/SiteFooter'
@@ -8,7 +9,7 @@ import SiteHeader from '../shell/SiteHeader'
 import ConfirmDialog from './ConfirmDialog'
 import DocumentGrid from './DocumentGrid'
 import DocumentViewer, { viewerFileUrl } from './DocumentViewer'
-import { GUEST_SIGN_IN_COPY, NOTES_LOGIN_HREF, NOTES_SIGNUP_HREF, writesRequireSignIn, type NotesPrincipal } from './guestGate'
+import { NOTES_LOGIN_HREF, NOTES_SIGNUP_HREF, guestSignInCopy, writesRequireSignIn, type NotesPrincipal } from './guestGate'
 import {
   createTopic,
   deleteDocument,
@@ -52,6 +53,7 @@ import { dragHasFiles } from './noteDrag'
 import './notes.css'
 
 export default function NotesPage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const wide = useMinWidth(760)
@@ -67,7 +69,7 @@ export default function NotesPage() {
   const [anchorId, setAnchorId] = useState<string | null>(null)
   const [week, setWeek] = useState<WeekPoint[]>(() => emptyWeekPoints())
   const [lastWeek, setLastWeek] = useState<WeekPoint[]>(() => emptyWeekPoints())
-  const [weekNote, setWeekNote] = useState('No study time this week.')
+  const [weekNote, setWeekNote] = useState<'none' | 'unavailable' | ''>('none')
   const [fileErrors, setFileErrors] = useState<UploadFileError[]>([])
   const [banner, setBanner] = useState<string | null>(null)
   const [libraryMissing, setLibraryMissing] = useState(false)
@@ -93,7 +95,7 @@ export default function NotesPage() {
       if (!student) {
         setWeek(emptyWeekPoints())
         setLastWeek(emptyWeekPoints())
-        setWeekNote('No study time this week.')
+        setWeekNote('none')
       }
     })
     return () => {
@@ -188,14 +190,14 @@ export default function NotesPage() {
       const previous = seriesFromStudyWeek(weekResult.data, 'lastWeekViewerHours')
       setWeek(points)
       setLastWeek(previous)
-      setWeekNote(weekHasStudy(points) || weekHasStudy(previous) ? '' : 'No study time this week.')
+      setWeekNote(weekHasStudy(points) || weekHasStudy(previous) ? '' : 'none')
     } else if (weekResult.kind === 'unauthenticated') {
       setWeek(emptyWeekPoints())
       setLastWeek(emptyWeekPoints())
     } else {
       setWeek(emptyWeekPoints())
       setLastWeek(emptyWeekPoints())
-      setWeekNote('Study time is not available yet.')
+      setWeekNote('unavailable')
     }
     return true
   }
@@ -223,7 +225,7 @@ export default function NotesPage() {
       needSignIn()
       return true
     }
-    setBanner('The account could not be reached. Your notes were not discarded.')
+    setBanner(t('notes.accountUnreachable'))
     return false
   }
 
@@ -251,7 +253,7 @@ export default function NotesPage() {
         return
       }
       setFileErrors([...checked.rejected, ...(result.errors ?? [])])
-      setBanner(result.kind === 'not_found' ? 'Notes are not available yet, so nothing was uploaded.' : result.message)
+      setBanner(result.kind === 'not_found' ? t('notes.uploadUnavailable') : result.message)
       return
     }
     setFileErrors([...checked.rejected, ...result.data.errors])
@@ -268,7 +270,7 @@ export default function NotesPage() {
       return
     }
     const failed = results.find((result) => !result.ok)
-    if (failed && !failed.ok) setBanner(failed.kind === 'not_found' ? 'That note could not be moved.' : failed.message)
+    if (failed && !failed.ok) setBanner(failed.kind === 'not_found' ? t('notes.moveFailed') : failed.message)
     await refresh()
   }
 
@@ -290,7 +292,7 @@ export default function NotesPage() {
         await dropToGuestIfConfirmed()
         return
       }
-      setBanner(result.kind === 'not_found' ? 'Those notes could not be deleted.' : result.message)
+      setBanner(result.kind === 'not_found' ? t('notes.deleteFailed') : result.message)
       return
     }
     setSelected([])
@@ -300,10 +302,11 @@ export default function NotesPage() {
   }
 
   const topicLabel =
-    filter === 'all' ? 'All notes' : filter === 'uncategorized' ? 'Uncategorized' : topics.find((topic) => topic.id === filter)?.name ?? 'Topic'
+    filter === 'all' ? t('notes.allNotes') : filter === 'uncategorized' ? t('notes.uncategorized') : topics.find((topic) => topic.id === filter)?.name ?? t('notes.topic')
 
   const viewing = routeId ? documents.find((document) => document.id === routeId) ?? opened : null
   const deleteCopy = deleteNotesCopy(selected.length)
+  const emptyWeekLabel = weekNote === 'unavailable' ? t('notes.studyUnavailable') : weekNote === 'none' ? t('notes.noStudy') : ''
 
   return (
     <>
@@ -433,10 +436,10 @@ export default function NotesPage() {
                 void onUpload([...event.dataTransfer.files], null)
               }}
             >
-              {principal === 'unknown' ? <p className="notes-status">Loading notes…</p> : null}
+              {principal === 'unknown' ? <p className="notes-status">{t('notes.loading')}</p> : null}
               {banner ? (
                 <p className="notes-banner" role="status">
-                  {banner}
+                  {mapUserFacingMessage(banner)}
                 </p>
               ) : null}
               {fileErrors.length > 0 ? (
@@ -450,12 +453,12 @@ export default function NotesPage() {
               ) : null}
               {!signedIn && principal !== 'unknown' ? <GuestPanel /> : null}
               {signedIn && libraryMissing ? (
-                <p className="notes-empty">Your notes library is not available yet.</p>
+                <p className="notes-empty">{t('notes.libraryMissing')}</p>
               ) : null}
               {signedIn && !libraryMissing && documents.length === 0 && principal === 'student' ? (
-                <p className="notes-empty">No notes yet. Upload a PDF, image, or document to start.</p>
+                <p className="notes-empty">{t('notes.empty')}</p>
               ) : null}
-              {dropping ? <p className="notes-drop">Drop files to upload</p> : null}
+              {dropping ? <p className="notes-drop">{t('notes.drop')}</p> : null}
               {documents.length > 0 ? (
                 <DocumentGrid
                   documents={documents}
@@ -478,8 +481,8 @@ export default function NotesPage() {
             </div>
             <WeeklyStudyChart
               points={week}
-              secondary={{ label: 'Last week', points: lastWeek }}
-              emptyLabel={weekNote}
+              secondary={{ label: t('notes.lastWeek'), points: lastWeek }}
+              emptyLabel={emptyWeekLabel}
               reducedMotion={reduced}
             />
           </div>
@@ -512,7 +515,7 @@ export default function NotesPage() {
             signedIn ? (
               <StudyLinkPicker
                 id={`note-link-${viewing.id}`}
-                legend="Link this note"
+                legend={t('notes.linkNote')}
                 value={{ moduleId: viewing.moduleId ?? null, taskId: viewing.taskId ?? null }}
                 onChange={(link) => {
                   void linkNote(viewing.id, link)
@@ -524,9 +527,9 @@ export default function NotesPage() {
       ) : null}
       {viewerMissing ? (
         <ConfirmDialog
-          title="Note not found"
-          body="This note is missing, or it belongs to another student."
-          confirmLabel="Back to notes"
+          title={t('notes.notFoundTitle')}
+          body={t('notes.notFoundBody')}
+          confirmLabel={t('notes.backToNotes')}
           onConfirm={() => {
             setViewerMissing(false)
             navigate('/notes')
@@ -542,17 +545,18 @@ export default function NotesPage() {
 }
 
 function GuestPanel() {
+  const { t } = useI18n()
   return (
-    <section className="notes-guest" aria-label="Sign in">
-      <p className="kicker">Your library</p>
-      <h2>{GUEST_SIGN_IN_COPY}</h2>
-      <p>Guests can look around. Uploads, topics, and study time stay on a student account.</p>
+    <section className="notes-guest" aria-label={t('notes.signIn')}>
+      <p className="kicker">{t('notes.guestKicker')}</p>
+      <h2>{guestSignInCopy()}</h2>
+      <p>{t('notes.guestLead')}</p>
       <div className="notes-guest-actions">
         <Link className="button button-solid" to={NOTES_LOGIN_HREF}>
-          Log in
+          {t('notes.logIn')}
         </Link>
         <Link className="button" to={NOTES_SIGNUP_HREF}>
-          Sign up
+          {t('notes.signUp')}
         </Link>
       </div>
     </section>
@@ -560,6 +564,7 @@ function GuestPanel() {
 }
 
 function SignInDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -579,17 +584,17 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
         onClose()
       }}
     >
-      <h2 id="notes-signin-title">{GUEST_SIGN_IN_COPY}</h2>
-      <p>There is no guest library on this device.</p>
+      <h2 id="notes-signin-title">{guestSignInCopy()}</h2>
+      <p>{t('notes.guestNoLibrary')}</p>
       <div className="notes-dialog-actions">
         <button type="button" className="button" onClick={onClose}>
-          Not now
+          {t('notes.notNow')}
         </button>
         <Link className="button" to={NOTES_SIGNUP_HREF}>
-          Sign up
+          {t('notes.signUp')}
         </Link>
         <Link className="button button-solid" to={NOTES_LOGIN_HREF}>
-          Log in
+          {t('notes.logIn')}
         </Link>
       </div>
     </dialog>
@@ -625,8 +630,9 @@ function writeSidebar(state: SidebarState) {
 
 function useMinWidth(px: number) {
   const query = `(min-width: ${px}px)`
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  const [matches, setMatches] = useState(() => (typeof window === 'undefined' ? true : window.matchMedia(query).matches))
   useEffect(() => {
+    if (typeof window === 'undefined') return
     const media = window.matchMedia(query)
     const apply = () => setMatches(media.matches)
     apply()

@@ -1,4 +1,5 @@
 import type { DeckCategory } from '../../settings'
+import { t } from '../../../../i18n/translate'
 
 export type DeckChoice = { id: number; name: string }
 
@@ -56,17 +57,18 @@ export function importConfirmation(input: {
   duplicates: number
 }): string {
   return [
-    `Datei: ${input.filename}`,
-    `Gefundene Karten: ${input.found}`,
-    `Ziel: ${input.targetName}`,
-    `Neue Karten: ${input.newCards}`,
-    `Duplikate: ${input.duplicates}`,
+    t('flashcards.importFlow.file', { filename: input.filename }),
+    t('flashcards.importFlow.found', { count: input.found }),
+    t('flashcards.importFlow.target', { name: input.targetName }),
+    t('flashcards.importFlow.newCards', { count: input.newCards }),
+    t('flashcards.importFlow.duplicates', { count: input.duplicates }),
   ].join('\n')
 }
 
 export function importSuccessMessage(count: number, deckName: string): string {
-  const cards = count === 1 ? '1 Karte' : `${count} Karten`
-  return `${cards} erfolgreich in den Stapel „${deckName}“ importiert.`
+  return count === 1
+    ? t('flashcards.importFlow.successOne', { name: deckName })
+    : t('flashcards.importFlow.successOther', { count, name: deckName })
 }
 
 export function importPreviewLines(input: {
@@ -76,28 +78,28 @@ export function importPreviewLines(input: {
   targetName: string | null
 }): string[] {
   const lines = [
-    input.found === 1 ? '1 Karte gefunden' : `${input.found} Karten gefunden`,
-    input.newCards === 1 ? '1 neue Karte' : `${input.newCards} neue Karten`,
-    input.duplicates === 1 ? '1 Duplikat übersprungen' : `${input.duplicates} Duplikate übersprungen`,
+    input.found === 1 ? t('flashcards.importFlow.foundOne') : t('flashcards.importFlow.foundOther', { count: input.found }),
+    input.newCards === 1 ? t('flashcards.importFlow.newOne') : t('flashcards.importFlow.newOther', { count: input.newCards }),
+    input.duplicates === 1 ? t('flashcards.importFlow.skippedOne') : t('flashcards.importFlow.skippedOther', { count: input.duplicates }),
   ]
 
   if (input.targetName) {
-    lines.push(`Zielstapel: ${input.targetName}`)
+    lines.push(t('flashcards.importFlow.targetDeck', { name: input.targetName }))
   }
 
   return lines
 }
 
 export function nothingNewToImportMessage(targetName: string): string {
-  return `Alle Karten sind im Stapel „${targetName}“ schon vorhanden. Es wird nichts doppelt gespeichert.`
+  return t('flashcards.importFlow.nothingNew', { name: targetName })
 }
 
 export function importActionLabel(confirming: boolean, busy: boolean): string {
   if (busy) {
-    return 'Importiert…'
+    return t('flashcards.importFlow.importing')
   }
 
-  return confirming ? 'In diesen Stapel importieren' : 'Weiter zur Bestätigung'
+  return confirming ? t('flashcards.importFlow.importInto') : t('flashcards.importFlow.continueConfirm')
 }
 
 export function canStartImport(input: {

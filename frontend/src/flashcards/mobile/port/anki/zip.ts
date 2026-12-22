@@ -1,3 +1,4 @@
+import { t } from '../../../../i18n/translate'
 import { unzipSync, zipSync } from 'fflate'
 
 export const MAX_APKG_BYTES = 40 * 1024 * 1024
@@ -22,21 +23,21 @@ export function isSafeZipName(name: string): boolean {
 
 export function unzipApkg(bytes: Uint8Array): Map<string, Uint8Array> {
   if (bytes.length < 22) {
-    throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+    throw new Error(t('flashcards.zip.damaged'))
   }
 
   if (bytes.length > MAX_APKG_BYTES) {
-    throw new Error('Das Anki-Paket ist größer als 40 MB und wird nicht geöffnet.')
+    throw new Error(t('flashcards.zip.tooLarge'))
   }
 
   const declared = readCentralDirectory(bytes)
   if (declared.reduce((sum, entry) => sum + entry.uncompressedSize, 0) > MAX_UNCOMPRESSED_BYTES || new Set(declared.map(entry => entry.name)).size !== declared.length) {
-    throw new Error('Das Anki-Paket ist entpackt zu groß oder enthält doppelte Einträge.')
+    throw new Error(t('flashcards.zip.unpackedTooLargeOrDup'))
   }
   const extracted = inflate(bytes)
 
   if (extracted.size !== declared.length) {
-    throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+    throw new Error(t('flashcards.zip.damaged'))
   }
 
   let total = 0
@@ -46,13 +47,13 @@ export function unzipApkg(bytes: Uint8Array): Map<string, Uint8Array> {
     const content = extracted.get(entry.name)
 
     if (!content || content.length !== entry.uncompressedSize) {
-      throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+      throw new Error(t('flashcards.zip.damaged'))
     }
 
     total += content.length
 
     if (total > MAX_UNCOMPRESSED_BYTES) {
-      throw new Error('Das Anki-Paket ist entpackt zu groß und wird nicht importiert.')
+      throw new Error(t('flashcards.zip.unpackedTooLarge'))
     }
 
     files.set(entry.name, content)
@@ -72,7 +73,7 @@ function readCentralDirectory(bytes: Uint8Array): DeclaredEntry[] {
   const eocd = findEocd(bytes, view)
 
   if (eocd === null) {
-    throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+    throw new Error(t('flashcards.zip.damaged'))
   }
 
   const entryCount = view.getUint16(eocd + 10, true)
@@ -80,7 +81,7 @@ function readCentralDirectory(bytes: Uint8Array): DeclaredEntry[] {
   const directoryOffset = view.getUint32(eocd + 16, true)
 
   if (entryCount > MAX_ZIP_ENTRIES || directoryOffset + directorySize > bytes.length) {
-    throw new Error('Das Anki-Paket enthält zu viele oder ungültige Einträge.')
+    throw new Error(t('flashcards.zip.tooManyEntries'))
   }
 
   const entries: DeclaredEntry[] = []
@@ -88,7 +89,7 @@ function readCentralDirectory(bytes: Uint8Array): DeclaredEntry[] {
 
   for (let index = 0; index < entryCount; index += 1) {
     if (offset + 46 > bytes.length || view.getUint32(offset, true) !== CENTRAL_SIGNATURE) {
-      throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+      throw new Error(t('flashcards.zip.damaged'))
     }
 
     const flags = view.getUint16(offset + 8, true)
@@ -102,25 +103,25 @@ function readCentralDirectory(bytes: Uint8Array): DeclaredEntry[] {
     const nameEnd = nameStart + nameLength
 
     if (nameEnd > bytes.length) {
-      throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+      throw new Error(t('flashcards.zip.damaged'))
     }
 
     const name = new TextDecoder().decode(bytes.subarray(nameStart, nameEnd))
 
     if (!isSafeZipName(name)) {
-      throw new Error('Das Anki-Paket enthält einen unsicheren Dateipfad und wird nicht geöffnet.')
+      throw new Error(t('flashcards.zip.unsafePath'))
     }
 
     if ((flags & 1) !== 0) {
-      throw new Error('Verschlüsselte Anki-Pakete werden nicht geöffnet.')
+      throw new Error(t('flashcards.zip.encrypted'))
     }
 
     if (method !== 0 && method !== 8) {
-      throw new Error('Das Anki-Paket verwendet eine nicht unterstützte Komprimierung.')
+      throw new Error(t('flashcards.zip.compression'))
     }
 
     if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || uncompressedSize > MAX_UNCOMPRESSED_BYTES) {
-      throw new Error('Das Anki-Paket ist entpackt zu groß und wird nicht importiert.')
+      throw new Error(t('flashcards.zip.unpackedTooLarge'))
     }
 
     entries.push({ name, uncompressedSize })
@@ -147,6 +148,6 @@ function inflate(bytes: Uint8Array): Map<string, Uint8Array> {
     const unzipped = unzipSync(bytes)
     return new Map(Object.entries(unzipped))
   } catch {
-    throw new Error('Die Anki-Datei ist beschädigt und konnte nicht gelesen werden.')
+    throw new Error(t('flashcards.zip.damaged'))
   }
 }

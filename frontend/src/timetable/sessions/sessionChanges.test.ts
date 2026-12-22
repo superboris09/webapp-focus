@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { session, allocation } from './fixtures'
 import { sessionChanges } from './sessionChanges'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import SessionHistoryDetails from './SessionHistoryDetails'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Lesbare Revisionsunterschiede mit unveränderten Originalen', () => {
   it('zeigt die Erstfassung kurz an', () => {

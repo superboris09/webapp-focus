@@ -1,3 +1,5 @@
+import { t } from '../../../../i18n/translate'
+
 export const EXAM_COUNTS = [5, 10, 20] as const
 
 export type ExamCount = (typeof EXAM_COUNTS)[number] | 'all'
@@ -6,10 +8,14 @@ export const EXAM_MINUTES = [5, 10, 15, 30] as const
 
 export type ExamGrade = 'correct' | 'partial' | 'wrong'
 
+export function examGradeLabel(grade: ExamGrade): string {
+  return t(`flashcards.exam.${grade}`)
+}
+
 export const EXAM_GRADE_LABEL: Record<ExamGrade, string> = {
-  correct: 'Richtig',
-  partial: 'Teilweise richtig',
-  wrong: 'Falsch',
+  get correct() { return examGradeLabel('correct') },
+  get partial() { return examGradeLabel('partial') },
+  get wrong() { return examGradeLabel('wrong') },
 }
 
 export type ExamSummary = {

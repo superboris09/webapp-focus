@@ -4,7 +4,8 @@
  * Sample performance numbers are not built here.
  */
 
-import { formatDuration, type Energy, type WeekSummary } from './domain'
+import { t } from '../i18n/translate'
+import { dayLabel, energyDisplay, formatDuration, type Energy, type WeekSummary } from './domain'
 
 export const FOCUS_EMPTY = {
   title: 'No focus sessions this week',
@@ -63,21 +64,21 @@ export function emptyForm(): FormFields {
 }
 
 export function sessionCountLabel(count: number): string {
-  return count === 1 ? '1 focus session' : `${count} focus sessions`
+  return t('reflection.sessionCount', { count })
 }
 
 export function focusTimeLabel(totalSeconds: number): string {
-  return `Focus time: ${formatDuration(totalSeconds)}`
+  return t('reflection.focusTime', { duration: formatDuration(totalSeconds) })
 }
 
 export function bestDayLabel(label: string): string {
-  return `Best day: ${label}`
+  return t('reflection.bestDay', { day: dayLabel(label) })
 }
 
 export function dayLine(label: string, seconds: number, sessions: number): string {
-  if (sessions <= 0) return `${label}: No focus time`
-  const noun = sessions === 1 ? 'session' : 'sessions'
-  return `${label}: ${formatDuration(seconds)}, ${sessions} ${noun}`
+  const day = dayLabel(label)
+  if (sessions <= 0) return `${day}: ${t('reflection.noFocusTime')}`
+  return `${day}: ${t('reflection.daySessions', { duration: formatDuration(seconds), count: sessions })}`
 }
 
 export function brainLine(summary: WeekSummary['brainDump']): string | null {
@@ -91,52 +92,78 @@ export function brainLine(summary: WeekSummary['brainDump']): string | null {
     return null
   }
   return [
-    `${countNoun(summary.thoughtsCaptured, 'thought', 'thoughts')} captured`,
-    `${countNoun(summary.tasksCreated, 'task', 'tasks')} created`,
-    `${countNoun(summary.tasksCompleted, 'task', 'tasks')} completed`,
-    `${countNoun(summary.notesSaved, 'thought', 'thoughts')} saved as notes`,
-    `${countNoun(summary.openTaskCount, 'open task', 'open tasks')} for next week`,
+    t('reflection.thoughtsCaptured', { count: summary.thoughtsCaptured }),
+    t('reflection.tasksCreatedLine', { count: summary.tasksCreated }),
+    t('reflection.tasksCompletedLine', { count: summary.tasksCompleted }),
+    t('reflection.thoughtsSavedLine', { count: summary.notesSaved }),
+    t('reflection.openTasksLine', { count: summary.openTaskCount }),
   ].join('. ')
 }
 
 export function energyLine(count: number, energy: Energy): string {
-  const label = energy === 'low' ? 'Low' : energy === 'okay' ? 'Okay' : 'Great'
-  return `${label}: ${countNoun(count, 'check-in', 'check-ins')}`
+  return t('reflection.energyLine', { label: energyDisplay(energy), count: t('reflection.checkInCount', { count }) })
 }
 
-export function followLine(label: string, sessions: number): string {
-  const noun = sessions === 1 ? 'focus session' : 'focus sessions'
-  return `${label}: ${sessions} ${noun} after a check-in`
+export function followLine(label: string, sessions: number, energy?: Energy): string {
+  return t('reflection.followLine', { label: energy ? energyDisplay(energy) : label, count: sessions })
 }
 
 export function notesCopy(notes: WeekSummary['notes']): { title: string; detail: string } | null {
-  if (!notes.available) return notes.reason === 'guest' ? NOTES_GUEST : NOTES_UNAVAILABLE
-  if (notes.count === 0) return NOTES_EMPTY
+  if (!notes.available) {
+    return notes.reason === 'guest'
+      ? { title: t('reflection.notesGuestTitle'), detail: t('reflection.notesGuestDetail') }
+      : { title: t('reflection.notesUnavailableTitle'), detail: t('reflection.notesUnavailableDetail') }
+  }
+  if (notes.count === 0) return { title: t('reflection.notesEmptyTitle'), detail: t('reflection.notesEmptyDetail') }
   return null
+}
+
+export function emptyFocus(): { title: string; detail: string } {
+  return { title: t('reflection.focusEmptyTitle'), detail: t('reflection.focusEmptyDetail') }
+}
+
+export function emptyBrain(): { title: string; detail: string } {
+  return { title: t('reflection.brainEmptyTitle'), detail: t('reflection.brainEmptyDetail') }
+}
+
+export function emptyCheckIn(): { title: string; detail: string } {
+  return { title: t('reflection.checkInEmptyTitle'), detail: t('reflection.checkInEmptyDetail') }
+}
+
+export function wentWellChips(): string[] {
+  return [t('reflection.chipStarted'), t('reflection.chipFinished'), t('reflection.chipRested'), t('reflection.chipAsked')]
+}
+
+export function wasHardChips(): string[] {
+  return [t('reflection.chipGettingStarted'), t('reflection.chipStaying'), t('reflection.chipTooMany'), t('reflection.chipLowEnergy')]
+}
+
+export function tryNextChips(): string[] {
+  return [t('reflection.chipShortSession'), t('reflection.chipSmallerTask'), t('reflection.chipRealBreak'), t('reflection.chipWriteFirst')]
 }
 
 /** The lines a week section shows, so tests can lock the wording without a browser. */
 export function summaryLines(summary: WeekSummary): string[] {
   const lines = [summary.sentence]
-  if (summary.focus.sessionsCompleted === 0) lines.push(FOCUS_EMPTY.title, FOCUS_EMPTY.detail)
+  if (summary.focus.sessionsCompleted === 0) lines.push(emptyFocus().title, emptyFocus().detail)
   else {
     lines.push(sessionCountLabel(summary.focus.sessionsCompleted), focusTimeLabel(summary.focus.totalSeconds))
     if (summary.focus.bestDay) lines.push(bestDayLabel(summary.focus.bestDay.label))
     for (const day of summary.focus.days) lines.push(dayLine(day.label, day.seconds, day.sessions))
   }
   const brain = brainLine(summary.brainDump)
-  if (!brain) lines.push(BRAIN_EMPTY.title, BRAIN_EMPTY.detail)
+  if (!brain) lines.push(emptyBrain().title, emptyBrain().detail)
   else lines.push(brain)
-  if (summary.checkIn.total === 0) lines.push(CHECK_IN_EMPTY.title, CHECK_IN_EMPTY.detail)
+  if (summary.checkIn.total === 0) lines.push(emptyCheckIn().title, emptyCheckIn().detail)
   else {
-    lines.push(`${summary.checkIn.total} check-ins`)
+    lines.push(t('reflection.checkInCount', { count: summary.checkIn.total }))
     lines.push(energyLine(summary.checkIn.distribution.low, 'low'))
     lines.push(energyLine(summary.checkIn.distribution.okay, 'okay'))
     lines.push(energyLine(summary.checkIn.distribution.great, 'great'))
-    if (summary.checkIn.highest?.when) lines.push(`Highest energy ${summary.checkIn.highest.when}`)
-    for (const row of summary.checkIn.sessionsByEnergy) lines.push(followLine(row.label, row.sessions))
+    if (summary.checkIn.highest?.when) lines.push(t('reflection.highestEnergy', { when: summary.checkIn.highest.when }).replace(/\.$/, ''))
+    for (const row of summary.checkIn.sessionsByEnergy) lines.push(followLine(row.label, row.sessions, row.energy))
     for (const item of summary.checkIn.items) {
-      lines.push(`${item.dayLabel}: ${item.energyLabel}${item.moodLabel ? `, ${item.moodLabel}` : ''}`)
+      lines.push(`${dayLabel(item.dayLabel)}: ${energyDisplay(item.energy)}${item.mood ? `, ${item.moodLabel}` : ''}`)
     }
   }
   const notes = notesCopy(summary.notes)
@@ -210,8 +237,4 @@ export function formFromReflection(value: {
     tryNext: value.tryNext ?? '',
     focusTaskIds: [...value.focusTaskIds],
   }
-}
-
-function countNoun(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`
 }

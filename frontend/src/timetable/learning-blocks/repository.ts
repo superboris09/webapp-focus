@@ -7,6 +7,7 @@ import { LearningBlockNotFoundError, PlanAcceptanceConflictError } from '../lear
 import type { LearningActivityDocument } from '../learning-activity/types'
 import type { LearningActivityStore } from '../learning-activity/store'
 import { appendGoalSnapshot } from '../review/goals'
+import { t } from '../../i18n/translate'
 export { LearningBlockNotFoundError, LearningBlockStorageError, PlanAcceptanceConflictError } from '../learning-activity/errors'
 
 export interface LearningBlockRepository {
@@ -44,7 +45,7 @@ export class LocalStorageLearningBlockRepository implements LearningBlockReposit
 
   private now(): string {
     const now = (this.options.now ?? (() => new Date().toISOString()))()
-    if (!isTimestamp(now)) throw new Error('Ungültiger Zeitstempel.')
+    if (!isTimestamp(now)) throw new Error(t('timetable.storage.invalidStamp'))
     return now
   }
 
@@ -55,7 +56,7 @@ export class LocalStorageLearningBlockRepository implements LearningBlockReposit
     const state = this.read(), { blocks } = state
     assertNoOverlap(normalized, blocks)
     const id = (this.options.createId ?? (() => globalThis.crypto.randomUUID()))()
-    if (!isModuleId(id) || [...blocks, ...state.archivedBlocks.map(entry => entry.block)].some(block => block.id === id) || state.acceptedPlans.some(plan => plan.blockIds.includes(id))) throw new Error('Ungültige oder doppelte Lernblock-ID.')
+    if (!isModuleId(id) || [...blocks, ...state.archivedBlocks.map(entry => entry.block)].some(block => block.id === id) || state.acceptedPlans.some(plan => plan.blockIds.includes(id))) throw new Error(t('timetable.storage.invalidBlockId'))
     const now = this.now()
     const block: LearningBlock = { ...normalized, id, createdAt: now, updatedAt: now, source: 'manual' }
     this.write({ ...state, blocks: [...blocks, block] })
@@ -90,21 +91,21 @@ export class LocalStorageLearningBlockRepository implements LearningBlockReposit
     const state = this.read()
     const existing = state.acceptedPlans.find(plan => plan.planId === batch.planId)
     if (existing) {
-      if (existing.requestFingerprint !== batch.requestFingerprint) throw new PlanAcceptanceConflictError('Dieser Plan wurde bereits mit anderem Inhalt übernommen.')
+      if (existing.requestFingerprint !== batch.requestFingerprint) throw new PlanAcceptanceConflictError(t('timetable.planning.planAcceptedOther'))
       return { blocks: state.blocks, receipt: existing, alreadyAccepted: true }
     }
     if (!isPlanIdentity(batch.planId) || !/^[a-f0-9]{64}$/.test(batch.requestFingerprint) || !isTimestamp(batch.acceptedAt)
       || !batch.expectedSourceVersion || !Number.isSafeInteger(batch.expectedPlanningRevision) || batch.expectedPlanningRevision < 1
-      || !batch.proposals.length || new Set(batch.proposals.map(proposal => proposal.proposalBlockId)).size !== batch.proposals.length) throw new Error('Ungültige Planübernahme.')
+      || !batch.proposals.length || new Set(batch.proposals.map(proposal => proposal.proposalBlockId)).size !== batch.proposals.length) throw new Error(t('timetable.planning.invalidAcceptance'))
     if (learningBlockVersion(state.blocks) !== learningBlockVersion(batch.expectedBlocks)) throw new PlanAcceptanceConflictError()
     const usedIds = new Set([...state.blocks.map(block => block.id), ...state.archivedBlocks.map(entry => entry.block.id), ...state.acceptedPlans.flatMap(plan => plan.blockIds)])
     const additions: LearningBlock[] = []
     for (const proposal of batch.proposals) {
-      if (!isPlanIdentity(proposal.proposalBlockId)) throw new Error('Ungültige Vorschlags-ID.')
+      if (!isPlanIdentity(proposal.proposalBlockId)) throw new Error(t('timetable.planning.invalidProposal'))
       const normalized = normalizeBlock(proposal.input)
       assertNoOverlap(normalized, [...state.blocks, ...additions])
       const id = (this.options.createId ?? (() => globalThis.crypto.randomUUID()))()
-      if (!isModuleId(id) || usedIds.has(id)) throw new Error('Ungültige oder doppelte Lernblock-ID.')
+      if (!isModuleId(id) || usedIds.has(id)) throw new Error(t('timetable.storage.invalidBlockId'))
       usedIds.add(id)
       additions.push({ ...normalized, id, createdAt: batch.acceptedAt, updatedAt: batch.acceptedAt, source: 'planner',
         planId: batch.planId, proposalBlockId: proposal.proposalBlockId, acceptedAt: batch.acceptedAt })

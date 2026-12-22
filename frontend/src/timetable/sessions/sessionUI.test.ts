@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { ModuleStore } from '../../modules/module.store'
 import { ModuleService } from '../../modules/module.service'
@@ -24,6 +24,10 @@ import { StudySessionService } from './service'
 import { sessionStatus } from './selectors'
 import { allocation, block, id, now, session } from './fixtures'
 import type { SessionOutcome } from './types'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 afterEach(() => vi.useRealTimers())
 

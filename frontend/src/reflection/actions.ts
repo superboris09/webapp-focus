@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate'
 import { mayExplicitlyImport, ownerField, ownerForSave, ownerOnRecord, sameOwner, type CopyOwner } from '../device/owner'
 import { saveReflection } from './client'
 import {
@@ -10,11 +11,7 @@ import {
   type StoredReflection,
 } from './guestStore'
 import {
-  ACCOUNT_STORAGE_LABEL,
-  DEVICE_SAVE_FAILED,
   GUEST_STORAGE_KEY,
-  GUEST_STORAGE_LABEL,
-  OFFLINE_STORAGE_LABEL,
   type FormFields,
 } from './present'
 import type { ReflectionView } from './domain'
@@ -40,13 +37,13 @@ export async function persistReflection(input: {
   const owner = ownerForSave(input.mode, input.userId ?? null)
   const local = toStored(input.weekStart, input.form, input.nowIso, owner)
   if (input.mode !== 'student') {
-    if (!owner) return { ok: false, message: DEVICE_SAVE_FAILED }
+    if (!owner) return { ok: false, message: t('reflection.deviceSaveFailed') }
     const written = upsertGuest(input.storage, local, owner)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED }
+    if (!written) return { ok: false, message: t('reflection.deviceSaveFailed') }
     return {
       ok: true,
       where: 'device',
-      message: input.mode === 'offline' ? OFFLINE_STORAGE_LABEL : GUEST_STORAGE_LABEL,
+      message: input.mode === 'offline' ? t('reflection.offlineStorage') : t('reflection.guestStorage'),
       reflection: local,
     }
   }
@@ -63,14 +60,14 @@ export async function persistReflection(input: {
     return {
       ok: true,
       where: 'account',
-      message: ACCOUNT_STORAGE_LABEL,
+      message: t('reflection.accountStorage'),
       reflection: toStored(input.weekStart, fieldsOf(saved.reflection), saved.reflection.updatedAt, null),
     }
   }
   if (!owner) return { ok: false, message: saved.message }
   const written = upsertGuest(input.storage, local, owner)
   if (!written) return { ok: false, message: saved.message }
-  return { ok: true, where: 'device', message: OFFLINE_STORAGE_LABEL, reflection: local }
+  return { ok: true, where: 'device', message: t('reflection.offlineStorage'), reflection: local }
 }
 
 export function importableReflections(storage: ReflectionStorage): StoredReflection[] {

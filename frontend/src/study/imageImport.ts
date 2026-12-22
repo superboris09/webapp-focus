@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate'
 import type { StudyModule } from '../modules/module.types'
 import { CATEGORIES, moduleNameKey, parseOrganizer, type OrganizerDocument, type OrganizerModule } from './organizer'
 import { sameCatalogName, STUDY_CATALOGS, suggestStudyCatalog, type StudyCatalog } from './studyCatalog'
@@ -9,7 +10,7 @@ export type ImportRow = {
   action: 'add' | 'skip' | 'match'; targetId: string; focusModuleId: string; evidence: string; warnings: string[]
   catalogModuleId?: string; attachOriginal?: boolean
 }
-export const blankImportRow = (key: string): ImportRow => ({ key, name: '', credits: '', semester: '', category: '', action: 'add', targetId: '', focusModuleId: '', evidence: 'Manuell ergänzt', warnings: [] })
+export const blankImportRow = (key: string): ImportRow => ({ key, name: '', credits: '', semester: '', category: '', action: 'add', targetId: '', focusModuleId: '', evidence: t('study.evidenceManual'), warnings: [] })
 const cpPattern = /\b(\d{1,2}(?:[.,]\d)?)\s*(?:CP|ECTS|LP)\b/gi
 function heading(text: string): number | null {
   const match = text.trim().match(/^(?:(\d{1,2})\.?\s*(?:Fachsemester|Semester)|(?:Fachsemester|Semester)\s*(\d{1,2}))\s*$/i)
@@ -89,11 +90,11 @@ export function recognizeModuleRows(lines: readonly OcrLine[]): ImportRow[] {
       const validCp = !creditRange && matches.length === 1 && Number(matches[0][1].replace(',', '.')) > 0 && Number(matches[0][1].replace(',', '.')) <= 60
       const low = group.confidence < 75
       const column = group.column
-      const warnings = ['Räumlich gruppierter OCR-Vorschlag. Bitte mit dem Original vergleichen.']
-      if (low) warnings.push('Schlecht lesbar: CP, Kategorie und Semester bitte manuell prüfen.')
-      if (!validCp || low) warnings.push('CP nicht eindeutig erkannt.')
-      if (!column) warnings.push('Semester nicht sicher aus der Spaltenposition ableitbar.')
-      if (creditRange) warnings.push('CP-Spanne: möglicher übergreifender Studienbereich, kein konkretes Modul. Nicht als feste CP übernehmen.')
+      const warnings = [t('study.warningGrouped')]
+      if (low) warnings.push(t('study.warningLow'))
+      if (!validCp || low) warnings.push(t('study.warningCredits'))
+      if (!column) warnings.push(t('study.warningSemester'))
+      if (creditRange) warnings.push(t('study.warningRange'))
       rows.push({ ...blankImportRow(`ocr-${rows.length}`), name, credits: validCp && !low ? matches[0][1].replace(',', '.') : '',
         action: validCp && !low ? 'add' : 'skip',
         semester: column ? String(column) : '', category: low ? '' : categoryOf(joined), evidence: group.text, warnings })
@@ -113,20 +114,20 @@ export function initialImportRows(rows: ImportRow[], document: OrganizerDocument
     const key = moduleNameKey(row.name)
     const duplicate = importDuplicates(row, document).length > 0 || seen.has(key)
     seen.add(key)
-    return duplicate ? { ...row, action: 'skip', warnings: [...row.warnings, 'Mögliches Duplikat: zunächst übersprungen.'] } : row
+    return duplicate ? { ...row, action: 'skip', warnings: [...row.warnings, t('study.warningDuplicateSkip')] } : row
   })
 }
 export type ImportResult = { document: OrganizerDocument; added: number; matched: number; skipped: number }
 /** Pure preparation. Every row is validated before the repository's one controlled write. */
 export function prepareImageImport(source: OrganizerDocument, rows: readonly ImportRow[], focusModules: readonly StudyModule[], createId: () => string): ImportResult {
-  if (!rows.length || rows.length > 500) throw new Error('Bitte zwischen 1 und 500 Einträge prüfen.')
+  if (!rows.length || rows.length > 500) throw new Error(t('study.errorImportCount'))
   const modules = [...source.modules]
   let added = 0, matched = 0, skipped = 0
   for (const [index, row] of rows.entries()) {
-    const fail = (text: string): never => { throw new Error(`Eintrag ${index + 1}: ${text}`) }
+    const fail = (text: string): never => { throw new Error(t('study.errorImportRow', { n: index + 1, detail: text })) }
     if (row.action === 'skip') { skipped++; continue }
     if (row.action === 'match') {
-      if (!source.modules.some(m => m.id === row.targetId)) fail('Bitte einen bestehenden Organizer-Eintrag ausdrücklich auswählen.')
+      if (!source.modules.some(m => m.id === row.targetId)) fail(t('study.errorChooseExisting'))
       if (row.attachOriginal && row.semester && row.catalogModuleId) {
         const index = modules.findIndex(m => m.id === row.targetId)
         const current = modules[index]
@@ -135,13 +136,13 @@ export function prepareImageImport(source: OrganizerDocument, rows: readonly Imp
       }
       matched++; continue
     }
-    if (row.action !== 'add') fail('Ungültige Importaktion.')
-    if (importDuplicates(row, { ...source, modules }).length) fail('Mögliches Duplikat. Bitte überspringen oder ausdrücklich einem bestehenden Eintrag zuordnen.')
-    if (row.focusModuleId && !focusModules.some(m => m.id === row.focusModuleId)) fail('Das zugeordnete Focus-Modul ist nicht verfügbar.')
-    if (!row.category || !Object.hasOwn(CATEGORIES, row.category)) fail('Kategorie fehlt. Bitte auswählen.')
-    if (!row.credits.trim()) fail('CP fehlen. Bitte korrigieren oder überspringen.')
-    if (!/^\d{1,2}(?:[.,]\d)?$/.test(row.credits.trim())) fail('CP sind ungültig.')
-    if (row.semester.trim() && !/^\d{1,2}$/.test(row.semester.trim())) fail('Semester ist ungültig.')
+    if (row.action !== 'add') fail(t('study.errorImportAction'))
+    if (importDuplicates(row, { ...source, modules }).length) fail(t('study.errorDuplicateImport'))
+    if (row.focusModuleId && !focusModules.some(m => m.id === row.focusModuleId)) fail(t('study.errorFocusMissing'))
+    if (!row.category || !Object.hasOwn(CATEGORIES, row.category)) fail(t('study.errorCategoryMissing'))
+    if (!row.credits.trim()) fail(t('study.errorCreditsMissing'))
+    if (!/^\d{1,2}(?:[.,]\d)?$/.test(row.credits.trim())) fail(t('study.errorCreditsInvalid'))
+    if (row.semester.trim() && !/^\d{1,2}$/.test(row.semester.trim())) fail(t('study.errorSemesterInvalid'))
     modules.push({ id: createId(), focusModuleId: row.focusModuleId || null, name: row.name.trim(), credits: Number(row.credits.replace(',', '.')),
       semester: row.semester.trim() ? Number(row.semester) : null, originalSemester: row.semester.trim() ? Number(row.semester) : null,
       ...(row.catalogModuleId ? { catalogModuleId: row.catalogModuleId } : {}), category: row.category as OrganizerModule['category'], status: 'open' })
@@ -155,8 +156,8 @@ export function catalogImportRows(catalog: StudyCatalog, source: OrganizerDocume
     const focus = focusModules.filter(m => sameCatalogName(m.name, module))
     return { ...blankImportRow(module.id), name: module.name, credits: String(module.credits), semester: String(module.semester),
       category: module.category, catalogModuleId: module.id, focusModuleId: focus.length === 1 ? focus[0].id : '',
-      evidence: 'Geprüfter Katalog: PO 2021, Anhang I, Stand 04.02.2021',
-      warnings: focus.length === 1 ? [`Focus-Zuordnung vorgeschlagen: ${focus[0].name}. Wird erst mit Import bestätigt.`] : [] }
+      evidence: t('study.evidenceCatalog'),
+      warnings: focus.length === 1 ? [t('study.focusSuggestedNamed', { name: focus[0].name })] : [] }
   }), source)
 }
 /** Catalog first: OCR supplies identification evidence only, never the catalog's module records. */
@@ -166,17 +167,17 @@ export function catalogPreviewFromOcr(text: string, source: OrganizerDocument, f
 }
 export function prepareCatalogImport(source: OrganizerDocument, rows: readonly ImportRow[], focusModules: readonly StudyModule[], createId: () => string, catalogId: string, confirmed: boolean): ImportResult {
   const catalog = STUDY_CATALOGS.find(c => c.id === catalogId)
-  if (!catalog || !confirmed) throw new Error('Studiengang und PO müssen ausdrücklich bestätigt werden.')
-  if (source.confirmedCatalogId && source.confirmedCatalogId !== catalog.id) throw new Error('Ein anderer Katalog ist bereits zugeordnet. Keine automatische Ersetzung.')
+  if (!catalog || !confirmed) throw new Error(t('study.errorConfirmProgram'))
+  if (source.confirmedCatalogId && source.confirmedCatalogId !== catalog.id) throw new Error(t('study.errorOtherCatalog'))
   for (const row of rows) {
     const module = catalog.modules.find(m => m.id === row.catalogModuleId)
-    if (!module || row.name !== module.name || Number(row.credits) !== module.credits || Number(row.semester) !== module.semester || row.category !== module.category) throw new Error('Katalogzeilen wurden verändert. Bitte allgemeine OCR verwenden oder Katalogvorschau neu erstellen.')
+    if (!module || row.name !== module.name || Number(row.credits) !== module.credits || Number(row.semester) !== module.semester || row.category !== module.category) throw new Error(t('study.errorCatalogChanged'))
   }
   const result = prepareImageImport(source, rows, focusModules, createId)
   const groups = [...(source.requirementGroups ?? [])]
   for (const group of catalog.groups) {
     const existing = groups.find(g => g.id === group.id)
-    if (existing && JSON.stringify(existing) !== JSON.stringify(group)) throw new Error('Vorhandene Anforderungsgruppe weicht ab; keine Überschreibung.')
+    if (existing && JSON.stringify(existing) !== JSON.stringify(group)) throw new Error(t('study.errorGroupMismatch'))
     if (!existing) groups.push({ ...group })
   }
   const existingIds = new Set(source.modules.map(module => module.id))
@@ -186,6 +187,6 @@ export function prepareCatalogImport(source: OrganizerDocument, rows: readonly I
 }
 
 export function validateImageFile(file: Pick<File, 'type' | 'size'>) {
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Bitte ein PNG-, JPG/JPEG- oder WebP-Bild auswählen.')
-  if (!file.size || file.size > 15 * 1024 * 1024) throw new Error('Das Bild muss zwischen 1 Byte und 15 MB groß sein.')
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error(t('study.errorImageType'))
+  if (!file.size || file.size > 15 * 1024 * 1024) throw new Error(t('study.errorImageSize'))
 }

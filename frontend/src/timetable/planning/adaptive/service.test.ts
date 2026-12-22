@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { previewFixture } from '../previewFixtures'
 import { canonical, createPreview, planningSourceVersion } from '../preview'
 import { planAdaptiveWeek, editAdaptiveChange } from './engine'
@@ -14,6 +14,10 @@ import { LearningBlockService } from '../../learning-blocks/service'
 import { session, allocation } from '../../sessions/fixtures'
 import { emptyActivityDocument } from '../../learning-activity/types'
 import type { PlanningSettings } from '../types'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup() {
   const context = await previewFixture()

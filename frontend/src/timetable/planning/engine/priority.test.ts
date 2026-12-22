@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { calculateDemand } from './demand'
 import { calculatePriority, estimateCapacityBeforeExam } from './priority'
 import { DEFAULT_PLANNING_RULES, resolveRules } from './rules'
 import { prepareInput } from './input'
 import { block, fixture, id, timestamp } from './fixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function priority(input = fixture()) { const prepared = prepareInput(input); return calculatePriority(prepared, calculateDemand(prepared).modules[0]) }
 

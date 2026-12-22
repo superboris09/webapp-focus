@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import { useModules } from '../../modules/useModules'
 import { usePlanningSettings } from '../planning/WeeklyPlanningProvider'
 import { useSessionActivities, browserTimeZone } from '../sessions/useSessionActivities'
@@ -21,6 +22,7 @@ import FeedbackFlow from '../sessions/FeedbackFlow'
 import type { ProgressView } from './progressNavigation'
 
 export default function WeeklyReview({ week, onWeekChange, timeZone = browserTimeZone(), onOpenCalendar, compact = false, view, onCloseFeedback = () => undefined }: { week: string; onWeekChange: (week: string) => void; timeZone?: string; onOpenCalendar?: (week: string) => void; compact?: boolean; view?: Exclude<ProgressView, 'history'>; onCloseFeedback?: () => void }) {
+  const { t, language } = useI18n()
   const modules = useModules(), planning = usePlanningSettings(), activity = useSessionActivities()
   const [instant, setInstant] = useState(() => new Date().toISOString())
   const [preview, setPreview] = useState<CarryoverPreview | null>(null)
@@ -30,7 +32,7 @@ export default function WeeklyReview({ week, onWeekChange, timeZone = browserTim
   const confirmed = useMemo(() => carryoverStatus(activity.document, week), [activity.document, week])
   function closeFeedback(saved = false) {
     setMissingId(null)
-    if (saved) setSuccess('Rückmeldung gespeichert. Der Wochenrückblick wurde aktualisiert.')
+    if (saved) setSuccess(t('timetable.review.savedUpdated'))
     requestAnimationFrame(() => (feedbackTrigger.current?.isConnected ? feedbackTrigger.current : document.getElementById('weekly-review-title'))?.focus())
   }
   useEffect(() => {
@@ -51,43 +53,43 @@ export default function WeeklyReview({ week, onWeekChange, timeZone = browserTim
       const recommendation = ready && (!view || view === 'review') ? createCarryoverPreview(data, week, evaluationInstant, 'analysis') : null
       const allMissing = compact || view ? allMissingFeedback({ weekOf: week, timeZone, planningInstant: evaluationInstant, document: activity.document, modules: modules.modules }, report) : []
       return { report, recommendation, allMissing, error: '' }
-    } catch (cause) { return { report: null, recommendation: null, allMissing: [], error: cause instanceof Error ? cause.message : 'Wochenrückblick konnte nicht erstellt werden.' } }
-  }, [week, timeZone, evaluationInstant, activity.document, modules.modules, planning.document, ready, compact, view])
+    } catch (cause) { return { report: null, recommendation: null, allMissing: [], error: cause instanceof Error ? cause.message : t('timetable.review.failed') } }
+  }, [week, timeZone, evaluationInstant, activity.document, modules.modules, planning.document, ready, compact, view, language, t])
   const sourceVersion = ready ? reviewSourceVersion(data) : ''
   const stale = !!preview && (preview.sourceVersion !== sourceVersion || preview.sourceWeekStart !== week || canonical(preview.targets) !== canonical(calculated.recommendation?.targets ?? []) || dateInZone(preview.planningInstant, preview.targetTimeZone) !== dateInZone(instant, preview.targetTimeZone))
   const missing = [...(activity.document?.blocks ?? []), ...(activity.document?.archivedBlocks.map(entry => entry.block) ?? [])].find(block => block.id === missingId)
   function open() {
     if (!ready || busy) return
     try { setPreview(createCarryoverPreview(data, week, new Date().toISOString(), crypto.randomUUID())); setError(''); setSuccess('') }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Vorschlag konnte nicht erstellt werden.') }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t('timetable.review.previewFailed')) }
   }
   async function save(kind: 'reference' | 'carryover') {
     if (pending.current || busy || !ready) return
     pending.current = true; setError('')
     try {
-      if (kind === 'reference') { await captureWeeklyGoals(activity.store, week); setSuccess('Wochenziele als Referenz ab jetzt festgehalten.') }
+      if (kind === 'reference') { await captureWeeklyGoals(activity.store, week); setSuccess(t('timetable.review.captured')) }
       else if (preview && !stale) {
         const result = await confirmCarryover(activity.store, preview)
-        setSuccess(result.alreadyApplied ? 'Diese Zusatzzeit wurde bereits bestätigt.' : 'Zusatzzeit bestätigt. Es wurden keine Kalendertermine verändert.'); setPreview(null)
+        setSuccess(result.alreadyApplied ? t('timetable.review.alreadyConfirmed') : t('timetable.review.confirmedNoCalendar')); setPreview(null)
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Speichern fehlgeschlagen. Der Vorschlag bleibt erhalten.')
+      setError(cause instanceof Error ? cause.message : t('timetable.review.saveFailed'))
       setInstant(new Date().toISOString())
       try { await activity.store.reload() } catch { /* Storage errors remain visible. */ }
     } finally { pending.current = false }
   }
-  if (!calculated.report) return <section className="weekly-review"><h2>Dein Wochenrückblick</h2><p role={calculated.error || activity.error ? 'alert' : 'status'}>{calculated.error || activity.error?.message || 'Lernaktivitäten werden geladen …'}</p></section>
+  if (!calculated.report) return <section className="weekly-review"><h2>{t('timetable.review.title')}</h2><p role={calculated.error || activity.error ? 'alert' : 'status'}>{calculated.error || activity.error?.message || t('timetable.review.loading')}</p></section>
   if (view === 'overview') {
     const goal = documentedWeeklyGoal(calculated.report)
     const known = calculated.report.modules.filter(module => module.effectiveTargetMinutes !== null)
-    return <section className="progress-overview" aria-label="Deine Lernwoche">
+    return <section className="progress-overview" aria-label={t('timetable.review.weekAria')}>
       <ProgressSummary report={calculated.report} allMissingCount={calculated.allMissing.length} />
-      {goal.minutes !== null && <p className="goal-status">{known.every(module => module.achieved === true) ? goal.partial ? 'Dokumentierte Teilziele erreicht.' : 'Deine Wochenziele sind erreicht.' : 'Für deine dokumentierten Wochenziele fehlt noch Lernzeit.'}</p>}
+      {goal.minutes !== null && <p className="goal-status">{known.every(module => module.achieved === true) ? goal.partial ? t('timetable.review.partialReached') : t('timetable.review.goalsReached') : t('timetable.review.goalsOpen')}</p>}
       <div className="module-actions">
-        {calculated.allMissing.length > 0 ? <Link className="module-button" to="/timetable/progress?view=feedback">Offene Rückmeldungen bearbeiten ({calculated.allMissing.length})</Link>
-          : <Link className="module-button" to="/timetable/calendar">Nächste Lerneinheit planen</Link>}
+        {calculated.allMissing.length > 0 ? <Link className="module-button" to="/timetable/progress?view=feedback">{t('timetable.review.editOpen', { count: calculated.allMissing.length })}</Link>
+          : <Link className="module-button" to="/timetable/calendar">{t('timetable.review.planNext')}</Link>}
       </div>
-      <p className="session-hint">Wochenziele beziehen sich auf Lernzeit. Deine Einschätzung zum Verständnis bleibt davon unabhängig.</p>
+      <p className="session-hint">{t('timetable.review.goalsHint')}</p>
     </section>
   }
   if (view === 'feedback') return <FeedbackFlow blocks={calculated.allMissing} onClose={onCloseFeedback} />
@@ -104,8 +106,8 @@ export default function WeeklyReview({ week, onWeekChange, timeZone = browserTim
       report={calculated.report} recommendation={calculated.recommendation} preview={preview} confirmed={confirmed} busy={busy} ready={ready} stale={stale}
       error={error} success={success} onOpen={open} onConfirm={() => { void save('carryover') }} onCapture={() => { void save('reference') }}
       onDiscard={() => { setPreview(null); setError('') }} onPrevious={() => { onWeekChange(addDays(week, -7)); requestAnimationFrame(() => document.getElementById('weekly-review-title')?.focus()) }} onNext={() => (onOpenCalendar ?? onWeekChange)(confirmed?.receipt.targetWeekStart ?? addDays(week, 7))} onMissing={openMissing} />
-    {!view && outsideWeek.length > 0 && <details className="other-feedback"><summary>Offene Rückmeldungen außerhalb dieser Woche ({outsideWeek.length})</summary>
-      <MissingFeedbackList blocks={outsideWeek} moduleName={id => modules.modules.find(module => module.id === id)?.name ?? 'Gelöschtes Modul'} onOpen={openMissing} disabled={busy || !!missingId} renderEditor={renderMissingEditor} />
+    {!view && outsideWeek.length > 0 && <details className="other-feedback"><summary>{t('timetable.review.outsideWeek', { count: outsideWeek.length })}</summary>
+      <MissingFeedbackList blocks={outsideWeek} moduleName={id => modules.modules.find(module => module.id === id)?.name ?? t('timetable.deletedModule')} onOpen={openMissing} disabled={busy || !!missingId} renderEditor={renderMissingEditor} />
     </details>}
   </>
 }

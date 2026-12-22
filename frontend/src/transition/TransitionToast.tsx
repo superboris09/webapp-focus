@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import type { Toast } from './toasts'
 
 /**
@@ -17,6 +18,7 @@ export function TransitionToastRegion({
   onExtend: (id: string) => void
   onSettings: () => void
 }) {
+  const { t } = useI18n()
   return (
     <div className="transition-stack" aria-live="polite" aria-relevant="additions text" aria-atomic="true">
       {toasts.map((toast) => (
@@ -26,21 +28,21 @@ export function TransitionToastRegion({
           data-mode={toast.mode}
           data-kind={toast.kind}
         >
-          <p className="transition-kicker">{toast.mode === 'pause' ? 'Break' : 'Focus'}</p>
+          <p className="transition-kicker">{toast.mode === 'pause' ? t('transition.break') : t('transition.focus')}</p>
           <p className="transition-copy">{toast.message}</p>
           <div className="transition-actions">
             {toast.canExtend ? (
               <button type="button" className="button" onClick={() => onExtend(toast.id)}>
-                +5 min
+                {t('transition.extend')}
               </button>
             ) : null}
             <button type="button" className="button button-solid" onClick={() => onDismiss(toast.id)}>
-              OK
+              {t('transition.ok')}
             </button>
             <button type="button" className="button" onClick={onSettings}>
-              Settings
+              {t('transition.settings')}
             </button>
-            <button type="button" className="transition-close" aria-label="Close heads-up" onClick={() => onDismiss(toast.id)}>
+            <button type="button" className="transition-close" aria-label={t('transition.close')} onClick={() => onDismiss(toast.id)}>
               <span aria-hidden="true">×</span>
             </button>
           </div>

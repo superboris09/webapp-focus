@@ -7,6 +7,7 @@ import { isTimestamp } from '../../../modules/module.validation'
 import { validateAdaptiveChanges } from './engine'
 import type { AdaptiveInput, ReschedulePreview } from './types'
 import { buildGoalSnapshot, carryoverAdditions } from '../../review/goals'
+import { t } from '../../../i18n/translate'
 
 export function rescheduleExpired(preview: ReschedulePreview, instant: string): boolean {
   if (!isTimestamp(instant)) return true
@@ -33,7 +34,7 @@ export function applyReschedule(store: LearningActivityStore, preview: Reschedul
       if (existing.requestFingerprint !== requestFingerprint) throw new ActivityRevisionConflictError()
       return { receipt: existing, alreadyApplied: true }
     }
-    if (!captured.changes.length) throw new Error('Es gibt keine Kalenderänderungen zu übernehmen.')
+    if (!captured.changes.length) throw new Error(t('timetable.adaptive.noChanges'))
     try {
       const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
       const activity = current.activity ?? loaded

@@ -1,13 +1,17 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import AdaptivePanel from './AdaptivePanel'
 import { planAdaptiveWeek } from './engine'
 import { fixture, block, module, id } from '../engine/fixtures'
 import { session, now } from '../../sessions/fixtures'
 import type { ReschedulePreview } from './types'
 import { automatic } from './testFixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function setup() {
   const analysis = planAdaptiveWeek({ ...fixture(), planningInstant: now, sessions: [session('skipped')], existingBlocks: [block(1), automatic()] })

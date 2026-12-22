@@ -5,6 +5,7 @@ import { calculateDemand } from './demand'
 import { calculatePriority } from './priority'
 import { duration, intersectIntervals, toMinutes, totalMinutes } from './intervals'
 import { validatePlan } from './validatePlan'
+import { t } from '../../../i18n/translate'
 
 export function createModuleSummaries(prepared: PreparedInput, needs: ReturnType<typeof calculateDemand>, blocks: readonly ProposedBlock[] = []): ModulePlanSummary[] {
   return needs.modules.map(demand => {
@@ -58,7 +59,7 @@ export function buildWeekPlan(input: PlanningInput, prepared: PreparedInput, ini
   if (additionalNeededMinutes > initial.capacityUpperBoundMinutes) {
     bottlenecks.push({ kind: 'capacity', moduleIds: unmet.map(module => module.moduleId), unplannedMinutes,
       causes: causes(), provenShortfallMinutes: additionalNeededMinutes - initial.capacityUpperBoundMinutes,
-      message: `Du benötigst zusätzlich ${additionalNeededMinutes} Lernminuten, hast unter deinen Einstellungen aber höchstens ${initial.capacityUpperBoundMinutes} Minuten frei. Pausen zwischen neuen Blöcken können die nutzbare Zeit weiter verringern.` })
+      message: t('timetable.engine.capacity', { needed: additionalNeededMinutes, capacity: initial.capacityUpperBoundMinutes }) })
   }
   for (const summary of unmet) {
     const module = prepared.modules.find(module => module.id === summary.moduleId)!
@@ -67,17 +68,17 @@ export function buildWeekPlan(input: PlanningInput, prepared: PreparedInput, ini
     const moduleUpperBound = Math.min(initial.weeklyBudget, suitableDays.reduce((sum, day) => sum + Math.min(day.dayBudget,
       day.free.filter(interval => duration(interval) >= minimum).reduce((total, interval) => total + duration(interval), 0)), 0))
     const provenConstraint = summary.additionalNeededMinutes < minimum || moduleUpperBound < summary.additionalNeededMinutes
-    const reason = summary.additionalNeededMinutes < minimum ? 'Der Restbedarf unterschreitet die minimale Blockdauer.'
-      : moduleUpperBound < summary.additionalNeededMinutes ? 'Prüfungsschluss, Modulplätze, Tageslimits oder zu kurze freie Fenster begrenzen die passende Zeit.'
-        : edited ? 'Dieser Bedarf ist in der bearbeiteten Vorschau noch nicht abgedeckt. Es wird nicht automatisch nachgeplant; eine andere Verteilung kann möglich sein.'
-          : 'Die Heuristik konnte unter Blockdauer, Pausen, Modulplätzen und konkurrierenden Zielen keine vollständige Verteilung finden. Eine bessere Verteilung ist nicht ausgeschlossen.'
+    const reason = summary.additionalNeededMinutes < minimum ? t('timetable.engine.belowMinimum')
+      : moduleUpperBound < summary.additionalNeededMinutes ? t('timetable.engine.hardLimits')
+        : edited ? t('timetable.engine.editedGap')
+          : t('timetable.engine.heuristicGap')
     bottlenecks.push({ kind: provenConstraint ? 'constraints' : 'heuristic', moduleIds: [module.id], unplannedMinutes: summary.unplannedMinutes,
       causes: [...causes(summary), ...(!provenConstraint ? ['heuristic' as const] : [])],
       provenShortfallMinutes: provenConstraint ? summary.additionalNeededMinutes < minimum ? summary.additionalNeededMinutes : summary.additionalNeededMinutes - moduleUpperBound : 0,
-      message: `${module.name}: ${summary.unplannedMinutes} Minuten nicht eingeplant. ${reason}` })
+      message: t('timetable.engine.unplanned', { name: module.name, minutes: summary.unplannedMinutes, reason }) })
   }
   const violations = validatePlan(input, blocks)
-  if (violations.length) throw new Error(`Interner Planungsfehler: ${violations.map(violation => violation.message).join(' ')}`)
+  if (violations.length) throw new Error(t('timetable.engine.internal', { details: violations.map(violation => violation.message).join(' ') }))
   return { weekStart: prepared.days[0], weekEnd: prepared.days[6], timeZone: prepared.profile.timeZone,
     planningInstant: input.planningInstant, rulesVersion: prepared.rules.version, blocks, commitments: initial.commitments,
     modules, warnings: warnings.sort((a, b) => a.code.localeCompare(b.code) || (a.moduleId ?? '').localeCompare(b.moduleId ?? '') || (a.date ?? '').localeCompare(b.date ?? '')), bottlenecks, capacityUpperBoundMinutes: initial.capacityUpperBoundMinutes,

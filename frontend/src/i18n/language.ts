@@ -22,6 +22,7 @@ function readStored(): Language {
 
 export function getLanguage(): Language {
   if (current === null) current = typeof localStorage === 'undefined' ? DEFAULT_LANGUAGE : readStored()
+  ;(globalThis as { __focusLanguage?: Language }).__focusLanguage = current
   return current
 }
 
@@ -44,6 +45,7 @@ export function setLanguage(next: Language) {
     localStorage.setItem(LANGUAGE_KEY, value)
   })
   current = applied
+  ;(globalThis as { __focusLanguage?: Language }).__focusLanguage = applied
   applyLanguage(applied)
   for (const listener of listeners) listener()
   if (typeof window !== 'undefined') {
@@ -61,12 +63,14 @@ export function subscribeLanguage(listener: Listener) {
 
 export function resetLanguageForTests(language: Language = DEFAULT_LANGUAGE) {
   current = language
+  ;(globalThis as { __focusLanguage?: Language }).__focusLanguage = language
   applyLanguage(language)
   for (const listener of listeners) listener()
 }
 
 export function hydrateLanguage() {
   current = readStored()
+  ;(globalThis as { __focusLanguage?: Language }).__focusLanguage = current
   applyLanguage(current)
   return current
 }

@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { calendarEntries } from './calendarEntries'
 import { block, id, module } from '../planning/engine/fixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Gespeicherte, feste und vorgeschlagene Kalendereinträge', () => {
   const fixed = { occurrenceId: 'fixed/1', commitmentId: id(30), occurrenceDate: '2026-11-09', date: '2026-11-09', startTime: '09:30', endTime: '10:30', title: 'Arbeit' }

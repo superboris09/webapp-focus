@@ -15,6 +15,7 @@ import {
   type StudyWeek,
   type UploadFileError,
 } from './notesModel'
+import { t } from '../i18n/translate'
 
 /**
  * Same-origin Notes API. `credentials: 'include'` sends the session cookie
@@ -155,7 +156,7 @@ export async function uploadDocuments(
       kind: 'invalid',
       status: 400,
       error: errorOf(body) || 'invalid_body',
-      message: messageOf(body) || 'Nothing was uploaded.',
+      message: messageOf(body) || t('errors.nothingUploaded'),
       errors: outcome?.errors ?? [],
     }
   }
@@ -257,7 +258,7 @@ async function send<T>(path: string, init: RequestInitJson, parse: (body: unknow
       kind: 'invalid',
       status: 400,
       error: errorOf(body) || 'invalid_body',
-      message: messageOf(body) || 'That request was not accepted.',
+      message: messageOf(body) || t('errors.requestRejected'),
     }
   }
   if (response.ok) {
@@ -273,7 +274,7 @@ function unavailable(status = 0, body?: unknown): NotesFailure {
     kind: 'unavailable',
     status,
     error: errorOf(body) || 'unavailable',
-    message: messageOf(body) || 'Notes are not available right now.',
+    message: messageOf(body) || t('errors.notesUnavailable'),
   }
 }
 
@@ -283,7 +284,7 @@ function unauthenticated(body: unknown): NotesFailure {
     kind: 'unauthenticated',
     status: 401,
     error: 'unauthenticated',
-    message: messageOf(body) || 'Sign in to continue.',
+    message: messageOf(body) || t('errors.signIn'),
   }
 }
 
@@ -293,7 +294,7 @@ function notFound(body: unknown): NotesFailure {
     kind: 'not_found',
     status: 404,
     error: errorOf(body) || 'not_found',
-    message: messageOf(body) || 'Not found.',
+    message: messageOf(body) || t('errors.notFound'),
   }
 }
 

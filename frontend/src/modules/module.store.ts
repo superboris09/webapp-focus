@@ -1,3 +1,4 @@
+import { mt } from './moduleText.ts'
 import type { ModuleService } from './module.service.ts'
 import type { StudyModule } from './module.types.ts'
 
@@ -44,7 +45,7 @@ export class ModuleStore {
       try {
         return await operation()
       } catch (cause) {
-        const error = cause instanceof Error ? cause : new Error('Die Moduloperation ist fehlgeschlagen.', { cause })
+        const error = cause instanceof Error ? cause : new Error(mt('modules.operationFailed'), { cause })
         this.publish({ error })
         throw error
       } finally {

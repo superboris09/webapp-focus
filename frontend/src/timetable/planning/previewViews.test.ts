@@ -15,6 +15,10 @@ import PlanPreviewPanel from './PlanPreviewPanel'
 import ProposalBlockEditor from './ProposalBlockEditor'
 import { ProposalDetails, TimetableWorkspace } from './TimetableWorkspace'
 import { PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-11T12:00:00.000Z')) })
 afterEach(() => { vi.useRealTimers() })

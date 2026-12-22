@@ -1,3 +1,5 @@
+import { t } from '../../i18n/translate'
+import { formatDateTime } from '../../i18n/format'
 import { imageFileKind, storageNameFor } from './images'
 import { isSafeImageName } from './html'
 import { decodeBase64 } from './base64'
@@ -22,7 +24,7 @@ type RestorePreview = {
   exportedAt: string; exportedAtLabel: string; deckCount: number; cardCount: number
   imageCount: number; reviewCount: number; scheduleCount: number
 }
-const formatBackupTimestamp = (iso: string) => new Date(iso).toLocaleString('de-DE')
+const formatBackupTimestamp = (iso: string) => formatDateTime(iso)
 
 export type RestorableBackup = {
   backup: BackupFile
@@ -40,7 +42,7 @@ export function parseBackupDocument(text: string): BackupInspection {
   try {
     value = JSON.parse(text)
   } catch {
-    return { ok: false, problems: ['Die Datei enthält kein gültiges JSON.'] }
+    return { ok: false, problems: [t('flashcards.backup.invalidJson')] }
   }
 
   return inspectBackup(value)
@@ -51,21 +53,21 @@ export function inspectBackup(value: unknown): BackupInspection {
   const root = asRecord(value)
 
   if (!root) {
-    return { ok: false, problems: ['Das Sicherungsformat wird nicht erkannt.'] }
+    return { ok: false, problems: [t('flashcards.backup.unknownFormat')] }
   }
 
   if (root.format !== BACKUP_FORMAT) {
-    return { ok: false, problems: ['Das Sicherungsformat wird nicht erkannt.'] }
+    return { ok: false, problems: [t('flashcards.backup.unknownFormat')] }
   }
 
   if (!isBackupSchemaVersion(root.version)) {
-    return { ok: false, problems: ['Die Sicherungsversion wird nicht unterstützt.'] }
+    return { ok: false, problems: [t('flashcards.backup.unsupportedVersion')] }
   }
 
   const version = root.version
 
   if (typeof root.exportedAt !== 'string' || !Number.isFinite(Date.parse(root.exportedAt))) {
-    pushProblem(problems, 'Der Exportzeitpunkt fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingExportedAt'))
   }
 
   const decks = readDecks(root.decks, problems)
@@ -78,7 +80,7 @@ export function inspectBackup(value: unknown): BackupInspection {
   const studySessions = readStudySessions(root, version, problems)
 
   if (problems.length > 0 || !decks || !cards || !reviews || !schedules || !settings || !mediaResult || !cardMedia || !studySessions) {
-    return { ok: false, problems: problems.length > 0 ? problems : ['Die Sicherung ist unvollständig.'] }
+    return { ok: false, problems: problems.length > 0 ? problems : [t('flashcards.backup.incomplete')] }
   }
 
   const exportedAt = root.exportedAt as string
@@ -121,7 +123,7 @@ export function inspectBackup(value: unknown): BackupInspection {
 
 function readDecks(value: unknown, problems: string[]): BackupDeck[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Stapelliste fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingDecks'))
     return null
   }
 
@@ -132,26 +134,26 @@ function readDecks(value: unknown, problems: string[]): BackupDeck[] | null {
     const row = asRecord(entry)
     const id = row ? asInteger(row.id) : null
     if (!row || id === null || id < 1) {
-      pushProblem(problems, 'Ein Stapel in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteDeck'))
       continue
     }
 
     if (seen.has(id)) {
-      pushProblem(problems, `Der Stapel ${id} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateDeck', { id }))
     }
     seen.add(id)
 
     if (typeof row.name !== 'string' || row.name.trim().length === 0 || row.name.length > 500) {
-      pushProblem(problems, `Der Stapel ${id} hat keinen gültigen Namen.`)
+      pushProblem(problems, t('flashcards.backup.invalidDeckName', { id }))
     }
 
     if (row.category !== 'sprache' && row.category !== 'universitaet') {
-      pushProblem(problems, `Der Stapel ${id} hat keine gültige Kategorie.`)
+      pushProblem(problems, t('flashcards.backup.invalidDeckCategory', { id }))
     }
 
     const createdAt = asInteger(row.createdAt)
     if (createdAt === null || createdAt < 0) {
-      pushProblem(problems, `Der Stapel ${id} hat kein gültiges Datum.`)
+      pushProblem(problems, t('flashcards.backup.invalidDeckDate', { id }))
     }
 
     if (typeof row.name === 'string' && (row.category === 'sprache' || row.category === 'universitaet') && createdAt !== null && createdAt >= 0) {
@@ -164,7 +166,7 @@ function readDecks(value: unknown, problems: string[]): BackupDeck[] | null {
 
 function readCards(value: unknown, version: BackupSchemaVersion, problems: string[]): BackupCard[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Kartenliste fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingCards'))
     return null
   }
 
@@ -176,34 +178,34 @@ function readCards(value: unknown, version: BackupSchemaVersion, problems: strin
     const id = row ? asInteger(row.id) : null
     const deckId = row ? asInteger(row.deckId) : null
     if (!row || id === null || id < 1 || deckId === null || deckId < 1) {
-      pushProblem(problems, 'Eine Karte in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteCard'))
       continue
     }
 
     if (seen.has(id)) {
-      pushProblem(problems, `Die Karte ${id} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateCard', { id }))
     }
     seen.add(id)
 
     if (typeof row.front !== 'string' || typeof row.back !== 'string' || row.front.length > MAX_CARD_SIDE_LENGTH || row.back.length > MAX_CARD_SIDE_LENGTH) {
-      pushProblem(problems, `Die Karte ${id} hat keinen gültigen Text.`)
+      pushProblem(problems, t('flashcards.backup.invalidCardText', { id }))
       continue
     }
 
     if (version >= 2 && !('topic' in row)) {
-      pushProblem(problems, `Der Karte ${id} fehlt das Themenfeld.`)
+      pushProblem(problems, t('flashcards.backup.missingTopic', { id }))
       continue
     }
 
     const topic = row.topic ?? null
     if (topic !== null && (typeof topic !== 'string' || topic.length > 2000)) {
-      pushProblem(problems, `Das Thema der Karte ${id} ist ungültig.`)
+      pushProblem(problems, t('flashcards.backup.invalidTopic', { id }))
       continue
     }
 
     const createdAt = asInteger(row.createdAt)
     if (createdAt === null || createdAt < 0) {
-      pushProblem(problems, `Die Karte ${id} hat kein gültiges Datum.`)
+      pushProblem(problems, t('flashcards.backup.invalidCardDate', { id }))
       continue
     }
 
@@ -215,7 +217,7 @@ function readCards(value: unknown, version: BackupSchemaVersion, problems: strin
 
 function readReviews(value: unknown, version: BackupSchemaVersion, problems: string[]): BackupReview[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Bewertungsliste fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingReviews'))
     return null
   }
 
@@ -230,17 +232,17 @@ function readReviews(value: unknown, version: BackupSchemaVersion, problems: str
     const reviewedAt = row ? asInteger(row.reviewedAt) : null
 
     if (!row || id === null || id < 1 || cardId === null || cardId < 1 || rating === null || reviewedAt === null) {
-      pushProblem(problems, 'Eine Bewertung in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteReview'))
       continue
     }
 
     if (seen.has(id)) {
-      pushProblem(problems, `Die Bewertung ${id} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateReview', { id }))
     }
     seen.add(id)
 
     if (![1, 2, 3, 4].includes(rating)) {
-      pushProblem(problems, `Eine Bewertung der Karte ${cardId} ist ungültig.`)
+      pushProblem(problems, t('flashcards.backup.invalidReview', { cardId }))
       continue
     }
 
@@ -248,14 +250,14 @@ function readReviews(value: unknown, version: BackupSchemaVersion, problems: str
 
     if (version >= 3) {
       if (!('studySessionId' in row)) {
-        pushProblem(problems, `Der Bewertung ${id} fehlt die Sitzungszuordnung.`)
+        pushProblem(problems, t('flashcards.backup.missingSessionLink', { id }))
         continue
       }
 
       const parsedSession = asNullableInteger(row.studySessionId)
 
       if (parsedSession === undefined || (parsedSession !== null && parsedSession < 1)) {
-        pushProblem(problems, `Die Bewertung ${id} hat keine gültige Sitzung.`)
+        pushProblem(problems, t('flashcards.backup.invalidReviewSession', { id }))
         continue
       }
 
@@ -270,7 +272,7 @@ function readReviews(value: unknown, version: BackupSchemaVersion, problems: str
 
 function readSchedules(value: unknown, problems: string[]): BackupSchedule[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Liste der Lernzustände fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingSchedules'))
     return null
   }
 
@@ -281,12 +283,12 @@ function readSchedules(value: unknown, problems: string[]): BackupSchedule[] | n
     const row = asRecord(entry)
     const cardId = row ? asInteger(row.cardId) : null
     if (!row || cardId === null || cardId < 1) {
-      pushProblem(problems, 'Ein Lernzustand in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteSchedule'))
       continue
     }
 
     if (seen.has(cardId)) {
-      pushProblem(problems, `Der Lernzustand der Karte ${cardId} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateSchedule', { cardId }))
     }
     seen.add(cardId)
 
@@ -321,7 +323,7 @@ function readSchedules(value: unknown, problems: string[]): BackupSchedule[] | n
       introducedAt === undefined ||
       followUpPending === undefined
     ) {
-      pushProblem(problems, `Der Lernzustand der Karte ${cardId} ist ungültig.`)
+      pushProblem(problems, t('flashcards.backup.invalidSchedule', { cardId }))
       continue
     }
 
@@ -347,7 +349,7 @@ function readSchedules(value: unknown, problems: string[]): BackupSchedule[] | n
 
 function readSettings(value: unknown, problems: string[]): DeckSettings[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Einstellungsliste fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingSettings'))
     return null
   }
 
@@ -358,12 +360,12 @@ function readSettings(value: unknown, problems: string[]): DeckSettings[] | null
     const row = asRecord(entry)
     const deckId = row ? asInteger(row.deckId) : null
     if (!row || deckId === null || deckId < 1) {
-      pushProblem(problems, 'Einstellungen in der Sicherung sind unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteSettings'))
       continue
     }
 
     if (seen.has(deckId)) {
-      pushProblem(problems, `Die Einstellungen für Stapel ${deckId} kommen doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateSettings', { deckId }))
     }
     seen.add(deckId)
 
@@ -414,7 +416,7 @@ function readDeckSettings(row: Record<string, unknown>, deckId: number, problems
     weekdays.some((day) => !asWeekday(day)) ||
     new Set(weekdays).size !== weekdays.length
   ) {
-    pushProblem(problems, `Die Einstellungen für Stapel ${deckId} sind ungültig.`)
+    pushProblem(problems, t('flashcards.backup.invalidSettings', { deckId }))
     return null
   }
 
@@ -446,7 +448,7 @@ function readStudySessions(
   }
 
   if (!('studySessions' in root) || !Array.isArray(root.studySessions)) {
-    pushProblem(problems, 'Die Sitzungshistorie der Sicherung fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingSessions'))
     return null
   }
 
@@ -461,12 +463,12 @@ function readStudySessions(
     const cardIds = row && Array.isArray(row.cardIds) ? row.cardIds : null
 
     if (!row || id === null || id < 1 || deckId === null || deckId < 1 || startedAt === null || startedAt < 0 || !cardIds) {
-      pushProblem(problems, 'Eine Lernsession in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteSession'))
       continue
     }
 
     if (seen.has(id)) {
-      pushProblem(problems, `Die Lernsession ${id} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateSession', { id }))
     }
     seen.add(id)
 
@@ -485,7 +487,7 @@ function readStudySessions(
     }
 
     if (!cardsValid) {
-      pushProblem(problems, `Die Lernsession ${id} enthält eine ungültige Karte.`)
+      pushProblem(problems, t('flashcards.backup.invalidSessionCard', { id }))
       continue
     }
 
@@ -501,13 +503,13 @@ function readMedia(
   problems: string[]
 ): { media: BackupMedia[]; files: RestoreMediaFile[] } | null {
   if (version >= 2 && !('media' in root)) {
-    pushProblem(problems, 'Die Bildliste der Sicherung fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingMedia'))
     return null
   }
 
   const value = root.media ?? []
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Bildliste der Sicherung fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingMedia'))
     return null
   }
 
@@ -520,28 +522,28 @@ function readMedia(
     const row = asRecord(entry)
     const id = row ? asInteger(row.id) : null
     if (!row || id === null || id < 1 || typeof row.originalName !== 'string' || typeof row.storageName !== 'string' || typeof row.mimeType !== 'string' || typeof row.dataBase64 !== 'string') {
-      pushProblem(problems, 'Eine Bilddatei in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteMedia'))
       continue
     }
 
     if (seenIds.has(id)) {
-      pushProblem(problems, `Die Bilddatei ${id} kommt doppelt vor.`)
+      pushProblem(problems, t('flashcards.backup.duplicateMedia', { id }))
     }
     seenIds.add(id)
 
     if (!isSafeImageName(row.originalName)) {
-      pushProblem(problems, `Der Bildname ${row.originalName} ist ungültig.`)
+      pushProblem(problems, t('flashcards.backup.invalidImageName', { name: row.originalName }))
     }
 
     if (!STORED_MEDIA_NAME.test(row.storageName) || seenNames.has(row.storageName)) {
-      pushProblem(problems, `Der Speichername der Bilddatei ${row.originalName} ist ungültig.`)
+      pushProblem(problems, t('flashcards.backup.invalidStorageName', { name: row.originalName }))
     }
     seenNames.add(row.storageName)
 
     const decoded = decodeBase64(row.dataBase64)
     const kind = decoded ? imageFileKind(decoded) : null
     if (!decoded || decoded.length === 0 || !kind || kind.mimeType !== row.mimeType || storageNameFor(decoded, kind.extension) !== row.storageName) {
-      pushProblem(problems, `Die Bilddatei ${row.originalName} ist in der Sicherung unvollständig.`)
+      pushProblem(problems, t('flashcards.backup.incompleteImage', { name: row.originalName }))
       continue
     }
 
@@ -560,7 +562,7 @@ function readMedia(
 
 function readCardMedia(value: unknown, problems: string[]): BackupCardMedia[] | null {
   if (!Array.isArray(value)) {
-    pushProblem(problems, 'Die Bildzuordnung der Sicherung fehlt.')
+    pushProblem(problems, t('flashcards.backup.missingCardMedia'))
     return null
   }
 
@@ -573,13 +575,13 @@ function readCardMedia(value: unknown, problems: string[]): BackupCardMedia[] | 
     const cardId = row ? asInteger(row.cardId) : null
     const mediaId = row ? asInteger(row.mediaId) : null
     if (!row || cardId === null || cardId < 1 || mediaId === null || mediaId < 1 || (row.side !== 'front' && row.side !== 'back')) {
-      pushProblem(problems, 'Ein Bildverweis in der Sicherung ist unvollständig.')
+      pushProblem(problems, t('flashcards.backup.incompleteCardMedia'))
       continue
     }
 
     const key = `${cardId}:${row.side}:${mediaId}`
     if (seen.has(key)) {
-      pushProblem(problems, 'Ein Bild ist derselben Kartenseite mehrfach zugeordnet.')
+      pushProblem(problems, t('flashcards.backup.duplicateCardMedia'))
     }
     seen.add(key)
     links.push({ cardId, side: row.side, mediaId })
@@ -617,7 +619,7 @@ function readFollowUpPending(value: unknown, cardId: number, problems: string[])
     return false
   }
 
-  pushProblem(problems, `Der Folgetagsstatus der Karte ${cardId} ist ungültig.`)
+  pushProblem(problems, t('flashcards.backup.invalidFollowUp', { cardId }))
   return undefined
 }
 

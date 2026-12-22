@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { fixture, block, id, timestamp, module } from '../engine/fixtures'
 import { session, allocation, now } from '../../sessions/fixtures'
 import type { StudySession } from '../../sessions/types'
@@ -7,6 +7,11 @@ import { editAdaptiveChange, planAdaptiveWeek, validateAdaptiveChanges } from '.
 import { planWeek } from '../engine/planWeek'
 import { validatePlan } from '../engine/validatePlan'
 import { automatic } from './testFixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
+
 function input(sessions: StudySession[] = []): AdaptiveInput {
   return { ...fixture(), planningInstant: now, sessions, existingBlocks: [block(1), automatic()] }
 }

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { LearningActivityContext } from '../learning-activity/LearningActivityContext'
 import { previewFixture } from '../planning/previewFixtures'
@@ -10,6 +10,10 @@ import { beginFeedbackFlow, feedbackFlowReducer } from './feedbackFlowState'
 import { StudySessionService } from './service'
 import { buildSessionCommand, createSessionDraft, SessionSubmission } from './editor'
 import { LocalStorageLearningActivityRepository } from '../learning-activity/LocalStorageLearningActivityRepository'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const now = '2026-11-11T12:00:00.000Z'
 async function setup() {

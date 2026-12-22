@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { LocalStoragePlanningRepository, PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
 import { PlanningRevisionConflictError, PlanningStorageError } from './repository'
 import { emptyPlanningSettings } from './types'
 import { memoryStorage, settings, timestamp } from './testFixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function setup() {
   const memory = memoryStorage()

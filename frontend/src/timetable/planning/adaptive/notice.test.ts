@@ -1,12 +1,16 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { fixture, block, module } from '../engine/fixtures'
 import { now, session } from '../../sessions/fixtures'
 import { planAdaptiveWeek } from './engine'
 import { adaptiveNotice } from './notice'
 import AdaptivePanel from './AdaptivePanel'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function analyze(target = 120, available = true, sessions = [session('skipped')]) {
   const input = fixture()

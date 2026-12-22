@@ -1,11 +1,15 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { reportInput } from './testFixtures'
 import { weeklyReport } from './report'
 import { allMissingFeedback, documentedWeeklyGoal } from './progressPresentation'
 import ProgressSummary from './ProgressSummary'
 import { block, id } from '../planning/engine/fixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Kompakter Fortschritt aus bestehenden Wochenberichten', () => {
   it('zeigt bestätigte Lernzeit und dokumentierte Ziele ohne neue Quote', () => {

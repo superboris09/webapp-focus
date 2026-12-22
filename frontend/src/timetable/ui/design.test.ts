@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import FeedbackMessage from './FeedbackMessage'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const shell = readFileSync(new URL('../../shell/styles.css', import.meta.url), 'utf8')
 const learning = readFileSync(new URL('../timetable.css', import.meta.url), 'utf8')

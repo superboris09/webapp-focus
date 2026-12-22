@@ -1,4 +1,3 @@
-﻿import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,6 +6,11 @@ import { block, session, allocation } from './sessions/fixtures'
 import { planAdaptiveWeek } from './planning/adaptive/engine'
 import { fixture } from './planning/engine/fixtures'
 import type { AdaptivePlan } from './planning/adaptive/types'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const state = vi.hoisted(() => ({ document: { blocks: [], sessions: [] } as { blocks: unknown[]; sessions: unknown[]; updatedAt?: string }, relevant: false, analysis: null as AdaptivePlan | null }))
 vi.mock('./sessions/useSessionActivities', () => ({ useSessionActivities: () => ({ document: state.document, hasLoaded: true }), useSessionInstant: () => '2026-11-09T08:30:00.000Z', browserTimeZone: () => 'Europe/Berlin' }))

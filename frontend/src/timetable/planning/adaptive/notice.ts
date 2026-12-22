@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/translate'
 import type { AdaptivePlan } from './types'
 import { sessionStatus } from '../../sessions/selectors'
 import { normalizeStudySessions } from '../../sessions/validation'
@@ -19,7 +20,7 @@ export function adaptiveNotice(analysis: AdaptivePlan | null) {
     : analysis.needsAttention && analysis.protectedConflicts.length > 0 ? 'conflict'
     : analysis.needsAttention && analysis.plan.unplannedMinutes > 0 ? 'shortfall'
     : missingFeedback > 0 ? 'feedback' : 'none'
-  const title = { changes: 'Dein Lernplan könnte angepasst werden.', shortfall: 'Für deinen Rückstand fehlt freie Lernzeit.',
-    conflict: 'Bitte prüfe deine geschützten Lernblöcke.', feedback: 'Rückmeldungen fehlen noch.', none: 'Kein Anpassungsbedarf.' }[kind]
+  const title = { changes: t('timetable.adaptive.noticeChanges'), shortfall: t('timetable.adaptive.noticeShortfall'),
+    conflict: t('timetable.adaptive.noticeConflict'), feedback: t('timetable.adaptive.noticeFeedback'), none: t('timetable.adaptive.noticeNone') }[kind]
   return { kind, title, missingFeedback }
 }

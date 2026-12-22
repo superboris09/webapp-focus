@@ -1,3 +1,5 @@
+import { localeFor } from '../../../i18n/language'
+
 export function localDayBounds(now: Date): { start: number; end: number } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
@@ -6,7 +8,7 @@ export function localDayBounds(now: Date): { start: number; end: number } {
 }
 
 export function formatLocalDateTime(timestamp: number): string {
-  return new Intl.DateTimeFormat('de-DE', {
+  return new Intl.DateTimeFormat(localeFor(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -17,7 +19,7 @@ export function formatLocalDateTime(timestamp: number): string {
 
 export function formatLocalDue(timestamp: number): string {
   const date = new Date(timestamp)
-  const day = new Intl.DateTimeFormat('de-DE', {
+  const day = new Intl.DateTimeFormat(localeFor(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

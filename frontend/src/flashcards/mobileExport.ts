@@ -1,4 +1,5 @@
 import type { MobileBackup } from './preview'
+import { t } from '../i18n/translate'
 
 /** Merge only for export: disjoint SQLite ID namespaces are mapped, FSRS values are untouched. */
 export function combineMobileBackups(sources: MobileBackup[], exportedAt: string): MobileBackup {
@@ -10,7 +11,7 @@ export function combineMobileBackups(sources: MobileBackup[], exportedAt: string
     const media = new Map<number, number>()
     for (const file of source.media) {
       const existing = result.media.find(row => row.storageName === file.storageName)
-      if (existing && existing.dataBase64 !== file.dataBase64) throw new Error('Zwei unterschiedliche Bilddateien haben denselben Speicherfingerprint. Bitte die Focus-Gesamtsicherung verwenden.')
+      if (existing && existing.dataBase64 !== file.dataBase64) throw new Error(t('flashcards.errors.fingerprintClash'))
       const target = existing ?? { ...file,id:result.media.length+1 }
       if (!existing) result.media.push(target)
       media.set(file.id,target.id)

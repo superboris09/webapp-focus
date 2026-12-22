@@ -1,3 +1,4 @@
+import { t } from '../../i18n/translate'
 import { parseCardHtml } from './html'
 import { decodeBase64 } from './base64'
 import type { DeckCategory } from './settings'
@@ -128,28 +129,28 @@ export function validateBackup(backup: BackupFile): BackupValidation {
   const problems: string[] = []
 
   if (backup.format !== BACKUP_FORMAT) {
-    problems.push('Das Sicherungsformat wird nicht erkannt.')
+    problems.push(t('flashcards.backup.unknownFormat'))
   }
 
   if (!isBackupSchemaVersion(backup.version)) {
-    problems.push('Die Sicherungsversion wird nicht erkannt.')
+    problems.push(t('flashcards.backup.unrecognizedVersion'))
   }
 
   if (!Number.isFinite(Date.parse(backup.exportedAt))) {
-    problems.push('Der Exportzeitpunkt fehlt.')
+    problems.push(t('flashcards.backup.missingExportedAt'))
   }
 
   const deckIds = new Set<number>()
 
   for (const deck of backup.decks) {
     if (deckIds.has(deck.id)) {
-      problems.push(`Der Stapel ${deck.id} kommt doppelt vor.`)
+      problems.push(t('flashcards.backup.duplicateDeck', { id: deck.id }))
     }
 
     deckIds.add(deck.id)
 
     if (deck.category !== 'sprache' && deck.category !== 'universitaet') {
-      problems.push(`Der Stapel ${deck.id} hat keine gültige Kategorie.`)
+      problems.push(t('flashcards.backup.invalidDeckCategory', { id: deck.id }))
     }
   }
 
@@ -157,13 +158,13 @@ export function validateBackup(backup: BackupFile): BackupValidation {
 
   for (const deck of backup.decks) {
     if (!settingIds.has(deck.id)) {
-      problems.push(`Für den Stapel ${deck.id} fehlen die Einstellungen.`)
+      problems.push(t('flashcards.backup.missingDeckSettings', { id: deck.id }))
     }
   }
 
   for (const settings of backup.settings) {
     if (!deckIds.has(settings.deckId)) {
-      problems.push(`Einstellungen verweisen auf den fehlenden Stapel ${settings.deckId}.`)
+      problems.push(t('flashcards.backup.settingsMissingDeck', { deckId: settings.deckId }))
     }
   }
 
@@ -171,13 +172,13 @@ export function validateBackup(backup: BackupFile): BackupValidation {
 
   for (const card of backup.cards) {
     if (cardIds.has(card.id)) {
-      problems.push(`Die Karte ${card.id} kommt doppelt vor.`)
+      problems.push(t('flashcards.backup.duplicateCard', { id: card.id }))
     }
 
     cardIds.add(card.id)
 
     if (!deckIds.has(card.deckId)) {
-      problems.push(`Die Karte ${card.id} gehört zu keinem gesicherten Stapel.`)
+      problems.push(t('flashcards.backup.cardNoDeck', { id: card.id }))
     }
   }
 
@@ -187,50 +188,50 @@ export function validateBackup(backup: BackupFile): BackupValidation {
 
   for (const session of sessions) {
     if (sessionIds.has(session.id)) {
-      problems.push(`Die Lernsession ${session.id} kommt doppelt vor.`)
+      problems.push(t('flashcards.backup.duplicateSession', { id: session.id }))
     }
 
     sessionIds.add(session.id)
     sessionById.set(session.id, session)
 
     if (!deckIds.has(session.deckId)) {
-      problems.push(`Die Lernsession ${session.id} gehört zu keinem gesicherten Stapel.`)
+      problems.push(t('flashcards.backup.sessionNoDeck', { id: session.id }))
     }
 
     const seenCards = new Set<number>()
 
     for (const cardId of session.cardIds) {
       if (seenCards.has(cardId)) {
-        problems.push(`Die Lernsession ${session.id} enthält die Karte ${cardId} doppelt.`)
+        problems.push(t('flashcards.backup.sessionDuplicateCard', { id: session.id, cardId }))
       }
 
       seenCards.add(cardId)
       const card = backup.cards.find((item) => item.id === cardId)
 
       if (!card) {
-        problems.push(`Die Lernsession ${session.id} verweist auf die fehlende Karte ${cardId}.`)
+        problems.push(t('flashcards.backup.sessionMissingCard', { id: session.id, cardId }))
       } else if (card.deckId !== session.deckId) {
-        problems.push(`Die Lernsession ${session.id} enthält eine Karte aus einem anderen Stapel.`)
+        problems.push(t('flashcards.backup.sessionOtherDeck', { id: session.id }))
       }
     }
   }
 
   for (const review of backup.reviews) {
     if (!cardIds.has(review.cardId)) {
-      problems.push(`Eine Bewertung verweist auf die fehlende Karte ${review.cardId}.`)
+      problems.push(t('flashcards.backup.reviewMissingCard', { cardId: review.cardId }))
     }
 
     if (![1, 2, 3, 4].includes(review.rating)) {
-      problems.push(`Eine Bewertung der Karte ${review.cardId} ist ungültig.`)
+      problems.push(t('flashcards.backup.invalidReview', { cardId: review.cardId }))
     }
 
     if (review.studySessionId !== undefined && review.studySessionId !== null) {
       const session = sessionById.get(review.studySessionId)
 
       if (!session) {
-        problems.push(`Eine Bewertung verweist auf die fehlende Lernsession ${review.studySessionId}.`)
+        problems.push(t('flashcards.backup.reviewMissingSession', { sessionId: review.studySessionId }))
       } else if (!session.cardIds.includes(review.cardId)) {
-        problems.push(`Eine Bewertung der Karte ${review.cardId} fehlt in ihrer Lernsession.`)
+        problems.push(t('flashcards.backup.reviewMissingInSession', { cardId: review.cardId }))
       }
     }
   }
@@ -242,7 +243,7 @@ export function validateBackup(backup: BackupFile): BackupValidation {
       )
 
       if (!rated) {
-        problems.push(`Die Lernsession ${session.id} enthält die Karte ${cardId} ohne Bewertung.`)
+        problems.push(t('flashcards.backup.sessionUnratedCard', { id: session.id, cardId }))
       }
     }
   }
@@ -251,23 +252,23 @@ export function validateBackup(backup: BackupFile): BackupValidation {
 
   for (const schedule of backup.schedules) {
     if (scheduled.has(schedule.cardId)) {
-      problems.push(`Der Lernzustand der Karte ${schedule.cardId} kommt doppelt vor.`)
+      problems.push(t('flashcards.backup.duplicateSchedule', { cardId: schedule.cardId }))
     }
 
     scheduled.add(schedule.cardId)
 
     if (!cardIds.has(schedule.cardId)) {
-      problems.push(`Ein Lernzustand verweist auf die fehlende Karte ${schedule.cardId}.`)
+      problems.push(t('flashcards.backup.scheduleMissingCard', { cardId: schedule.cardId }))
     }
 
     if (![0, 1, 2, 3].includes(schedule.state)) {
-      problems.push(`Der Lernzustand der Karte ${schedule.cardId} ist ungültig.`)
+      problems.push(t('flashcards.backup.invalidSchedule', { cardId: schedule.cardId }))
     }
   }
 
   for (const cardId of cardIds) {
     if (!scheduled.has(cardId)) {
-      problems.push(`Für die Karte ${cardId} fehlt der FSRS-Lernzustand.`)
+      problems.push(t('flashcards.backup.missingFsrs', { cardId }))
     }
   }
 
@@ -278,19 +279,19 @@ export function validateBackup(backup: BackupFile): BackupValidation {
   for (const file of media) {
     const decoded = decodeBase64(file.dataBase64)
     if (!decoded || decoded.length === 0) {
-      problems.push(`Die Bilddatei ${file.originalName} ist in der Sicherung unvollständig.`)
+      problems.push(t('flashcards.backup.incompleteImage', { name: file.originalName }))
     }
     if (!file.mimeType.startsWith('image/')) {
-      problems.push(`Die Datei ${file.originalName} ist kein Bild.`)
+      problems.push(t('flashcards.backup.notAnImage', { name: file.originalName }))
     }
   }
 
   for (const link of cardMedia) {
     if (!cardIds.has(link.cardId) || !mediaById.has(link.mediaId)) {
-      problems.push('Ein Bildverweis in der Sicherung zeigt auf fehlende Daten.')
+      problems.push(t('flashcards.backup.imageMissingData'))
     }
     if (link.side !== 'front' && link.side !== 'back') {
-      problems.push('Ein Bild ist keiner Kartenseite zugeordnet.')
+      problems.push(t('flashcards.backup.imageNoSide'))
     }
   }
 
@@ -298,7 +299,7 @@ export function validateBackup(backup: BackupFile): BackupValidation {
     for (const side of ['front', 'back'] as const) {
       const parsed = parseCardHtml(card[side])
       if (!parsed.ok) {
-        problems.push(`Die Karte ${card.id} enthält HTML, das nicht zuverlässig dargestellt werden kann.`)
+        problems.push(t('flashcards.backup.cardHtml', { id: card.id }))
         continue
       }
       for (const name of parsed.images) {
@@ -307,7 +308,7 @@ export function validateBackup(backup: BackupFile): BackupValidation {
           return link.cardId === card.id && link.side === side && file?.originalName === name
         })
         if (!linked) {
-          problems.push(`Für das Bild ${name} auf Karte ${card.id} fehlen die Bilddaten.`)
+          problems.push(t('flashcards.backup.missingImageData', { name, cardId: card.id }))
         }
       }
     }

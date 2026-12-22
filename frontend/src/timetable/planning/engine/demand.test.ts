@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { calculateDemand } from './demand'
 import { prepareInput } from './input'
 import { block, fixture, timestamp } from './fixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Wochenbedarf ohne erfundene Lernstunden', () => {
   it('verwendet ein Wochenziel ohne Restaufwand und zieht vorhandene Wochenblöcke ab', () => {

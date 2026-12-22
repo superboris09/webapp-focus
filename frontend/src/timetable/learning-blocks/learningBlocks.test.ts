@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { addDays, localDate, weekDays, weekNumber, weekStart } from './calendar'
 import { assertNoOverlap, LearningBlockConflictError, LearningBlockValidationError, normalizeBlock, parseBlock } from './validation'
 import { LEARNING_BLOCK_STORAGE_KEY, LearningBlockNotFoundError, LearningBlockStorageError, LocalStorageLearningBlockRepository } from './repository'
@@ -8,6 +7,10 @@ import { LearningBlockStore } from './store'
 import { blockModuleName, blocksForWeek } from './selectors'
 import type { LearningBlockInput } from './types'
 import { deleteLearningBlockWithConfirmation } from './deletion'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const moduleId = '00000000-0000-4000-8000-000000000001'
 const otherModuleId = '00000000-0000-4000-8000-000000000002'
@@ -52,15 +55,19 @@ describe('Kalendertage und ISO-Wochen', () => {
     expect(localDate(new Date(2027, 2, 25, 23))).toBe('2027-03-25')
   })
   it('behält lokale Tage und Wochen trotz Zeitzonen und Sommerzeit bei', () => {
-    const file = new URL('./calendar.ts', import.meta.url).href
-    for (const [zone, instant, expected] of [
-      ['Europe/Berlin', '2027-03-27T23:30:00Z', '2027-03-28'],
-      ['America/Los_Angeles', '2027-03-28T01:00:00Z', '2027-03-27'],
-      ['Pacific/Kiritimati', '2027-03-27T12:30:00Z', '2027-03-28'],
-    ]) {
-      const source = `import {localDate, weekDays, addDays} from ${JSON.stringify(file)}; console.log(JSON.stringify([localDate(new Date(${JSON.stringify(instant)})), weekDays('2027-03-28').length, addDays('2027-10-31',1)]));`
-      const result = execFileSync(process.execPath, ['--input-type=module', '-e', source], { env: { ...process.env, TZ: zone }, encoding: 'utf8' })
-      expect(JSON.parse(result)).toEqual([expected, 7, '2027-11-01'])
+    const previous = process.env.TZ
+    try {
+      for (const [zone, instant, expected] of [
+        ['Europe/Berlin', '2027-03-27T23:30:00Z', '2027-03-28'],
+        ['America/Los_Angeles', '2027-03-28T01:00:00Z', '2027-03-27'],
+        ['Pacific/Kiritimati', '2027-03-27T12:30:00Z', '2027-03-28'],
+      ] as const) {
+        process.env.TZ = zone
+        expect([localDate(new Date(instant)), weekDays('2027-03-28').length, addDays('2027-10-31', 1)]).toEqual([expected, 7, '2027-11-01'])
+      }
+    } finally {
+      if (previous === undefined) delete process.env.TZ
+      else process.env.TZ = previous
     }
   })
 })

@@ -8,8 +8,11 @@ import { applyReschedule, rescheduleExpired } from './service'
 import type { ReschedulePreview } from './types'
 import type { LearningBlockInput } from '../../learning-blocks/types'
 import { carryoverAdditions } from '../../review/goals'
+import { t } from '../../../i18n/translate'
+import { useI18n } from '../../../i18n'
 
 export function useAdaptiveReschedule(week: string) {
+  const { language } = useI18n()
   const modules = useModules(), planning = usePlanningSettings(), activity = useSessionActivities()
   const [instant, setInstant] = useState(() => new Date().toISOString())
   const [preview, setPreview] = useState<ReschedulePreview | null>(null)
@@ -33,8 +36,8 @@ export function useAdaptiveReschedule(week: string) {
     try { return { plan: planAdaptiveWeek({ weekOf: week, planningInstant: instant, settings: planning.document.settings,
       modules: modules.modules, existingBlocks: activity.document.blocks, sessions: activity.document.sessions, lockedBlockIds: activity.document.lockedBlockIds ?? [],
       weeklyGoalAdditions: carryoverAdditions(activity.document.carryoverReceipts, week) }), error: '' } }
-    catch (cause) { return { plan: null, error: cause instanceof Error ? cause.message : 'Die Anpassung konnte nicht geprüft werden.' } }
-  }, [week, instant, modules.modules, planning.document, activity.document, ready])
+    catch (cause) { return { plan: null, error: cause instanceof Error ? cause.message : t('timetable.adaptive.checkFailedShort') } }
+  }, [week, instant, modules.modules, planning.document, activity.document, ready, language])
   const analysis = analyzed.plan
   const active = preview?.plan.weekStart === week ? preview : null
   const stale = !!active && (active.sourceVersion !== sourceVersion || active.activityVersion !== canonical(activity.document) || rescheduleExpired(active, instant))
@@ -51,7 +54,7 @@ export function useAdaptiveReschedule(week: string) {
     setPreview(null); setEditing(null); setDismissed(`${week}/${sourceVersion}`); setError('')
   }
   function edit(proposalId: string, input: LearningBlockInput) {
-    if (!active || stale || busy) throw new Error('Die Vorschau ist veraltet. Bitte neu berechnen.')
+    if (!active || stale || busy) throw new Error(t('timetable.adaptive.staleRecalc'))
     const current = { ...active, input: { ...active.input, planningInstant: new Date().toISOString() } }
     setPreview({ ...active, ...editAdaptiveChange(current, proposalId, input), edited: true }); setEditing(null)
   }
@@ -62,7 +65,7 @@ export function useAdaptiveReschedule(week: string) {
       const input = { ...active.input, planningInstant: new Date().toISOString() }
       setPreview({ ...active, input, changes, unchangedIds: input.existingBlocks.filter(block => !changes.some(change => change.kind !== 'add' && change.before.id === block.id)).map(block => block.id),
         openGoals: adaptiveOpenGoals(input, changes), edited: true, plan: validateAdaptiveChanges(input, changes) }); setError('')
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Diese Änderung kann nicht einzeln verworfen werden.') }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t('timetable.adaptive.cannotOmit')) }
   }
   async function accept() {
     if (!active || stale || busy || pending.current || editing) return
@@ -70,14 +73,14 @@ export function useAdaptiveReschedule(week: string) {
     try {
       const result = await applyReschedule(activity.store, active)
       setPreview(null); setEditing(null)
-      setSuccess(result.alreadyApplied ? 'Diese Anpassung wurde bereits übernommen.' : 'Lernplan angepasst. Deine Lernhistorie bleibt erhalten.')
+      setSuccess(result.alreadyApplied ? t('timetable.adaptive.alreadyApplied') : t('timetable.adaptive.applied'))
     } catch (cause) {
       setInstant(new Date().toISOString())
-      setError(cause instanceof Error ? cause.message : 'Übernahme fehlgeschlagen. Dein Vorschlag bleibt erhalten.')
+      setError(cause instanceof Error ? cause.message : t('timetable.adaptive.acceptFailed'))
       try { await activity.store.reload() } catch { /* Existing source errors remain visible. */ }
     } finally { pending.current = false }
   }
   return { analysis, analysisError: analyzed.error, active, relevant, stale, busy, ready, error, success, editing, setEditing, open, discard, edit, omit, accept, modules: modules.modules,
     proposals: active?.changes.flatMap(change => change.kind === 'remove' ? [] : [change.after]) ?? [],
-    labels: Object.fromEntries(active?.changes.flatMap(change => change.kind === 'add' ? [] : [[change.before.id, change.kind === 'remove' ? 'Soll entfallen' : 'Soll angepasst werden']]) ?? []) as Record<string, string> }
+    labels: Object.fromEntries(active?.changes.flatMap(change => change.kind === 'add' ? [] : [[change.before.id, change.kind === 'remove' ? t('timetable.adaptive.willRemove') : t('timetable.adaptive.willMove')]]) ?? []) as Record<string, string> }
 }

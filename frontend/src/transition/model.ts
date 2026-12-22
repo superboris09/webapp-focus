@@ -3,6 +3,8 @@
  * Guests keep the same shape on this device.
  */
 
+import { t } from '../i18n/translate'
+
 export const LEAD_MINUTES = [1, 2, 5, 10] as const
 export type LeadMinute = (typeof LEAD_MINUTES)[number]
 
@@ -84,9 +86,13 @@ export function withLead(settings: Settings, lead: LeadMinute, on: boolean): Set
 }
 
 export function storageLabel(mode: 'student' | 'guest' | 'offline'): string {
-  if (mode === 'student') return ACCOUNT_STORAGE_LABEL
-  if (mode === 'offline') return OFFLINE_STORAGE_LABEL
-  return GUEST_STORAGE_LABEL
+  if (mode === 'student') return t('transition.accountStorage')
+  if (mode === 'offline') return t('transition.offlineStorage')
+  return t('transition.guestStorage')
+}
+
+export function deviceSaveFailedLabel(): string {
+  return t('transition.deviceSaveFailed')
 }
 
 export function guestShouldReplace(guest: Settings, server: StoredSettings): boolean {

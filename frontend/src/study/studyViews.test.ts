@@ -1,10 +1,13 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
 import { emptyOrganizer, type OrganizerDocument, type OrganizerModule } from './organizer'
 import { TU_DARMSTADT_CATALOG as catalog } from './studyCatalog'
 import StudyPlanGraph, { semesterOverviewCredits, studyPlanColumns, StudyModuleTile } from './StudyPlanGraph'
 import { SemesterPlan } from './StudyPage'
+
+beforeEach(() => { resetLanguageForTests('de') })
 
 function fixture(): OrganizerDocument {
   return { ...emptyOrganizer(), confirmedCatalogId: catalog.id,

@@ -1,5 +1,6 @@
 import type { LearningActivityRepository } from './repository'
 import type { LearningActivityDocument } from './types'
+import { t } from '../../i18n/translate'
 
 export type ActivitySnapshot = { document: LearningActivityDocument | null; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
 
@@ -39,7 +40,7 @@ export class LearningActivityStore {
         if (document) this.publish({ document: freezeDocument(document), hasLoaded: true })
         return result
       } catch (cause) {
-        const error = cause instanceof Error ? cause : new Error('Die Lernaktivität konnte nicht verarbeitet werden.', { cause })
+        const error = cause instanceof Error ? cause : new Error(t('timetable.blocks.activityFailed'), { cause })
         this.publish({ error })
         throw error
       } finally {

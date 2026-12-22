@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate'
 import { moduleNameKey, type OrganizerModule, type RequirementGroup } from './organizer'
 
 export type CatalogModule = { id: string; name: string; credits: number; semester: number; category: OrganizerModule['category']; aliases: string[] }
@@ -14,16 +15,20 @@ const module = (semester: number, id: string, name: string, credits: number, ali
  */
 export const TU_DARMSTADT_CATALOG: StudyCatalog = {
   id: catalogId, university: 'TU Darmstadt', program: 'Bachelor Maschinenbau – Sustainable Engineering', regulations: 'PO 2021', checkedAt: '2026-11-29', totalCredits: 180,
-  sources: [
-    { title: 'Offizielle Ordnung / Anhang I (Stand 04.02.2021)', url: 'https://www.maschinenbau.tu-darmstadt.de/media/maschinenbau/dokumente_2/studieren_1/neue_pruefungsordnungen_2021/Bachelor_MB_SB_2021-IV.pdf', pages: 'PDF-Seiten 7–9; 180 CP: Seite 3' },
-    { title: 'Offizielle Übersichtsgrafik (23.02.2021)', url: 'https://www.maschinenbau.tu-darmstadt.de/media/maschinenbau/responsives_design/studies/studienplaene/Bachelor_MB_Handout_dt.pdf', pages: 'Seite 1' },
-  ],
-  differences: [
-    'Die Grafik nennt „EMB – Projektarbeit“; die Prüfungsordnung nennt das 2-CP-Modul „Einführung in den Maschinenbau“.',
-    'Die Grafik nennt „Mathematische Methoden des Maschinellen Lernens“; übernommen wird „Mathematische Grundlagen des Maschinellen Lernens“ aus der Prüfungsordnung (4 CP).',
-    '„Ingenieurwissenschaft und Gesellschaft“ ist in der Prüfungsordnung in Vorlesung und Seminar mit jeweils 2 CP getrennt. Daher 32 konkrete Module statt 31 zusammengefasster Grafikkacheln.',
-    'Semester sind Empfehlungen, keine Angebots- oder Zulassungsregeln. Katalogstand 2021-IV; individuelle Gültigkeit der PO muss bestätigt werden.',
-  ],
+  get sources() {
+    return [
+      { title: t('study.catalogSourceOrder'), url: 'https://www.maschinenbau.tu-darmstadt.de/media/maschinenbau/dokumente_2/studieren_1/neue_pruefungsordnungen_2021/Bachelor_MB_SB_2021-IV.pdf', pages: t('study.catalogSourceOrderPages') },
+      { title: t('study.catalogSourceGraphic'), url: 'https://www.maschinenbau.tu-darmstadt.de/media/maschinenbau/responsives_design/studies/studienplaene/Bachelor_MB_Handout_dt.pdf', pages: t('study.catalogSourceGraphicPages') },
+    ]
+  },
+  get differences() {
+    return [
+      t('study.catalogDiffEmb'),
+      t('study.catalogDiffMl'),
+      t('study.catalogDiffIng'),
+      t('study.catalogDiffSemesters'),
+    ]
+  },
   modules: [
     module(1, '16-98-3011', 'Einführung in den Maschinenbau', 2, ['EMB – Projektarbeit', 'EMB Projektarbeit']),
     module(1, '16-98-4111', 'Grundlagen der Digitalisierung', 4),
@@ -138,5 +143,11 @@ export function suggestStudyCatalog(text: string, lines: readonly CatalogLayoutL
   ].filter(Boolean).length
   const layoutMatch = semesterColumns && families >= 6 && characteristicFamilies >= 3
   if (!(anchored && families >= 5) && !(families >= 10 && matched >= 3) && !layoutMatch) return null
-  return { catalog, matched, reason: `${families} unabhängige Modulgruppen${matched ? ` und ${matched} vollständige Katalognamen` : ''} erkannt${semesterColumns ? '; sechs ausgerichtete Semesterspalten erkannt' : ''}${institution ? '; Darmstadt erkannt' : ''}${title ? '; Studiengangstitel erkannt' : ''}. OCR dient nur zur Identifikation. Die 32 Module kommen ausschließlich aus dem geprüften Katalog; Studiengang und PO musst du bestätigen.` }
+  return { catalog, matched, reason: t('study.catalogReason', {
+    families,
+    matched: matched ? t('study.catalogReasonMatched', { matched }) : '',
+    columns: semesterColumns ? t('study.catalogReasonColumns') : '',
+    institution: institution ? t('study.catalogReasonInstitution') : '',
+    title: title ? t('study.catalogReasonTitle') : '',
+  }) }
 }

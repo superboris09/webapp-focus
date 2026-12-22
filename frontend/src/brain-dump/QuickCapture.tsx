@@ -1,16 +1,18 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKey } from 'react'
 import { Link } from 'react-router-dom'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import { ownerForSave, readPresence, viewerFor, type CopyOwner } from '../device'
 import { guestItems, persistCapture } from './actions'
 import { createBrainItem, notifyBrainDumpChanged, notifyBrainDumpDraft } from './client'
 import { readDraft, writeDraft } from './guestStore'
-import { CAPTURE_KEPT, draftAfterSuccess, parseThoughtText, storageLabel, type Mode } from './model'
+import { draftAfterSuccess, parseThoughtText, storageLabel, type Mode } from './model'
 import { isBrainDumpShortcut, shortcutFromEvent } from './shortcut'
 import './brainDump.css'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled])'
 
 export default function QuickCapture() {
+  const { t } = useI18n()
   const titleId = useId()
   const hintId = useId()
   const [open, setOpen] = useState(false)
@@ -129,7 +131,7 @@ export default function QuickCapture() {
         create: createBrainItem,
       })
       if (!result.ok) {
-        setError(result.message || CAPTURE_KEPT)
+        setError(result.message || t('brainDump.captureKept'))
         setStatus('')
         inputRef.current?.focus()
         return
@@ -138,7 +140,7 @@ export default function QuickCapture() {
       if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       textRef.current = nextDraft
       setText(nextDraft)
-      setStatus("Caught. It's in your inbox.")
+      setStatus(t('brainDump.caught'))
       notifyBrainDumpChanged()
       inputRef.current?.focus()
     } finally {
@@ -177,9 +179,9 @@ export default function QuickCapture() {
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={onDialogKey}
       >
-        <h2 id={titleId}>Catch a thought</h2>
-        <p id={hintId}>It goes straight to your inbox. You can sort it later.</p>
-        {mode ? <p>{storageLabel(mode)}</p> : <p>Checking where this will be saved…</p>}
+        <h2 id={titleId}>{t('brainDump.catchTitle')}</h2>
+        <p id={hintId}>{t('brainDump.catchLead')}</p>
+        {mode ? <p>{storageLabel(mode)}</p> : <p>{t('brainDump.checkingSave')}</p>}
         <form
           onSubmit={(event: FormEvent<HTMLFormElement>) => {
             event.preventDefault()
@@ -187,14 +189,14 @@ export default function QuickCapture() {
           }}
         >
           <label className="sr-only" htmlFor="quick-capture-text">
-            Throw a thought in
+            {t('brainDump.captureLabel')}
           </label>
           <textarea
             id="quick-capture-text"
             ref={inputRef}
             rows={3}
             value={text}
-            placeholder="Type a thought, then press Enter"
+            placeholder={t('brainDump.capturePlaceholder')}
             aria-keyshortcuts="Shift+B"
             onChange={(event) => {
               textRef.current = event.target.value
@@ -210,7 +212,7 @@ export default function QuickCapture() {
           />
           {error ? (
             <p className="brain-dump-alert" role="alert">
-              {error}
+              {mapUserFacingMessage(error)}
             </p>
           ) : null}
           {status ? (
@@ -218,13 +220,13 @@ export default function QuickCapture() {
           ) : null}
           <div className="brain-dump-dialog-actions">
             <button type="submit" className="button button-solid">
-              Save thought
+              {t('brainDump.saveThought')}
             </button>
             <button type="button" className="button" onClick={closeCapture}>
-              Close
+              {t('brainDump.close')}
             </button>
             <Link className="text-link" to="/brain-dump" onClick={closeCapture}>
-              Open inbox
+              {t('brainDump.openInbox')}
             </Link>
           </div>
         </form>

@@ -1,17 +1,18 @@
 import type { MinuteInterval } from './types'
+import { t } from '../../../i18n/translate'
 
 export function toMinutes(time: string): number {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('Ungültige lokale Uhrzeit.')
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(t('timetable.engine.invalidLocalTime'))
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 }
 export function toTime(minute: number): string {
-  if (!Number.isInteger(minute) || minute < 0 || minute > 1439) throw new Error('Uhrzeit außerhalb des Kalendertages.')
+  if (!Number.isInteger(minute) || minute < 0 || minute > 1439) throw new Error(t('timetable.engine.timeOutside'))
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
 }
 export function duration(interval: MinuteInterval): number { return interval.end - interval.start }
 export function overlaps(a: MinuteInterval, b: MinuteInterval): boolean { return a.start < b.end && b.start < a.end }
 function checked(interval: MinuteInterval): MinuteInterval {
-  if (!Number.isFinite(interval.start) || !Number.isFinite(interval.end) || interval.start >= interval.end) throw new Error('Ungültiges Zeitintervall.')
+  if (!Number.isFinite(interval.start) || !Number.isFinite(interval.end) || interval.start >= interval.end) throw new Error(t('timetable.engine.invalidInterval'))
   return { ...interval }
 }
 /** Half-open intervals; adjacency forms continuous availability without double-counting. */

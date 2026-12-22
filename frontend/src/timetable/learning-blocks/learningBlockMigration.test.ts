@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { LEARNING_BLOCK_STORAGE_KEY, LocalStorageLearningBlockRepository, LearningBlockStorageError, PlanAcceptanceConflictError } from './repository'
 import { block, id } from '../planning/engine/fixtures'
 import { previewFixture } from '../planning/previewFixtures'
 import type { PlanAcceptanceBatch } from './acceptance.types'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function legacy() { const { source: _source, ...value } = block(); return value }
 const acceptedAt = '2026-11-09T07:00:00.000Z'

@@ -11,8 +11,11 @@ import { createPreview, discardPreview, editPreviewBlock, previewForWeek, previe
   removePreviewBlock, selectedWeek, type PlanPreview } from './preview'
 import { reloadPlanningSources, watchPlanningStorage } from './storageChanges'
 import { PlanAcceptanceConflictError } from '../learning-blocks/repository'
+import { t } from '../../i18n/translate'
+import { useI18n } from '../../i18n'
 
 function usePreviewController() {
+  useI18n()
   const moduleState = useModules()
   useLearningBlocks() // Subscribe to this existing store; don't create a second saved-block state.
   const planningState = usePlanningSettings()
@@ -45,7 +48,7 @@ function usePreviewController() {
     if (!externalChange) setError('')
     try { await reloadPlanningSources(sources) }
     catch (cause) {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : 'Änderungen aus einem anderen Browser-Tab konnten nicht geladen werden.')
+      if (mounted.current) setError(cause instanceof Error ? cause.message : t('timetable.planning.tabLoadFailed'))
     } finally {
       externalRef.current.pending--
       if (mounted.current) setExternal({ ...externalRef.current })
@@ -60,7 +63,7 @@ function usePreviewController() {
     if (preview && !preview.invalidated && stale) setPreview(previous => previous ? { ...previous, invalidated: true } : previous)
   }, [stale, preview])
   const commitments = useMemo(() => planningState.document ? resolveCommitments(planningState.document.settings, week) : [], [planningState.document, week])
-  const reasons = [...current.reasons, ...(external.pending ? ['Änderungen aus einem anderen Browser-Tab werden geprüft.'] : [])]
+  const reasons = [...current.reasons, ...(external.pending ? [t('timetable.planning.tabChecking')] : [])]
   const editingBlocked = stale || reasons.length > 0 || generating || accepting
 
   async function generate() {
@@ -69,17 +72,17 @@ function usePreviewController() {
     try {
       await new Promise<void>(resolve => window.setTimeout(resolve, 0))
       if (!mounted.current) return
-      if (externalRef.current.pending) throw new Error('Bitte das Laden der Änderungen aus dem anderen Tab abwarten.')
+      if (externalRef.current.pending) throw new Error(t('timetable.planning.waitTab'))
       const instant = new Date().toISOString()
       const next = createPreview(sources, week, instant, `plan/${crypto.randomUUID()}`, externalRef.current.epoch)
       setPreview(next); setNow(instant)
-    } catch (cause) { if (mounted.current) setError(cause instanceof Error ? cause.message : 'Der Wochenplan konnte nicht berechnet werden.') }
+    } catch (cause) { if (mounted.current) setError(cause instanceof Error ? cause.message : t('timetable.planning.planFailed')) }
     finally { generatingRef.current = false; if (mounted.current) setGenerating(false) }
   }
   function ensureEditable(): PlanPreview {
     const latest = readPlanningSources(sources)
-    if (acceptingRef.current || !active || !latest.ready || externalRef.current.pending || previewHasExpired(active, new Date().toISOString())) throw new Error('Bitte aktuelle Daten laden und einen neuen Vorschlag erstellen.')
-    if (previewIsStale(active, latest.sourceVersion, externalRef.current.epoch)) throw new Error('Dieser Vorschlag ist veraltet. Bitte neu erstellen.')
+    if (acceptingRef.current || !active || !latest.ready || externalRef.current.pending || previewHasExpired(active, new Date().toISOString())) throw new Error(t('timetable.planning.reloadAndPropose'))
+    if (previewIsStale(active, latest.sourceVersion, externalRef.current.epoch)) throw new Error(t('timetable.planning.proposalStale'))
     return active
   }
   function apply(proposalId: string, input: LearningBlockInput) {
@@ -101,14 +104,14 @@ function usePreviewController() {
       const result = await blocks.acceptPlan({ preview: active, externalEpoch: externalRef.current.epoch })
       if (mounted.current) {
         setPreview(null)
-        setSuccess(result.alreadyAccepted ? 'Dieser Wochenplan wurde bereits übernommen. Es wurden keine weiteren Lernblöcke angelegt.'
-          : result.receipt.blockIds.length === 1 ? 'Wochenplan übernommen: 1 Lernblock ist jetzt gespeichert.'
-            : `Wochenplan übernommen: ${result.receipt.blockIds.length} Lernblöcke sind jetzt gespeichert.`)
+        setSuccess(result.alreadyAccepted ? t('timetable.planning.alreadyAccepted')
+          : result.receipt.blockIds.length === 1 ? t('timetable.planning.acceptedOne')
+            : t('timetable.planning.acceptedMany', { count: result.receipt.blockIds.length }))
       }
       return true
     } catch (cause) {
       if (mounted.current) {
-        setError(cause instanceof Error ? cause.message : 'Der Wochenplan konnte nicht übernommen werden.')
+        setError(cause instanceof Error ? cause.message : t('timetable.planning.acceptFailed'))
         if (cause instanceof PlanAcceptanceConflictError) setPreview(previous => previous ? { ...previous, invalidated: true } : previous)
       }
       // Read-only recovery clears a transient failed-write status when the existing data are still readable.
@@ -129,6 +132,6 @@ export function WeeklyPlanPreviewProvider({ children }: { children: ReactNode })
 }
 export function useWeeklyPlanPreview() {
   const context = useContext(WeeklyPlanPreviewContext)
-  if (!context) throw new Error('Die Wochenplan-Vorschau benötigt einen WeeklyPlanPreviewProvider.')
+  if (!context) throw new Error(t('timetable.planning.needPreviewProvider'))
   return context
 }

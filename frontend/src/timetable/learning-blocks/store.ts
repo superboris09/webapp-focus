@@ -4,6 +4,7 @@ import type { AcceptPlanRequest } from '../planning/acceptance'
 import type { PlanAcceptanceResult } from './acceptance.types'
 import type { StudySession } from '../sessions/types'
 import type { CarryoverReceipt } from '../review/types'
+import { t } from '../../i18n/translate'
 
 type Snapshot = { blocks: readonly LearningBlock[]; sessions?: readonly StudySession[]; carryoverReceipts?: readonly CarryoverReceipt[]; activityRevision?: number; hasLoaded: boolean; isLoading: boolean; isSaving: boolean; error: Error | null }
 
@@ -46,7 +47,7 @@ export class LearningBlockStore {
       this.publish({ error: null })
       try { return await operation() }
       catch (cause) {
-        const error = cause instanceof Error ? cause : new Error('Die Lernblock-Operation ist fehlgeschlagen.', { cause })
+        const error = cause instanceof Error ? cause : new Error(t('timetable.blocks.blockFailed'), { cause })
         this.publish({ error })
         throw error
       } finally {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { copyOverrideThrough, hoursToMinutes, inputNumber, optionalHours, optionalNumber, PlanningEditorSession,
   preferenceOf, preferredWindowsFor, setRemainingEstimate, suggestedProfile } from './editor'
 import { LocalStoragePlanningRepository, PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
@@ -7,6 +7,10 @@ import { PlanningStore } from './store'
 import { emptyPlanningSettings } from './types'
 import { normalizeWeeklyProfile } from './validation'
 import { memoryStorage, settings, timestamp } from './testFixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup(saved = false) {
   const memory = memoryStorage()

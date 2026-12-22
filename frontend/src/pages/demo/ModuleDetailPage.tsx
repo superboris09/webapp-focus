@@ -1,17 +1,20 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useI18n } from '../../i18n'
 import DeleteModuleButton from '../../components/modules/DeleteModuleButton'
-import { difficultyLabels, formatExamDate } from '../../components/modules/ModuleList'
+import { formatExamDate } from '../../components/modules/ModuleList'
 import { useModules } from '../../modules/useModules'
 import { demoModuleNavigation, type ModuleNavigation } from '../../modules/moduleNavigation'
 
 export function ModuleNotFound({ navigation = demoModuleNavigation }: { navigation?: ModuleNavigation }) {
-  return <section><h1>Modul nicht gefunden</h1>
-    <p>Unter dieser Adresse ist kein gespeichertes Modul vorhanden.</p>
-    <Link to={navigation.overview}>Zur Modulübersicht</Link>
+  const { t } = useI18n()
+  return <section><h1>{t('modules.notFoundTitle')}</h1>
+    <p>{t('modules.notFoundBody')}</p>
+    <Link to={navigation.overview}>{t('modules.backToOverview')}</Link>
   </section>
 }
 
 export default function ModuleDetailPage({ navigation = demoModuleNavigation }: { navigation?: ModuleNavigation }) {
+  const { t, formatNumber } = useI18n()
   const { moduleId } = useParams()
   const navigate = useNavigate()
   const { modules } = useModules()
@@ -20,14 +23,14 @@ export default function ModuleDetailPage({ navigation = demoModuleNavigation }: 
   return <section>
     <h1>{module.name}</h1>
     <dl className="module-details module-card">
-      <dt>Prüfungstermin</dt><dd>{formatExamDate(module.examDate)}</dd>
-      <dt>Credit Points</dt><dd>{module.creditPoints.toLocaleString('de-DE')} CP</dd>
-      <dt>Prüfungsversuch</dt><dd>{module.examAttempt}</dd>
-      <dt>Schwierigkeit</dt><dd>{difficultyLabels[module.difficulty]}</dd>
+      <dt>{t('modules.examDate')}</dt><dd>{formatExamDate(module.examDate)}</dd>
+      <dt>{t('modules.creditPointsLabel')}</dt><dd>{formatNumber(module.creditPoints)} CP</dd>
+      <dt>{t('modules.examAttemptTitle')}</dt><dd>{module.examAttempt}</dd>
+      <dt>{t('modules.difficultyTitle')}</dt><dd>{t(`modules.difficulty.${module.difficulty}`)}</dd>
     </dl>
     <div className="module-actions">
-      <Link className="module-button" to={navigation.edit(module.id)}>Modul bearbeiten</Link>
-      <Link to={navigation.overview}>Zur Modulübersicht</Link>
+      <Link className="module-button" to={navigation.edit(module.id)}>{t('modules.editModule')}</Link>
+      <Link to={navigation.overview}>{t('modules.backToOverview')}</Link>
       <DeleteModuleButton module={module} onDeleted={() => navigate(navigation.overview)} />
     </div>
   </section>

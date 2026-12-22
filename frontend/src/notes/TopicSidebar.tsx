@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
 import { dragHasFiles, dragHasNotes, readDragIds } from './noteDrag'
 import { deleteTopicCopy, topicNameError, type NoteTopic, type TopicFilter } from './notesModel'
@@ -41,6 +42,7 @@ export default function TopicSidebar({
   onNeedSignIn,
   onLinkTopic,
 }: Props) {
+  const { t } = useI18n()
   const [draft, setDraft] = useState('')
   const [draftError, setDraftError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -93,7 +95,7 @@ export default function TopicSidebar({
   return (
     <motion.aside
       className={collapsed ? 'notes-sidebar is-collapsed' : 'notes-sidebar'}
-      aria-label="Topics"
+      aria-label={t('notes.topics')}
       initial={false}
       animate={wide ? { width: collapsed ? 76 : 268 } : { width: '100%' }}
       transition={reduced || !wide ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 36 }}
@@ -105,7 +107,7 @@ export default function TopicSidebar({
         aria-controls="notes-topic-list"
         onClick={onToggle}
       >
-        {collapsed ? 'Show' : 'Hide'}
+        {collapsed ? t('notes.show') : t('notes.hide')}
       </button>
       {collapsed ? null : (
         <div id="notes-topic-list">
@@ -117,11 +119,11 @@ export default function TopicSidebar({
                 aria-current={filter === 'all' ? 'page' : undefined}
                 onClick={() => onFilter('all')}
               >
-                <span>All notes</span>
+                <span>{t('notes.allNotes')}</span>
               </button>
             </li>
             <TopicDrop
-              label="Uncategorized"
+              label={t('notes.uncategorized')}
               current={filter === 'uncategorized'}
               active={dropTarget === 'uncategorized'}
               onOpen={() => onFilter('uncategorized')}
@@ -140,7 +142,7 @@ export default function TopicSidebar({
                     }}
                   >
                     <label className="sr-only" htmlFor={`rename-${topic.id}`}>
-                      Rename {topic.name}
+                      {t('notes.renameTopic', { name: topic.name })}
                     </label>
                     <input
                       id={`rename-${topic.id}`}
@@ -170,25 +172,25 @@ export default function TopicSidebar({
                     <button
                       type="button"
                       className="topic-icon"
-                      aria-label={`Rename ${topic.name}`}
+                      aria-label={t('notes.renameTopic', { name: topic.name })}
                       onClick={() => {
                         if (!guard()) return
                         setRenaming(topic.id)
                         setRenameValue(topic.name)
                       }}
                     >
-                      Rename
+                      {t('notes.rename')}
                     </button>
                     <button
                       type="button"
                       className="topic-icon"
-                      aria-label={`Delete ${topic.name}`}
+                      aria-label={t('notes.deleteTopicNamed', { name: topic.name })}
                       onClick={() => {
                         if (!guard()) return
                         setPendingDelete(topic)
                       }}
                     >
-                      Delete
+                      {t('notes.delete')}
                     </button>
                   </div>
                 )}
@@ -202,28 +204,28 @@ export default function TopicSidebar({
               submitCreate()
             }}
           >
-            <label htmlFor="new-topic">New topic</label>
+            <label htmlFor="new-topic">{t('notes.newTopic')}</label>
             <div className="topic-create-row">
               <input
                 id="new-topic"
                 value={draft}
                 maxLength={80}
-                placeholder="Biology"
+                placeholder={t('notes.topicPlaceholder')}
                 onChange={(event) => {
                   setDraft(event.target.value)
                   setDraftError(null)
                 }}
               />
               <button type="submit" className="button">
-                Add
+                {t('notes.add')}
               </button>
             </div>
-            {draftError ? <p role="alert">{draftError}</p> : null}
+            {draftError ? <p role="alert">{mapUserFacingMessage(draftError)}</p> : null}
           </form>
           {onLinkTopic && topics.some((topic) => topic.id === filter) ? (
             <StudyLinkPicker
               id={`topic-link-${filter}`}
-              legend="Link this topic"
+              legend={t('notes.linkTopic')}
               value={{
                 moduleId: topics.find((topic) => topic.id === filter)?.moduleId ?? null,
                 taskId: topics.find((topic) => topic.id === filter)?.taskId ?? null,
@@ -239,7 +241,7 @@ export default function TopicSidebar({
         <ConfirmDialog
           title={deleteTopicCopy(pendingDelete.name).title}
           body={deleteTopicCopy(pendingDelete.name).body}
-          confirmLabel="Delete topic"
+          confirmLabel={t('notes.deleteTopic')}
           onCancel={() => setPendingDelete(null)}
           onConfirm={() => {
             const topic = pendingDelete

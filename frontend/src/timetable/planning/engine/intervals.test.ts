@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { contains, intersectIntervals, mergeIntervals, overlaps, subtractIntervals, toMinutes, toTime, totalMinutes } from './intervals'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Halboffene Zeitintervalle', () => {
   it('vereinigt Überschneidungen und direkte Nachbarn ohne Eingabemutation', () => {

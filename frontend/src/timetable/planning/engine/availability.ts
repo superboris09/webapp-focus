@@ -3,6 +3,7 @@ import type { PreparedInput } from './input'
 import { resolveCommitments } from './commitments'
 import { contains, intersectIntervals, mergeIntervals, overlaps, subtractIntervals, toMinutes, totalMinutes } from './intervals'
 import { allocationMinutesInDays, calculateLearningTime } from './accounting'
+import { t } from '../../../i18n/translate'
 
 export function dailyWindows(input: PreparedInput, date: string, commitments: readonly ResolvedCommitment[]) {
   const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 + 1
@@ -40,14 +41,14 @@ export function computeAvailability(input: PreparedInput, proposed: readonly Pro
   const proposedMinutes = proposed.reduce((sum, block) => sum + blockMinutes(block), 0)
   const weeklyBudget = Math.floor(Math.max(0, input.profile.maxWeeklySelfStudyMinutes - existingMinutes - proposedMinutes))
   const warnings: PlanningWarning[] = balance?.warnings.map(warning => ({ code: warning.code, message: warning.message })) ?? []
-  if (existingMinutes > input.profile.maxWeeklySelfStudyMinutes) warnings.push({ code: 'existing-week-overload', message: 'Vorhandene Lernblöcke überschreiten bereits das Wochenlimit. Sie bleiben erhalten.' })
+  if (existingMinutes > input.profile.maxWeeklySelfStudyMinutes) warnings.push({ code: 'existing-week-overload', message: t('timetable.engine.weekOverload') })
   const days = input.days.map(date => {
     const raw = dailyWindows(input, date, commitments)
     const existing = weeklyExisting.filter(block => block.date === date)
     if (existing.some((block, i) => {
       const interval = { start: toMinutes(block.startTime), end: toMinutes(block.endTime) }
       return !contains(raw.free, interval) || existing.slice(i + 1).some(other => overlaps(interval, { start: toMinutes(other.startTime), end: toMinutes(other.endTime) }))
-    })) warnings.push({ code: 'existing-block-conflict', date, message: `Vorhandene Lernblöcke am ${date} widersprechen der aktuellen Verfügbarkeit oder überschneiden sich. Sie bleiben unverändert geschützt.` })
+    })) warnings.push({ code: 'existing-block-conflict', date, message: t('timetable.engine.blockConflict', { date }) })
     const additions = proposed.filter(block => block.date === date)
     const used = (balance?.days.find(day => day.date === date)?.conservativeLoadMinutes ?? existing.reduce((sum, block) => sum + blockMinutes(block), 0))
       + additions.reduce((sum, block) => sum + blockMinutes(block), 0)
@@ -58,11 +59,11 @@ export function computeAvailability(input: PreparedInput, proposed: readonly Pro
     if (date < input.clock.today) free = []
     else if (date === input.clock.today) free = input.clock.earliestMinute < 1439 ? intersectIntervals(free, [{ start: input.clock.earliestMinute, end: 1439 }]) : []
     if (used > raw.maxMinutes || moduleIds.length > input.profile.maxModulesPerDay) {
-      warnings.push({ code: 'existing-day-overload', date, message: `Vorhandene Lernblöcke überlasten den ${date}. An diesem Tag wird nichts ergänzt.` })
+      warnings.push({ code: 'existing-day-overload', date, message: t('timetable.engine.dayOverload', { date }) })
       free = []
     }
     const safe = input.clock.safeWindows(date)
-    if (totalMinutes(safe) < 1439) warnings.push({ code: 'timezone-transition', date, message: `Am ${date} werden mehrdeutige oder nicht existierende lokale Minuten wegen einer Zeitumstellung ausgespart.` })
+    if (totalMinutes(safe) < 1439) warnings.push({ code: 'timezone-transition', date, message: t('timetable.engine.timezone', { date }) })
     return { date, ...raw, free, dayBudget, moduleIds, usedMinutes: used,
       capacityUpperBoundMinutes: Math.min(dayBudget, totalMinutes(free)) }
   })

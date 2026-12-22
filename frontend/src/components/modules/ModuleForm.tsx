@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../../i18n'
 import type { ModuleInput, StudyModule } from '../../modules/module.types'
 import { ModuleValidationError, normalizeModuleInput } from '../../modules/module.validation'
 
@@ -11,6 +12,7 @@ type Props = {
 }
 
 export default function ModuleForm({ initialModule, busy, onSave, cancelTo = '/demo/modules' }: Props) {
+  const { t } = useI18n()
   const [values, setValues] = useState(() => ({
     name: initialModule?.name ?? '', examDate: initialModule?.examDate ?? '',
     creditPoints: initialModule ? String(initialModule.creditPoints) : '',
@@ -35,7 +37,7 @@ export default function ModuleForm({ initialModule, busy, onSave, cancelTo = '/d
       await onSave(input)
     } catch (error) {
       if (error instanceof ModuleValidationError) setErrors(error.fields)
-      else setSaveError(error instanceof Error ? error.message : 'Das Modul konnte nicht gespeichert werden.')
+      else setSaveError(error instanceof Error ? error.message : t('modules.saveFailedForm'))
       requestAnimationFrame(() => {
         alertRef.current?.closest('form')?.querySelectorAll('details').forEach(details => {
           if (details.querySelector('[aria-invalid="true"]')) details.open = true
@@ -58,40 +60,40 @@ export default function ModuleForm({ initialModule, busy, onSave, cancelTo = '/d
 
   return <form className="module-form" onSubmit={submit} noValidate>
     {(Object.keys(errors).length > 0 || saveError) && <div className="module-error" role="alert" tabIndex={-1} ref={alertRef}>
-      {saveError || 'Bitte prüfe die markierten Felder.'}
-      {saveError && <p>Deine Eingaben bleiben erhalten. Du kannst das Speichern erneut versuchen.</p>}
+      {saveError || t('modules.checkFields')}
+      {saveError && <p>{t('modules.inputsKept')}</p>}
     </div>}
     <fieldset disabled={busy}>
-      <legend>Modulangaben</legend>
-      <label htmlFor="module-name">Modulname (Pflichtfeld)</label>
+      <legend>{t('modules.formLegend')}</legend>
+      <label htmlFor="module-name">{t('modules.nameRequired')}</label>
       <input id="module-name" name="name" value={values.name} required {...accessibility('name')}
         onChange={event => setValues({ ...values, name: event.target.value })} />
       {fieldError('name')}
-      <label htmlFor="module-examDate">Prüfungstermin (optional)</label>
+      <label htmlFor="module-examDate">{t('modules.examOptional')}</label>
       <input id="module-examDate" name="examDate" type="date" value={values.examDate} {...accessibility('examDate')}
         onChange={event => setValues({ ...values, examDate: event.target.value })} />
       {fieldError('examDate')}
-      <label htmlFor="module-creditPoints">Leistungspunkte / ECTS (Pflichtfeld)</label>
+      <label htmlFor="module-creditPoints">{t('modules.creditsRequired')}</label>
       <input id="module-creditPoints" name="creditPoints" type="number" min="0.1" max="60" step="0.1" required
         value={values.creditPoints} {...accessibility('creditPoints')}
         onChange={event => setValues({ ...values, creditPoints: event.target.value })} />
       {fieldError('creditPoints')}
-      <details className="module-extra"><summary>Prüfungsversuch und Schwierigkeit · Versuch {values.examAttempt} · {{ easy: 'Leicht', medium: 'Mittel', hard: 'Schwer' }[values.difficulty]}</summary>
-      <p>Diese Angaben helfen bei der Wochenplanung. Ändere sie nur, wenn nötig.</p>
-      <label htmlFor="module-examAttempt">Prüfungsversuch</label>
+      <details className="module-extra"><summary>{t('modules.extraSummary', { attempt: values.examAttempt, difficulty: t(`modules.difficulty.${values.difficulty}`) })}</summary>
+      <p>{t('modules.extraHint')}</p>
+      <label htmlFor="module-examAttempt">{t('modules.examAttemptField')}</label>
       <input id="module-examAttempt" name="examAttempt" type="number" min="1" step="1" required
         value={values.examAttempt} {...accessibility('examAttempt')}
         onChange={event => setValues({ ...values, examAttempt: event.target.value })} />
       {fieldError('examAttempt')}
-      <label htmlFor="module-difficulty">Wie schwer ist das Modul für dich?</label>
+      <label htmlFor="module-difficulty">{t('modules.difficultyQuestion')}</label>
       <select id="module-difficulty" name="difficulty" value={values.difficulty} required {...accessibility('difficulty')}
         onChange={event => setValues({ ...values, difficulty: event.target.value as ModuleInput['difficulty'] })}>
-        <option value="easy">Leicht</option><option value="medium">Mittel</option><option value="hard">Schwer</option>
+        <option value="easy">{t('modules.difficulty.easy')}</option><option value="medium">{t('modules.difficulty.medium')}</option><option value="hard">{t('modules.difficulty.hard')}</option>
       </select>
       {fieldError('difficulty')}
       </details>
-      <button type="submit">{busy ? 'Bitte warten …' : initialModule ? 'Änderungen speichern' : 'Modul erstellen'}</button>
+      <button type="submit">{busy ? t('modules.wait') : initialModule ? t('modules.saveChanges') : t('modules.create')}</button>
     </fieldset>
-    <Link to={cancelTo}>Abbrechen und zur Übersicht</Link>
+    <Link to={cancelTo}>{t('modules.cancelOverview')}</Link>
   </form>
 }

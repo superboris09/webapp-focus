@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { afterEach, beforeEach, test } from 'vitest'
+import { resetLanguageForTests } from '../../../../i18n/language'
+
+beforeEach(() => { resetLanguageForTests('de') })
+afterEach(() => { resetLanguageForTests('en') })
 
 import {
   canStartImport,

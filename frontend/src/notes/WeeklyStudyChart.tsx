@@ -1,5 +1,6 @@
 import { useId } from 'react'
-import { CHART_Y_MAX, CHART_Y_TICKS, weekHasStudy, type WeekPoint } from './notesModel'
+import { useI18n } from '../i18n'
+import { CHART_Y_MAX, CHART_Y_TICKS, weekdayLabel, weekHasStudy, type WeekPoint } from './notesModel'
 
 const MONO = 'ui-monospace, "IBM Plex Mono", "Roboto Mono", monospace'
 const YELLOW = '#e2b714'
@@ -28,10 +29,13 @@ const PAD = { l: 58, r: 22, t: 26, b: 34 }
 export default function WeeklyStudyChart({
   points,
   secondary,
-  primaryLabel = 'Study',
-  emptyLabel = 'No study time this week.',
+  primaryLabel,
+  emptyLabel,
   reducedMotion = false,
 }: Props) {
+  const { t } = useI18n()
+  const resolvedPrimary = primaryLabel ?? t('notes.study')
+  const resolvedEmpty = emptyLabel ?? t('notes.noStudy')
   const titleId = useId()
   const descId = useId()
   const plotW = WIDTH - PAD.l - PAD.r
@@ -41,17 +45,17 @@ export default function WeeklyStudyChart({
   const primary = toDots(points, xAt, yAt)
   const extra = secondary ? toDots(alignSecondary(points, secondary.points), xAt, yAt) : []
   const empty = !weekHasStudy(points) && !weekHasStudy(secondary?.points ?? [])
-  const description = describeWeek(points, secondary)
+  const description = describeWeek(points, secondary, t)
 
   return (
     <section className="study-card" aria-labelledby={titleId}>
       <div className="study-card-head">
-        <h2 id={titleId}>This week</h2>
+        <h2 id={titleId}>{t('notes.thisWeek')}</h2>
         {secondary ? (
           <ul className="study-legend">
             <li>
               <span className="study-swatch study-swatch-primary" aria-hidden="true" />
-              {primaryLabel}
+              {resolvedPrimary}
             </li>
             <li>
               <span className="study-swatch study-swatch-secondary" aria-hidden="true" />
@@ -99,11 +103,11 @@ export default function WeeklyStudyChart({
           textAnchor="middle"
           transform={`rotate(-90 16 ${PAD.t + plotH / 2})`}
         >
-          hours
+          {t('notes.hours')}
         </text>
         {primary.map((dot) => (
           <text key={`${dot.weekday}-label`} x={dot.x} y={HEIGHT - 10} textAnchor="middle" fill={GREY} fontSize="11" fontFamily={MONO}>
-            {dot.weekday}
+            {weekdayLabel(dot.weekday as WeekPoint['weekday'])}
           </text>
         ))}
         {!empty && extra.length > 1 ? (
@@ -144,7 +148,7 @@ export default function WeeklyStudyChart({
             </g>
           ))}
       </svg>
-      {empty ? <p className="study-caption">{emptyLabel}</p> : null}
+      {empty ? <p className="study-caption">{resolvedEmpty}</p> : null}
     </section>
   )
 }
@@ -195,15 +199,19 @@ function smoothPath(dots: readonly Dot[]): string {
   return path
 }
 
-function describeWeek(points: readonly WeekPoint[], secondary?: SecondarySeries): string {
+function describeWeek(
+  points: readonly WeekPoint[],
+  secondary: SecondarySeries | undefined,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
   const days = points
     .map((point) => {
-      const hours = point.clipped ? 'more than 10 hours' : `${trimHours(point.hours)} hours`
-      return `${point.weekday} ${hours}`
+      const hours = point.clipped ? t('notes.moreThan10Hours') : t('notes.hoursCount', { count: Number(trimHours(point.hours)) })
+      return `${weekdayLabel(point.weekday)} ${hours}`
     })
     .join(', ')
-  if (!secondary) return `Study time, ${days}.`
-  return `${days}. Grey series: ${secondary.label}.`
+  if (!secondary) return t('notes.studyTimeDays', { days })
+  return t('notes.greySeries', { days, label: secondary.label })
 }
 
 function trimHours(hours: number): string {

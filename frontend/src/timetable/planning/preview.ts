@@ -10,6 +10,7 @@ import { weekStart, weekDays } from '../learning-blocks/calendar'
 import { createPlanningClock } from './engine/clock'
 import type { DeepReadonly, PlanningDocument } from './types'
 import { carryoverAdditions } from '../review/goals'
+import { t } from '../../i18n/translate'
 
 /** Read-only access: the proposal workflow cannot call any persistent create/update/remove/save method. */
 export type PlanningSources = {
@@ -45,12 +46,12 @@ export function readPlanningSources(sources: PlanningSources) {
   // Synchronous reads in one JS turn: no awaits or separate asynchronous fetches between snapshots.
   const modules = sources.modules.getSnapshot(), blocks = sources.blocks.getSnapshot(), planning = sources.planning.getSnapshot()
   const reasons: string[] = []
-  for (const [name, state] of [['Module', modules], ['Lernblöcke', blocks], ['Planungseinstellungen', planning]] as const) {
-    if (!state.hasLoaded || state.isLoading || state.isSaving) reasons.push(`${name} müssen vollständig geladen sein; laufende Änderungen bitte abwarten.`)
+  for (const [name, state] of [[t('timetable.planning.sourcesModules'), modules], [t('timetable.planning.sourcesBlocks'), blocks], [t('timetable.planning.sourcesPlanning'), planning]] as const) {
+    if (!state.hasLoaded || state.isLoading || state.isSaving) reasons.push(t('timetable.planning.sourcesWait', { name }))
     if (state.error) reasons.push(`${name}: ${state.error.message}`)
   }
-  if (planning.hasLoaded && !planning.document?.settings.profile) reasons.push('Speichere zuerst deine Lernzeiten unter Planungseinstellungen.')
-  if (modules.hasLoaded && !modules.modules.length) reasons.push('Lege zuerst mindestens ein Modul an.')
+  if (planning.hasLoaded && !planning.document?.settings.profile) reasons.push(t('timetable.planning.saveTimesFirst'))
+  if (modules.hasLoaded && !modules.modules.length) reasons.push(t('timetable.planning.createModuleFirst'))
   const sourceVersion = planningSourceVersion(modules.modules, blocks.blocks, planning.document, blocks.activityRevision ?? 0)
   return { modules, blocks, planning, sourceVersion, reasons, ready: reasons.length === 0 }
 }
@@ -58,7 +59,7 @@ export function readPlanningSources(sources: PlanningSources) {
 export function createPreview(sources: PlanningSources, weekOf: string, planningInstant: string, planId: string, externalEpoch = 0): PlanPreview {
   const current = readPlanningSources(sources)
   if (!current.ready || !current.planning.document) throw new Error(current.reasons.join(' '))
-  if (!planId.trim()) throw new Error('Der Vorschlag benötigt eine Plan-ID.')
+  if (!planId.trim()) throw new Error(t('timetable.planning.needPlanId'))
   const input: PlanningInput = structuredClone({ weekOf: weekStart(weekOf), planningInstant,
     modules: current.modules.modules, existingBlocks: current.blocks.blocks, sessions: current.blocks.sessions ?? [], settings: current.planning.document.settings,
     weeklyGoalAdditions: carryoverAdditions(current.blocks.carryoverReceipts, weekOf) })
@@ -81,7 +82,7 @@ export function previewHasExpired(preview: PlanPreview, instant: string): boolea
 }
 
 function assertFresh(preview: PlanPreview, sourceVersion: string, externalEpoch: number) {
-  if (previewIsStale(preview, sourceVersion, externalEpoch)) throw new Error('Dieser Vorschlag ist veraltet. Bitte einen neuen Wochenplan erstellen.')
+  if (previewIsStale(preview, sourceVersion, externalEpoch)) throw new Error(t('timetable.planning.staleNewPlan'))
 }
 function updatePreview(preview: PlanPreview, blocks: PreviewBlock[], planningInstant: string): PlanPreview {
   const validationInput = { ...preview.input, planningInstant }
@@ -100,13 +101,13 @@ function updatePreview(preview: PlanPreview, blocks: PreviewBlock[], planningIns
 }
 export function editPreviewBlock(preview: PlanPreview, proposalId: string, input: unknown, sourceVersion: string, externalEpoch: number, planningInstant = preview.lastValidatedAt): PlanPreview {
   assertFresh(preview, sourceVersion, externalEpoch)
-  if (!preview.plan.blocks.some(block => block.proposalId === proposalId)) throw new Error('Dieser Vorschlagsblock existiert nicht mehr.')
+  if (!preview.plan.blocks.some(block => block.proposalId === proposalId)) throw new Error(t('timetable.planning.proposalGone'))
   const value = normalizeBlock(input)
   return updatePreview(preview, preview.plan.blocks.map(block => block.proposalId === proposalId ? { ...value, proposalId: block.proposalId } : block), planningInstant)
 }
 export function removePreviewBlock(preview: PlanPreview, proposalId: string, sourceVersion: string, externalEpoch: number, planningInstant = preview.lastValidatedAt): PlanPreview {
   assertFresh(preview, sourceVersion, externalEpoch)
-  if (!preview.plan.blocks.some(block => block.proposalId === proposalId)) throw new Error('Dieser Vorschlagsblock existiert nicht mehr.')
+  if (!preview.plan.blocks.some(block => block.proposalId === proposalId)) throw new Error(t('timetable.planning.proposalGone'))
   return updatePreview(preview, preview.plan.blocks.filter(block => block.proposalId !== proposalId), planningInstant)
 }
 /** Explicitly returns only transient state. No repository dependency or cleanup write. */

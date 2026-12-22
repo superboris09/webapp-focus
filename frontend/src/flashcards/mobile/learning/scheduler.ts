@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/translate'
 import {
   createEmptyCard,
   fsrs,
@@ -11,7 +12,7 @@ import type { ReviewRating } from './reviews'
 import { LEARNING_STEPS, RELEARNING_STEPS, REQUEST_RETENTION } from './settings'
 
 if (Rating.Again !== 1 || Rating.Hard !== 2 || Rating.Good !== 3 || Rating.Easy !== 4) {
-  throw new Error('Die Bewertungsskala von ts-fsrs passt nicht zu den gespeicherten Werten 1 bis 4.')
+  throw new Error(t('flashcards.errors.ratingScale'))
 }
 
 /**

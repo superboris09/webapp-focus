@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { relevantPlanningStorageKey, reloadPlanningSources, watchPlanningStorage } from './storageChanges'
 import { previewFixture } from './previewFixtures'
 import { MODULE_STORAGE_KEY } from '../../modules/localStorageModuleRepository'
 import { LEARNING_BLOCK_STORAGE_KEY } from '../learning-blocks/repository'
 import { PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Änderungen aus anderen Browser-Tabs', () => {
   it('beobachtet ausschließlich relevante Schlüssel und clear-Ereignisse und entfernt seinen Listener', () => {

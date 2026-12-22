@@ -3,6 +3,7 @@ import type { LearningBlock } from './types'
 import type { ResolvedCommitment } from '../planning/engine/types'
 import type { PreviewBlock } from '../planning/preview'
 import { weekDays } from './calendar'
+import { t } from '../../i18n/translate'
 
 export type CalendarEntry = {
   kind: 'saved' | 'commitment' | 'proposal'
@@ -22,7 +23,7 @@ export type CalendarEntry = {
 export function calendarEntries(week: string, blocks: readonly LearningBlock[], modules: readonly StudyModule[],
   commitments: readonly ResolvedCommitment[] = [], proposals: readonly PreviewBlock[] = []): CalendarEntry[] {
   const days = weekDays(week)
-  const name = (id: string) => modules.find(module => module.id === id)?.name ?? 'Gelöschtes Modul'
+  const name = (id: string) => modules.find(module => module.id === id)?.name ?? t('timetable.deletedModule')
   const entries: CalendarEntry[] = [
     ...blocks.map(block => ({ ...block, kind: 'saved' as const, key: `saved/${block.id}`, title: name(block.moduleId) })),
     ...commitments.map(commitment => ({ ...commitment, id: commitment.occurrenceId, goal: '', kind: 'commitment' as const,

@@ -4,16 +4,20 @@ import { guestItems } from '../brain-dump/actions'
 import { visibleCheckIns } from '../check-in'
 import { ownerForSave, readPresence, signedOutForCertain, viewerFor, type Viewer } from '../device'
 import { loadFocusHistory } from '../focus/focusHistory'
+import { mapUserFacingMessage, useI18n } from '../i18n'
+import { t as translate } from '../i18n/translate'
 import { returnQuery } from '../identity/returnPath'
-import { shortDate } from '../insights/domain/dates'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { accountSaveBody, bringInReflections, cachedImport, importableReflections, persistReflection, reflectionCanSave, syncAccountReflections } from './actions'
 import { fetchWeek, saveReflection } from './client'
 import {
   MAX_TEXT_LENGTH,
-  TEXT_TOO_LONG,
   buildWeekSummary,
+  dayLabel,
+  displaySentence,
+  energyDisplay,
+  moodDisplay,
   type BrainFact,
   type CheckInFact,
   type FocusFact,
@@ -22,21 +26,14 @@ import {
 } from './domain'
 import { clearDraft, readDraft, readGuestReflection, writeDraft } from './guestStore'
 import {
-  ACCOUNT_STORAGE_LABEL,
-  BRAIN_EMPTY,
-  CHECK_IN_EMPTY,
-  DRAFT_FAILED,
-  FOCUS_EMPTY,
-  GUEST_STORAGE_LABEL,
-  LOAD_FAILED,
-  TRY_NEXT_CHIPS,
-  WAS_HARD_CHIPS,
-  WENT_WELL_CHIPS,
   bestDayLabel,
   brainLine,
   chipSelected,
   chooseForm,
   dayLine,
+  emptyBrain,
+  emptyCheckIn,
+  emptyFocus,
   energyLine,
   focusTimeLabel,
   followLine,
@@ -46,12 +43,16 @@ import {
   sessionCountLabel,
   toggleChip,
   toggleFocusTask,
+  tryNextChips,
+  wasHardChips,
+  wentWellChips,
   type FormFields,
 } from './present'
 import { addCivilDays, currentWeekStart, isMondayDate, weekWindow } from './week'
 import './reflection.css'
 
 export default function ReflectionPage() {
+  const { t, formatIsoDate } = useI18n()
   const [params, setParams] = useSearchParams()
   const [timeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
   const current = currentWeekStart(Date.now(), timeZone) ?? '2026-11-16'
@@ -132,8 +133,8 @@ export default function ReflectionPage() {
           setSummary(local)
           setProblem(
             loaded.status === 401
-              ? 'The account could not be reached. Your reflection is still on this page.'
-              : loaded.message || LOAD_FAILED,
+              ? t('reflection.accountUnreachable')
+              : loaded.message || t('reflection.loadFailed'),
           )
         }
       } else {
@@ -167,14 +168,14 @@ export default function ReflectionPage() {
     setSaved(false)
     const owner = ownerForSave(mode, userIdRef.current)
     const wrote = owner ? writeDraft(localStorage, weekStart, next, owner) : { ok: false as const }
-    setDraftProblem(wrote.ok ? '' : DRAFT_FAILED)
+    setDraftProblem(wrote.ok ? '' : t('reflection.draftFailed'))
   }
 
   const onSubmit = async () => {
     if (!reflectionCanSave(phase)) return
     const snapshot = formRef.current
     if ([...snapshot.wentWell].length > MAX_TEXT_LENGTH || [...snapshot.wasHard].length > MAX_TEXT_LENGTH || [...snapshot.tryNext].length > MAX_TEXT_LENGTH) {
-      setProblem(TEXT_TOO_LONG)
+      setProblem(t('reflection.textTooLong'))
       return
     }
     setSaving(true)
@@ -194,7 +195,7 @@ export default function ReflectionPage() {
       return
     }
     if (!sameForm(formRef.current, snapshot)) {
-      setStatus(`${result.message} Newer writing on this page is still here.`)
+      setStatus(`${result.message} ${t('reflection.newerWriting')}`)
       setSaved(false)
       return
     }
@@ -235,10 +236,10 @@ export default function ReflectionPage() {
       })
       setGuestCount(result.failed.length)
       if (result.failed.length > 0) {
-        setProblem('Some reflections could not be brought in. They are still saved only on this device.')
+        setProblem(t('reflection.importPartial'))
       } else {
         setImportNote('')
-        setStatus('Those reflections are now on your account.')
+        setStatus(t('reflection.importDone'))
       }
     } finally {
       importingGuest.current = false
@@ -246,49 +247,49 @@ export default function ReflectionPage() {
   }
 
   const tasks = taskChoices(summary, form.focusTaskIds)
-  const storageLabel = mode === 'student' ? ACCOUNT_STORAGE_LABEL : mode === 'offline' ? 'Saved only on this device.' : GUEST_STORAGE_LABEL
+  const storageLabel = mode === 'student' ? t('reflection.accountStorage') : mode === 'offline' ? t('reflection.offlineStorage') : t('reflection.guestStorage')
   const signIn = `/login${returnQuery(`/reflection?week=${weekStart}`)}`
 
   return (
     <>
       <a className="reflection-skip" href="#weekly-reflection-form">
-        Skip to reflection
+        {t('reflection.skip')}
       </a>
       <SiteHeader />
       <main className="reflection">
-        <p className="reflection-kicker">About two minutes</p>
-        <h1>Weekly reflection</h1>
+        <p className="reflection-kicker">{t('reflection.kicker')}</p>
+        <h1>{t('reflection.title')}</h1>
         <p className="reflection-lead">
-          A calm look at Monday to Sunday. Sunday is a natural day for it, and any day works.
+          {t('reflection.lead')}
         </p>
-        <nav className="reflection-nav" aria-label="Week">
+        <nav className="reflection-nav" aria-label={t('reflection.week')}>
           <button type="button" className="button" onClick={() => go(-7)}>
-            Previous week
+            {t('reflection.previousWeek')}
           </button>
           <p className="reflection-range">
-            <span className="reflection-range-label">{isCurrent ? 'This week' : 'A past week'}</span>
-            {shortDate(weekStart)} – {shortDate(weekEnd)}
+            <span className="reflection-range-label">{isCurrent ? t('reflection.thisWeek') : t('reflection.pastWeek')}</span>
+            {formatIsoDate(weekStart)} – {formatIsoDate(weekEnd)}
           </p>
           <button type="button" className="button" onClick={() => go(7)} disabled={isCurrent}>
-            Next week
-            {isCurrent ? <span className="sr-only">, not open yet</span> : null}
+            {t('reflection.nextWeek')}
+            {isCurrent ? <span className="sr-only">{t('reflection.notOpenYet')}</span> : null}
           </button>
         </nav>
         {problem ? (
           <p className="reflection-alert" role="alert">
-            {problem}
+            {mapUserFacingMessage(problem)}
           </p>
         ) : null}
-        {importNote ? <p className="reflection-note">{importNote}</p> : null}
+        {importNote ? <p className="reflection-note">{mapUserFacingMessage(importNote)}</p> : null}
         {mode === 'student' && guestCount > 0 ? (
           <div className="reflection-note">
-            <p>There are reflections saved only on this device.</p>
+            <p>{t('reflection.guestReflections')}</p>
             <button type="button" className="button button-solid" onClick={() => void onImportReflections()}>
-              Bring them into my account
+              {t('reflection.bringIn')}
             </button>
           </div>
         ) : null}
-        {phase === 'loading' && !summary ? <p aria-live="polite">Loading this week.</p> : null}
+        {phase === 'loading' && !summary ? <p aria-live="polite">{t('reflection.loading')}</p> : null}
         {summary ? <WeekSections summary={summary} /> : null}
         <PerformanceBlock />
         <form
@@ -299,13 +300,13 @@ export default function ReflectionPage() {
             void onSubmit()
           }}
         >
-          <h2>Your reflection</h2>
-          <p className="reflection-hint">All three are optional. A chip is enough if typing feels like too much.</p>
+          <h2>{t('reflection.yourReflection')}</h2>
+          <p className="reflection-hint">{t('reflection.optionalHint')}</p>
           <p className="reflection-note">{storageLabel}</p>
-          {saved ? <p className="reflection-saved">Saved for the week of {shortDate(weekStart)}.</p> : null}
+          {saved ? <p className="reflection-saved">{t('reflection.savedForWeek', { date: formatIsoDate(weekStart) })}</p> : null}
           {status ? (
             <p className="reflection-status" role="status">
-              {status}
+              {mapUserFacingMessage(status)}
             </p>
           ) : null}
           {draftProblem ? (
@@ -314,31 +315,31 @@ export default function ReflectionPage() {
             </p>
           ) : null}
           <Prompt
-            legend="What went well?"
+            legend={t('reflection.wentWell')}
             name="went-well"
             value={form.wentWell}
-            chips={WENT_WELL_CHIPS}
+            chips={wentWellChips()}
             onChange={(wentWell) => edit({ ...formRef.current, wentWell })}
           />
           <Prompt
-            legend="What was hard?"
+            legend={t('reflection.wasHard')}
             name="was-hard"
             value={form.wasHard}
-            chips={WAS_HARD_CHIPS}
+            chips={wasHardChips()}
             onChange={(wasHard) => edit({ ...formRef.current, wasHard })}
           />
           <Prompt
-            legend="One small thing to try next week"
+            legend={t('reflection.tryNext')}
             name="try-next"
             value={form.tryNext}
-            chips={TRY_NEXT_CHIPS}
+            chips={tryNextChips()}
             onChange={(tryNext) => edit({ ...formRef.current, tryNext })}
           />
           <fieldset className="reflection-carry">
-            <legend>Carry into next week</legend>
-            <p id="carry-hint">Choose one or two open tasks from Brain dump. This is optional.</p>
+            <legend>{t('reflection.carry')}</legend>
+            <p id="carry-hint">{t('reflection.carryHint')}</p>
             {tasks.length === 0 ? (
-              <p>No open tasks yet. You can leave this blank.</p>
+              <p>{t('reflection.noOpenTasks')}</p>
             ) : (
               <ul className="reflection-tasks">
                 {tasks.map((task) => {
@@ -360,15 +361,15 @@ export default function ReflectionPage() {
                 })}
               </ul>
             )}
-            {form.focusTaskIds.length >= 2 ? <p>Two tasks are selected. Clear one to choose another.</p> : null}
+            {form.focusTaskIds.length >= 2 ? <p>{t('reflection.twoSelected')}</p> : null}
             {mode !== 'student' ? (
               <p>
-                <Link to={signIn}>Sign in</Link> when you want this kept with your account.
+                <Link to={signIn}>{t('reflection.signIn')}</Link>{t('reflection.signInKeep')}
               </p>
             ) : null}
           </fieldset>
           <button type="submit" className="button button-solid" disabled={saving || !reflectionCanSave(phase)}>
-            {saving ? 'Saving' : 'Save reflection'}
+            {saving ? t('reflection.saving') : t('reflection.save')}
           </button>
         </form>
       </main>
@@ -398,11 +399,12 @@ function Prompt({
   chips: readonly string[]
   onChange: (value: string) => void
 }) {
+  const { t } = useI18n()
   const fieldId = `reflection-${name}`
   return (
     <fieldset>
       <legend>{legend}</legend>
-      <div className="reflection-chips" role="group" aria-label={`Quick picks for ${legend}`}>
+      <div className="reflection-chips" role="group" aria-label={t('reflection.quickPicks', { legend })}>
         {chips.map((chip) => {
           const pressed = chipSelected(value, chip)
           return (
@@ -427,17 +429,21 @@ function Prompt({
 }
 
 function WeekSections({ summary }: { summary: WeekSummary }) {
+  const { t, formatDateTime } = useI18n()
   const brain = brainLine(summary.brainDump)
   const notes = notesCopy(summary.notes)
+  const focusEmpty = emptyFocus()
+  const brainEmpty = emptyBrain()
+  const checkInEmpty = emptyCheckIn()
   const maxFocus = Math.max(1, ...summary.focus.days.map((day) => day.seconds))
   const maxEnergy = Math.max(1, summary.checkIn.distribution.low, summary.checkIn.distribution.okay, summary.checkIn.distribution.great)
   return (
     <div className="reflection-sections">
-      <p className="reflection-summary">{summary.sentence}</p>
+      <p className="reflection-summary">{displaySentence(summary)}</p>
       <section aria-labelledby="reflection-focus">
-        <h2 id="reflection-focus">Focus</h2>
+        <h2 id="reflection-focus">{t('reflection.focus')}</h2>
         {summary.focus.sessionsCompleted === 0 ? (
-          <Empty title={FOCUS_EMPTY.title} detail={FOCUS_EMPTY.detail} />
+          <Empty title={focusEmpty.title} detail={focusEmpty.detail} />
         ) : (
           <>
             <p>
@@ -445,19 +451,19 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
             </p>
             {summary.focus.bestDay ? <p>{bestDayLabel(summary.focus.bestDay.label)}.</p> : null}
             <table className="reflection-table">
-              <caption>Focus time each day</caption>
+              <caption>{t('reflection.focusEachDay')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">Time</th>
+                  <th scope="col">{t('reflection.day')}</th>
+                  <th scope="col">{t('reflection.time')}</th>
                 </tr>
               </thead>
               <tbody>
                 {summary.focus.days.map((day) => (
                   <tr key={day.date}>
-                    <th scope="row">{day.label}</th>
+                    <th scope="row">{dayLabel(day.label)}</th>
                     <td>
-                      <span className="reflection-count">{dayLine(day.label, day.seconds, day.sessions).replace(`${day.label}: `, '')}</span>
+                      <span className="reflection-count">{dayLine(day.label, day.seconds, day.sessions).replace(`${dayLabel(day.label)}: `, '')}</span>
                       <span className="reflection-meter" aria-hidden="true">
                         <span style={{ width: meterWidth(day.seconds, maxFocus) }} />
                       </span>
@@ -470,8 +476,8 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
         )}
       </section>
       <section aria-labelledby="reflection-brain">
-        <h2 id="reflection-brain">Brain dump</h2>
-        {brain ? <p>{brain}.</p> : <Empty title={BRAIN_EMPTY.title} detail={BRAIN_EMPTY.detail} />}
+        <h2 id="reflection-brain">{t('reflection.brainDump')}</h2>
+        {brain ? <p>{brain}.</p> : <Empty title={brainEmpty.title} detail={brainEmpty.detail} />}
         {summary.brainDump.openTasks.length > 0 ? (
           <ul className="reflection-open">
             {summary.brainDump.openTasks.map((task) => (
@@ -480,29 +486,29 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
           </ul>
         ) : null}
         {summary.brainDump.openTaskCount > summary.brainDump.openTasks.length ? (
-          <p>More open tasks are in Brain dump.</p>
+          <p>{t('reflection.moreOpenTasks')}</p>
         ) : null}
       </section>
       <section aria-labelledby="reflection-energy">
-        <h2 id="reflection-energy">Energy and mood</h2>
+        <h2 id="reflection-energy">{t('reflection.energyMood')}</h2>
         {summary.checkIn.total === 0 ? (
-          <Empty title={CHECK_IN_EMPTY.title} detail={CHECK_IN_EMPTY.detail} />
+          <Empty title={checkInEmpty.title} detail={checkInEmpty.detail} />
         ) : (
           <>
-            <p>{summary.checkIn.total === 1 ? '1 check-in' : `${summary.checkIn.total} check-ins`}.</p>
-            {summary.checkIn.highest?.when ? <p>Highest energy {summary.checkIn.highest.when}.</p> : null}
+            <p>{t('reflection.checkInCount', { count: summary.checkIn.total })}.</p>
+            {summary.checkIn.highest?.when ? <p>{t('reflection.highestEnergy', { when: summary.checkIn.highest.when })}</p> : null}
             <table className="reflection-table">
-              <caption>Energy this week</caption>
+              <caption>{t('reflection.energyThisWeek')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Energy</th>
-                  <th scope="col">Check-ins</th>
+                  <th scope="col">{t('reflection.energy')}</th>
+                  <th scope="col">{t('reflection.checkIns')}</th>
                 </tr>
               </thead>
               <tbody>
                 {(['low', 'okay', 'great'] as const).map((energy) => (
                   <tr key={energy}>
-                    <th scope="row">{energy === 'low' ? 'Low' : energy === 'okay' ? 'Okay' : 'Great'}</th>
+                    <th scope="row">{energyDisplay(energy)}</th>
                     <td>
                       <span className="reflection-count">{energyLine(summary.checkIn.distribution[energy], energy)}</span>
                       <span className="reflection-meter" aria-hidden="true">
@@ -513,31 +519,31 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
                 ))}
               </tbody>
             </table>
-            <h3>Mood over the week</h3>
+            <h3>{t('reflection.moodOverWeek')}</h3>
             <ol className="reflection-moods">
               {summary.checkIn.items.map((item) => (
                 <li key={item.id}>
                   <p>
-                    <strong>{item.dayLabel}</strong>
-                    {` · ${item.energyLabel}`}
-                    {item.moodLabel ? ` · ${item.moodLabel}` : ''}
+                    <strong>{dayLabel(item.dayLabel)}</strong>
+                    {` · ${energyDisplay(item.energy)}`}
+                    {item.mood ? ` · ${moodDisplay(item.mood)}` : ''}
                   </p>
                   {item.note ? <p>{item.note}</p> : null}
-                  <time dateTime={item.createdAt}>{formatWhen(item.createdAt)}</time>
+                  <time dateTime={item.createdAt}>{formatWhen(item.createdAt, formatDateTime, t('reflection.timeUnavailable'))}</time>
                 </li>
               ))}
             </ol>
-            <h3>Focus sessions after a check-in</h3>
+            <h3>{t('reflection.sessionsAfter')}</h3>
             <ul className="reflection-follow">
               {summary.checkIn.sessionsByEnergy.map((row) => (
-                <li key={row.energy}>{followLine(row.label, row.sessions)}</li>
+                <li key={row.energy}>{followLine(row.label, row.sessions, row.energy)}</li>
               ))}
             </ul>
           </>
         )}
       </section>
       <section aria-labelledby="reflection-notes">
-        <h2 id="reflection-notes">Notes</h2>
+        <h2 id="reflection-notes">{t('reflection.notes')}</h2>
         {notes ? (
           <Empty title={notes.title} detail={notes.detail} />
         ) : summary.notes.available ? (
@@ -555,13 +561,14 @@ function WeekSections({ summary }: { summary: WeekSummary }) {
 }
 
 function PerformanceBlock() {
+  const { t } = useI18n()
   return (
     <section className="reflection-sample" aria-labelledby="reflection-performance">
-      <h2 id="reflection-performance">Performance</h2>
-      <p>Open Performance to see your own study hours, tasks, and exams.</p>
+      <h2 id="reflection-performance">{t('reflection.performance')}</h2>
+      <p>{t('reflection.performanceLead')}</p>
       <p>
         <Link className="button" to="/performance">
-          Open Performance
+          {t('reflection.openPerformance')}
         </Link>
       </p>
     </section>
@@ -581,10 +588,10 @@ function taskChoices(summary: WeekSummary | null, selected: readonly string[]) {
   const tasks = new Map<string, string>()
   for (const task of summary?.brainDump.openTasks ?? []) tasks.set(task.id, task.text)
   for (const task of summary?.reflection?.focusTasks ?? []) {
-    if (!tasks.has(task.id) && selected.includes(task.id)) tasks.set(task.id, task.text ?? 'A task that is no longer in Brain dump')
+    if (!tasks.has(task.id) && selected.includes(task.id)) tasks.set(task.id, task.text ?? tMissingTask())
   }
   for (const id of selected) {
-    if (!tasks.has(id)) tasks.set(id, 'A task that is no longer in Brain dump')
+    if (!tasks.has(id)) tasks.set(id, tMissingTask())
   }
   return [...tasks].map(([id, text]) => ({ id, text }))
 }
@@ -676,7 +683,7 @@ async function runImport(timeZone: string, userId: string): Promise<string> {
     return saved.ok ? { ok: true } : { ok: false, status: saved.status }
   })
   if (result.failed.length > 0) {
-    return 'Some reflections saved on this device are still waiting to join your account.'
+    return tWaitingImport()
   }
   return ''
 }
@@ -686,14 +693,26 @@ function meterWidth(value: number, max: number): string {
   return `${Math.max(8, Math.round((value / max) * 100))}%`
 }
 
-function formatWhen(iso: string): string {
+function formatWhen(
+  iso: string,
+  formatDateTime: (value: Date | number | string, options?: Intl.DateTimeFormatOptions) => string,
+  unavailable: string,
+): string {
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return 'Time unavailable'
-  return new Intl.DateTimeFormat('en', {
+  if (Number.isNaN(date.getTime())) return unavailable
+  return formatDateTime(date, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(date)
+  })
+}
+
+function tMissingTask(): string {
+  return translate('reflection.missingTask')
+}
+
+function tWaitingImport(): string {
+  return translate('reflection.waitingImport')
 }

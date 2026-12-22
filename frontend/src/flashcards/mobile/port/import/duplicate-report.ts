@@ -10,6 +10,7 @@ import {
   type DuplicateCard,
 } from './duplicates'
 import type { DeckCategory } from '../../settings'
+import { t } from '../../../../i18n/translate'
 
 export type InspectedCard = DuplicateCard & {
   id: number
@@ -47,33 +48,33 @@ export function hasLearningProgress(card: Pick<InspectedCard, 'reviewCount' | 's
 
 export function fsrsStateLabel(state: number | null): string {
   if (state === null) {
-    return 'Kein FSRS-Status'
+    return t('flashcards.fsrs.none')
   }
 
   if (state === State.New) {
-    return 'Neu'
+    return t('flashcards.fsrs.new')
   }
 
   if (state === State.Learning) {
-    return 'Lernen'
+    return t('flashcards.fsrs.learning')
   }
 
   if (state === State.Review) {
-    return 'Wiederholung'
+    return t('flashcards.fsrs.review')
   }
 
   if (state === State.Relearning) {
-    return 'Erneut lernen'
+    return t('flashcards.fsrs.relearning')
   }
 
-  return 'Unbekannt'
+  return t('flashcards.fsrs.unknown')
 }
 
 export function duplicateSummary(groups: number, extraCards: number): string {
-  const groupLabel = groups === 1 ? '1 Duplikatgruppe' : `${groups} Duplikatgruppen`
-  const copyLabel = extraCards === 1 ? '1 zusätzliche Kopie' : `${extraCards} zusätzliche Kopien`
+  const groupLabel = groups === 1 ? t('flashcards.fsrs.groupsOne') : t('flashcards.fsrs.groupsOther', { count: groups })
+  const copyLabel = extraCards === 1 ? t('flashcards.fsrs.copiesOne') : t('flashcards.fsrs.copiesOther', { count: extraCards })
 
-  return `${groupLabel} · ${copyLabel}`
+  return t('flashcards.fsrs.summary', { groups: groupLabel, copies: copyLabel })
 }
 
 export function buildDuplicateReport(

@@ -1,4 +1,5 @@
 import { ModuleNotFoundError, type ModuleRepository } from './module.repository.ts'
+import { mt } from './moduleText.ts'
 import type { ModuleInput, StudyModule } from './module.types.ts'
 import { isModuleId, isRecord, isTimestamp, normalizeModuleInput, parseStoredModule } from './module.validation.ts'
 
@@ -38,15 +39,15 @@ export class LocalStorageModuleRepository implements ModuleRepository {
       if (raw === null) return []
       const data: unknown = JSON.parse(raw)
       if (!isRecord(data) || data.version !== 1 || !Array.isArray(data.modules)) {
-        throw new Error('Unbekanntes Speicherformat oder unbekannte Version.')
+        throw new Error(mt('modules.unknownStorage'))
       }
       const modules = data.modules.map(parseStoredModule)
       if (new Set(modules.map(module => module.id)).size !== modules.length) {
-        throw new Error('Doppelte Modul-IDs.')
+        throw new Error(mt('modules.duplicateIds'))
       }
       return modules
     } catch (cause) {
-      throw new ModuleStorageError('Module konnten nicht gelesen werden. Vorhandene Daten bleiben unverändert.', cause)
+      throw new ModuleStorageError(mt('modules.readFailed'), cause)
     }
   }
 
@@ -54,13 +55,13 @@ export class LocalStorageModuleRepository implements ModuleRepository {
     try {
       this.storage().setItem(MODULE_STORAGE_KEY, JSON.stringify({ version: 1, modules }))
     } catch (cause) {
-      throw new ModuleStorageError('Module konnten nicht gespeichert werden. Bitte erneut versuchen.', cause)
+      throw new ModuleStorageError(mt('modules.saveFailed'), cause)
     }
   }
 
   private timestamp(): string {
     const value = (this.options.now ?? (() => new Date().toISOString()))()
-    if (!isTimestamp(value)) throw new Error('Ungültiger Zeitstempel.')
+    if (!isTimestamp(value)) throw new Error(mt('modules.invalidTimestamp'))
     return value
   }
 
@@ -76,7 +77,7 @@ export class LocalStorageModuleRepository implements ModuleRepository {
     const normalized = normalizeModuleInput(input)
     const modules = this.read()
     const id = (this.options.createId ?? (() => globalThis.crypto.randomUUID()))()
-    if (!isModuleId(id) || modules.some(module => module.id === id)) throw new Error('Ungültige oder doppelte Modul-ID.')
+    if (!isModuleId(id) || modules.some(module => module.id === id)) throw new Error(mt('modules.invalidId'))
     const timestamp = this.timestamp()
     const module = { ...normalized, id, createdAt: timestamp, updatedAt: timestamp }
     this.write([...modules, module])

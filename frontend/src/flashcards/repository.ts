@@ -6,6 +6,7 @@ import { inspectBackup as validateMobile } from './mobile/parse-backup'
 import type { DeckCategory } from './mobile/settings'
 import { inspectWorkspace, workspaceDigest, WORKSPACE_STORES } from './workspace'
 import { combineMobileBackups } from './mobileExport'
+import { t } from '../i18n/translate'
 
 export const FLASHCARDS_DATABASE = 'focus-flashcards-v1'
 export type DeckSummary = {
@@ -44,19 +45,19 @@ export function summarize(preview: BackupPreview, importedAt: string): ImportSum
 
 /** v3 has no source UUID; overlap is never guessed to be an update or another device. */
 export function checkImport(candidate: ImportSummary, existing: ImportSummary[]): ImportCheck {
-  if (existing.some(row => row.id === candidate.id)) return { kind: 'duplicate', messages: ['Dieser Datenbestand wurde bereits importiert. Es wird nichts doppelt angelegt.'] }
+  if (existing.some(row => row.id === candidate.id)) return { kind: 'duplicate', messages: [t('flashcards.errors.alreadyImported')] }
   const deckIds = new Set(candidate.decks.map(deck => deck.id))
   const names = new Set(candidate.decks.map(deck => deck.name.trim().toLocaleLowerCase('de-DE')))
   const cards = new Set(candidate.cardIds), reviews = new Set(candidate.reviewIds), sessions = new Set(candidate.sessionIds)
   const overlap = existing.some(row => row.decks.some(deck => deckIds.has(deck.id) || names.has(deck.name.trim().toLocaleLowerCase('de-DE')))
     || row.cardIds.some(id => cards.has(id)) || row.reviewIds.some(id => reviews.has(id)) || row.sessionIds.some(id => sessions.has(id)))
-  return overlap ? { kind: 'conflict', messages: ['IDs oder Stapelnamen überschneiden sich mit vorhandenen Importen. Das Backup enthält keine Gerätekennung. Eine sichere Zusammenführung ist deshalb gesperrt; vorhandene Daten bleiben erhalten.'] }
-    : { kind: 'new', messages: ['Keine Überschneidungen mit gespeicherten Stapeln oder Lernhistorien erkannt.'] }
+  return overlap ? { kind: 'conflict', messages: [t('flashcards.errors.overlap')] }
+    : { kind: 'new', messages: [t('flashcards.errors.noOverlap')] }
 }
 
 function storageError(cause: unknown): Error {
-  if (cause instanceof DOMException && cause.name === 'QuotaExceededError') return new Error('Nicht genügend Browserspeicher. Der gesamte Schreibvorgang wurde zurückgerollt.')
-  return new Error(`Karteikarten konnten nicht gespeichert oder gelesen werden. ${cause instanceof Error ? cause.message : 'Browserspeicher nicht verfügbar.'}`)
+  if (cause instanceof DOMException && cause.name === 'QuotaExceededError') return new Error(t('flashcards.errors.quota'))
+  return new Error(t('flashcards.errors.storageFailed', { detail: cause instanceof Error ? cause.message : t('flashcards.errors.storageUnavailable') }))
 }
 
 /** Only this database is opened. No localStorage, Focus repositories or backend calls. */
@@ -72,7 +73,7 @@ export class FlashcardsRepository {
 
   private open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-      if (!this.factory) { reject(new Error('IndexedDB ist in diesem Browser nicht verfügbar. Es wird nichts übernommen.')); return }
+      if (!this.factory) { reject(new Error(t('flashcards.errors.indexedDb'))); return }
       const request = this.factory.open(this.databaseName, 3)
       let blocked = false
       request.onupgradeneeded = () => {
@@ -95,7 +96,7 @@ export class FlashcardsRepository {
         }
         if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: ['importId', 'deckId', 'kind'] })
       }
-      request.onblocked = () => { blocked = true; reject(new Error('Bitte andere Focus-Tabs schließen und erneut versuchen.')) }
+      request.onblocked = () => { blocked = true; reject(new Error(t('flashcards.errors.closeTabs'))) }
       request.onerror = () => reject(storageError(request.error))
       request.onsuccess = () => {
         const db = request.result
@@ -146,7 +147,7 @@ export class FlashcardsRepository {
     const { filename, source } = preview
     const fresh = await inspectBackup(filename, source)
     if (!confirmedFingerprint || confirmedFingerprint !== fresh.fingerprint || preview.fingerprint !== fresh.fingerprint) {
-      throw new Error('Die Importbestätigung passt nicht zur geprüften Datei. Bitte die Vorschau erneut öffnen.')
+      throw new Error(t('flashcards.errors.confirmMismatch'))
     }
     await verifyImages(fresh.backup)
     const importedAt = new Date().toISOString()
@@ -178,12 +179,12 @@ export class FlashcardsRepository {
   /** Display only: never initializes learning rows or upgrades/creates a database. */
   async readPlanningSnapshot(): Promise<{ states: LearningDeck[]; links: ModuleLink[] }> {
     const db = await new Promise<IDBDatabase | null>((resolve, reject) => {
-      if (!this.factory) { reject(new Error('Karteikarten sind in diesem Browser nicht verfügbar.')); return }
+      if (!this.factory) { reject(new Error(t('flashcards.errors.flashcardsUnavailable'))); return }
       const request = this.factory.open(this.databaseName)
       let absent = false, blocked = false
       request.onupgradeneeded = () => { absent = true; request.transaction!.abort() }
       request.onerror = () => absent ? resolve(null) : reject(storageError(request.error))
-      request.onblocked = () => { blocked = true; reject(new Error('Karteikarten sind gerade in einem anderen Tab geöffnet. Bitte erneut laden.')) }
+      request.onblocked = () => { blocked = true; reject(new Error(t('flashcards.errors.flashcardsOtherTab'))) }
       request.onsuccess = () => {
         if (blocked) { request.result.close(); return }
         request.result.onversionchange = () => request.result.close(); resolve(request.result)
@@ -193,7 +194,7 @@ export class FlashcardsRepository {
     try {
       return await new Promise((resolve, reject) => {
         const names = ['imports', 'archives', 'moduleLinks', 'learning'].filter(name => db.objectStoreNames.contains(name))
-        if (!names.includes('imports') || !names.includes('archives')) { reject(new Error('Die gespeicherten Karteikarten konnten nicht vollständig gelesen werden.')); return }
+        if (!names.includes('imports') || !names.includes('archives')) { reject(new Error(t('flashcards.errors.incompleteRead'))); return }
         const tx = db.transaction(names, 'readonly')
         const manifests = tx.objectStore('imports').getAll()
         const learning = names.includes('learning') ? tx.objectStore('learning').getAll() : null
@@ -213,7 +214,7 @@ export class FlashcardsRepository {
               const archive = tx.objectStore('archives').get(entry.id)
               archive.onsuccess = () => {
                 try {
-                  if (!archive.result) throw new Error('Das Originalbackup eines Stapels fehlt.')
+                  if (!archive.result) throw new Error(t('flashcards.errors.originalMissingDeck'))
                   for (const deck of missing) states.push(seedLearning(entry.id, (archive.result as StoredImport).backup, deck.id))
                 } catch (cause) { failure = cause; tx.abort() }
               }
@@ -234,7 +235,7 @@ export class FlashcardsRepository {
       const request = tx.objectStore('imports').get(link.importId)
       request.onsuccess = () => {
         const summary = request.result as ImportSummary | undefined
-        if (!summary?.decks.some(deck => deck.id === link.deckId)) { fail(new Error('Der Stapel ist nicht mehr verfügbar.')); return }
+        if (!summary?.decks.some(deck => deck.id === link.deckId)) { fail(new Error(t('flashcards.errors.deckUnavailable'))); return }
         try { tx.objectStore('moduleLinks').put({ ...link }); done(undefined) }
         catch (cause) { fail(cause) }
       }
@@ -250,7 +251,7 @@ export class FlashcardsRepository {
         const archive = tx.objectStore('archives').get(importId)
         archive.onsuccess = () => {
           try {
-            if (!archive.result) throw new Error('Das Originalbackup wurde nicht gefunden.')
+            if (!archive.result) throw new Error(t('flashcards.errors.originalMissing'))
             const state = seedLearning(importId, (archive.result as StoredImport).backup, deckId)
             store.add(state); done(state)
           } catch (cause) { fail(cause) }
@@ -269,7 +270,7 @@ export class FlashcardsRepository {
       const store = tx.objectStore('learning'), request = store.get([importId, deckId])
       request.onsuccess = () => {
         const current = request.result as LearningDeck | undefined
-        if (!current) { fail(new Error('Bitte den Stapel zuerst laden.')); return }
+        if (!current) { fail(new Error(t('flashcards.errors.loadDeckFirst'))); return }
         const counterRequest = tx.objectStore('learningCounters').get(importId)
         counterRequest.onsuccess = () => {
           try {
@@ -301,11 +302,11 @@ export class FlashcardsRepository {
 
   async createDeck(name: string, category: DeckCategory): Promise<{ importId: string; deckId: number }> {
     name = name.trim()
-    if (!name || name.length > 500 || !['sprache', 'universitaet'].includes(category)) throw new Error('Bitte gib einen gültigen Stapelnamen und eine Kategorie an.')
+    if (!name || name.length > 500 || !['sprache', 'universitaet'].includes(category)) throw new Error(t('flashcards.errors.invalidCreate'))
     const imports = await this.list(), deckId = imports.flatMap(row => row.decks).reduce((max, row) => Math.max(max, row.id), 0) + 1
     const backup: MobileBackup = { format: 'lernkarten-backup', version: 3, exportedAt: new Date(this.now()).toISOString(),
       decks: [{ id: deckId, name, category, createdAt: this.now() }], settings: [defaultDeckSettings(deckId)], cards: [], schedules: [], reviews: [], studySessions: [], media: [], cardMedia: [] }
-    const preview = await inspectBackup('Focus – neuer Stapel', JSON.stringify(backup))
+    const preview = await inspectBackup(t('flashcards.errors.newDeckFile'), JSON.stringify(backup))
     await this.importBackup(preview, preview.fingerprint)
     await this.readLearning(preview.fingerprint, deckId)
     return { importId: preview.fingerprint, deckId }
@@ -315,13 +316,13 @@ export class FlashcardsRepository {
     // Initialization belongs to an explicit edit, never to the display path.
     await this.readLearning(importId, deckId)
     const archive = await this.readCurrent(importId)
-    if (!archive) throw new Error('Der Datenbestand wurde nicht gefunden.')
+    if (!archive) throw new Error(t('flashcards.errors.dataMissing'))
     if (command.kind === 'import-cards') await verifyImages({ media: command.media })
     return this.transaction(['learning', 'learningCounters', 'safetySnapshots', 'assets'], 'readwrite', (tx, done, fail) => {
       const store = tx.objectStore('learning'), request = store.get([importId, deckId])
       request.onsuccess = () => {
         const current = request.result as LearningDeck | undefined
-        if (!current) { fail(new Error('Bitte den Stapel zuerst laden.')); return }
+        if (!current) { fail(new Error(t('flashcards.errors.loadDeckFirst'))); return }
         const counters = tx.objectStore('learningCounters').get(importId)
         counters.onsuccess = () => {
           const assets = tx.objectStore('assets').index('byImport').getAll(importId)
@@ -366,7 +367,7 @@ export class FlashcardsRepository {
       const store = tx.objectStore('workspaces'), request = store.get([importId, deckId, kind])
       request.onsuccess = () => {
         const version = request.result?.version ?? 0
-        if (expectedVersion !== undefined && expectedVersion !== version) { fail(new Error('Der Entwurf wurde in einem anderen Tab geändert. Bitte den gespeicherten Entwurf laden.')); return }
+        if (expectedVersion !== undefined && expectedVersion !== version) { fail(new Error(t('flashcards.errors.draftOtherTab'))); return }
         try { store.put({ importId, deckId, kind, value, version: version + 1 }); done(version + 1) } catch (cause) { fail(cause) }
       }
     })
@@ -396,7 +397,7 @@ export class FlashcardsRepository {
 
   async importWorkspace(source: string, confirmation: string): Promise<void> {
     const checked = await inspectWorkspace(source)
-    if (!confirmation || confirmation !== checked.digest) throw new Error('Bitte die Gesamtsicherung zuerst prüfen und ausdrücklich bestätigen.')
+    if (!confirmation || confirmation !== checked.digest) throw new Error(t('flashcards.workspace.confirmFirst'))
     return this.transaction([...WORKSPACE_STORES], 'readwrite', (tx, done, fail) => {
       let pending = WORKSPACE_STORES.length
       let failed = false
@@ -404,7 +405,7 @@ export class FlashcardsRepository {
         const request = tx.objectStore(name).count()
         request.onsuccess = () => {
           if (failed) return
-          if (request.result) { failed = true; fail(new Error('Die Wiederherstellung ist nur in einem leeren Karteikartenbereich erlaubt. Bestehende Daten werden niemals ersetzt.')); return }
+          if (request.result) { failed = true; fail(new Error(t('flashcards.workspace.emptyOnly'))); return }
           if (--pending === 0) {
             try { for (const store of WORKSPACE_STORES) for (const row of checked.stores[store]) tx.objectStore(store).add(row); done(undefined) }
             catch (cause) { fail(cause) }
@@ -416,18 +417,18 @@ export class FlashcardsRepository {
 
   async validateCurrent(importId: string): Promise<void> {
     const original = await this.read(importId)
-    if (!original) throw new Error('Das Originalarchiv fehlt.')
+    if (!original) throw new Error(t('flashcards.errors.originalArchiveMissing'))
     const checked = await inspectBackup(original.filename, original.source)
-    if (checked.fingerprint !== original.fingerprint || JSON.stringify(checked.backup) !== JSON.stringify(original.backup)) throw new Error('Das Originalarchiv stimmt nicht mehr mit der unveränderten Quelldatei überein.')
+    if (checked.fingerprint !== original.fingerprint || JSON.stringify(checked.backup) !== JSON.stringify(original.backup)) throw new Error(t('flashcards.errors.originalMismatch'))
     const states = await this.transaction<LearningDeck[]>(['learning'], 'readonly', (tx, done) => {
       const request = tx.objectStore('learning').index('byImport').getAll(importId)
       request.onsuccess = () => done(request.result as LearningDeck[])
     })
     for (const state of states) if (JSON.stringify(state.base) !== JSON.stringify(seedLearning(importId, original.backup, state.deckId).base)) {
-      throw new Error('Eine Arbeitskopie stimmt nicht mit den ursprünglichen Lernständen überein. Es wurde nichts repariert oder zurückgesetzt.')
+      throw new Error(t('flashcards.errors.workingCopyMismatch'))
     }
     const archive = await this.readCurrent(importId)
-    if (!archive) throw new Error('Der Datenbestand fehlt.')
+    if (!archive) throw new Error(t('flashcards.errors.dataSetMissing'))
     const result = validateMobile(archive.backup)
     if (!result.ok) throw new Error(result.problems.join('\n'))
     await verifyImages(archive.backup)

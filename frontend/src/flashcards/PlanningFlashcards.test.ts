@@ -1,9 +1,10 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PlanningFlashcards from './PlanningFlashcards'
 import type { PlanningDeck } from './integration'
+import { resetLanguageForTests } from '../i18n/language'
 
 const state = vi.hoisted(() => ({ decks: [] as PlanningDeck[], error: '', loaded: true }))
 vi.mock('./useFlashcardPlanning', () => ({ useFlashcardPlanning: () => ({ ...state, reload: vi.fn() }) }))
@@ -15,6 +16,8 @@ function render(moduleId?: string) {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PlanningFlashcards, { moduleId })))
 }
 describe('Planning flashcards presentation', () => {
+  beforeEach(() => { resetLanguageForTests('de') })
+  afterEach(() => { resetLanguageForTests('en') })
   it('offers every matching deck and excludes other modules/unlinked decks in block details', () => {
     state.decks = [deck(1, 'm'), deck(2, 'm'), deck(3, null)]
     const html = render('m')

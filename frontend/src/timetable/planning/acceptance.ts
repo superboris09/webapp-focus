@@ -14,6 +14,7 @@ import { readActivityDocument } from '../learning-activity/migration'
 import type { StudySession } from '../sessions/types'
 import type { LearningActivityDocument } from '../learning-activity/types'
 import { buildGoalSnapshot, carryoverAdditions } from '../review/goals'
+import { t } from '../../i18n/translate'
 
 export type AcceptPlanRequest = { preview: PlanPreview; externalEpoch: number }
 export type AcceptanceData = {
@@ -39,7 +40,7 @@ export class LocalAcceptanceDataReader implements AcceptanceDataReader {
     const captured = new Map(keys.map(key => [key, storage.getItem(key)]))
     const readOnly = {
       getItem: (key: string) => captured.get(key) ?? null,
-      setItem: () => { throw new Error('Die Prüfung darf keine Daten schreiben.') },
+      setItem: () => { throw new Error(t('timetable.planning.readOnlyCheck')) },
     }
     const [modules, blocks, planning] = await Promise.all([
       new LocalStorageModuleRepository({ storage: readOnly }).list(),
@@ -56,12 +57,12 @@ export class LocalAcceptanceDataReader implements AcceptanceDataReader {
 /** Only the explicit confirmation workflow calls this function. Proposal editing stays read-only. */
 export async function acceptPreview(repository: LearningBlockRepository, request: AcceptPlanRequest, options: AcceptanceOptions = {}): Promise<PlanAcceptanceResult> {
   const { preview, externalEpoch } = structuredClone(request)
-  if (!isPlanIdentity(preview.planId) || !Number.isSafeInteger(preview.previewRevision) || preview.previewRevision < 0 || !preview.plan.blocks.length) throw new Error('Es liegt kein gültiger Wochenplan zur Übernahme vor.')
+  if (!isPlanIdentity(preview.planId) || !Number.isSafeInteger(preview.previewRevision) || preview.previewRevision < 0 || !preview.plan.blocks.length) throw new Error(t('timetable.planning.noValidPlan'))
   const proposals = preview.plan.blocks.map(block => {
-    if (!isPlanIdentity(block.proposalId)) throw new Error('Ungültige Vorschlags-ID.')
+    if (!isPlanIdentity(block.proposalId)) throw new Error(t('timetable.planning.invalidProposalId'))
     return { proposalBlockId: block.proposalId, input: normalizeBlock(block) }
   }).sort((a, b) => a.proposalBlockId.localeCompare(b.proposalBlockId))
-  if (new Set(proposals.map(proposal => proposal.proposalBlockId)).size !== proposals.length) throw new Error('Doppelte Vorschlags-IDs.')
+  if (new Set(proposals.map(proposal => proposal.proposalBlockId)).size !== proposals.length) throw new Error(t('timetable.planning.duplicateProposalIds'))
   const payload = canonical({ planId: preview.planId, previewRevision: preview.previewRevision, sourceVersion: preview.sourceVersion,
     week: preview.plan.weekStart, rules: preview.input.rules ?? null, proposals })
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload))
@@ -69,32 +70,32 @@ export async function acceptPreview(repository: LearningBlockRepository, request
   // A retry returns the original receipt even if blocks were edited/deleted or time has moved on. It never resurrects them.
   const receipt = await repository.getPlanAcceptance(preview.planId)
   if (receipt) {
-    if (receipt.requestFingerprint !== requestFingerprint) throw new PlanAcceptanceConflictError('Dieser Wochenplan wurde bereits mit anderem Inhalt übernommen.')
+    if (receipt.requestFingerprint !== requestFingerprint) throw new PlanAcceptanceConflictError(t('timetable.planning.acceptedOther'))
     return { blocks: await repository.list(), receipt, alreadyAccepted: true }
   }
-  if (preview.invalidated || preview.externalEpoch !== externalEpoch) throw new PlanAcceptanceConflictError('Die Vorschau ist veraltet. Bitte einen neuen Wochenplan erstellen.')
+  if (preview.invalidated || preview.externalEpoch !== externalEpoch) throw new PlanAcceptanceConflictError(t('timetable.planning.previewOutdated'))
   try {
     const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
     if (current.planning.revision !== preview.planningRevision || planningSourceVersion(current.modules, current.blocks, current.planning, current.activityRevision ?? 0) !== preview.sourceVersion) throw new PlanAcceptanceConflictError()
     const now = options.now ?? (() => new Date().toISOString())
     const acceptedAt = now()
-    if (!isTimestamp(acceptedAt)) throw new Error('Ungültiger Zeitpunkt für die Planübernahme.')
+    if (!isTimestamp(acceptedAt)) throw new Error(t('timetable.planning.invalidAcceptTime'))
     const proposedBlocks = proposals.map(proposal => ({ ...proposal.input, proposalId: proposal.proposalBlockId }))
     const clock = createPlanningClock(current.planning.settings.profile?.timeZone ?? preview.plan.timeZone, acceptedAt)
     const earliestStart = Math.min(...proposedBlocks.map(block => clock.instantRange(block.date, block.startTime, block.endTime).start))
     const verify = () => {
       current.assertUnchanged()
       const instant = now()
-      if (!isTimestamp(instant)) throw new Error('Ungültiger Zeitpunkt für die Planübernahme.')
-      if (previewHasExpired(preview, instant)) throw new PlanAcceptanceConflictError('Ein Vorschlagsblock liegt inzwischen in der Vergangenheit oder der Planungstag hat gewechselt. Bitte neu planen.')
+      if (!isTimestamp(instant)) throw new Error(t('timetable.planning.invalidAcceptTime'))
+      if (previewHasExpired(preview, instant)) throw new PlanAcceptanceConflictError(t('timetable.planning.expiredAccept'))
       const input = { weekOf: preview.plan.weekStart, planningInstant: instant, modules: current.modules,
         existingBlocks: current.blocks, sessions: current.sessions ?? [], settings: current.planning.settings, rules: preview.input.rules,
         weeklyGoalAdditions: carryoverAdditions(current.activity?.carryoverReceipts, preview.plan.weekStart) }
       const issues = validatePlan(input, proposedBlocks)
-      if (issues.length) throw new Error(`Der Wochenplan kann nicht übernommen werden: ${[...new Set(issues.map(issue => issue.message))].join(' ')}`)
+      if (issues.length) throw new Error(t('timetable.planning.cannotAccept', { issues: [...new Set(issues.map(issue => issue.message))].join(' ') }))
       current.assertUnchanged()
       const finalInstant = now()
-      if (!isTimestamp(finalInstant) || Date.parse(finalInstant) > earliestStart) throw new PlanAcceptanceConflictError('Ein Vorschlagsblock hat inzwischen begonnen. Bitte neu planen.')
+      if (!isTimestamp(finalInstant) || Date.parse(finalInstant) > earliestStart) throw new PlanAcceptanceConflictError(t('timetable.planning.startedAccept'))
     }
     verify()
     const goalSnapshot = current.activity ? buildGoalSnapshot({ weekOf: preview.plan.weekStart, planningInstant: acceptedAt, modules: current.modules,

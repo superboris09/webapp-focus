@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { createPlanningClock } from './clock'
 import { contains } from './intervals'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 afterEach(() => vi.unstubAllEnvs())
 describe('Expliziter Planungszeitpunkt und Profilzeitzone', () => {

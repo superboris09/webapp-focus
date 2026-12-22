@@ -1,3 +1,4 @@
+import { t } from '../../i18n/translate'
 import { INSIGHTS_CONFIG, type InsightsConfig } from './config'
 import { addDays, daysBetween, eachDate } from './dates'
 import type {
@@ -81,8 +82,8 @@ export function verdictFor(
 }
 
 function aboutHours(hours: number) {
-  if (!Number.isFinite(hours)) return 'the exam day'
-  return `about ${Math.round(hours)} h`
+  if (!Number.isFinite(hours)) return t('performance.theExamDay')
+  return t('performance.aboutHours', { count: Math.round(hours) })
 }
 
 function reason(code: ReasonCode, message: string, values?: Record<string, number>): Reason {
@@ -104,8 +105,8 @@ function collectReasons(
       reason(
         'INFEASIBLE_DAILY_LOAD',
         load === null
-          ? 'The exam is today and some hours are still open. Postponing is a valid plan.'
-          : `This plan would need ${aboutHours(plan.hoursPerDayNeeded)} a day. Postponing is a valid plan.`,
+          ? t('performance.infeasibleToday')
+          : t('performance.infeasibleLoad', { hours: aboutHours(plan.hoursPerDayNeeded) }),
         { hoursPerDay: plan.hoursPerDayNeeded },
       ),
     )
@@ -114,7 +115,7 @@ function collectReasons(
     reasons.push(
       reason(
         'PACE_BELOW_TARGET',
-        `The pace sits under the line for Likely. The projection reaches ${Math.round(plan.paceRatio * 100)}% of the hours this module usually needs.`,
+        t('performance.paceBelow', { percent: Math.round(plan.paceRatio * 100) }),
         { paceRatio: plan.paceRatio },
       ),
     )
@@ -123,7 +124,7 @@ function collectReasons(
     reasons.push(
       reason(
         'ON_TRACK',
-        `At this pace: ${aboutHours(plan.projectedHours)} by exam day. That covers ${aboutHours(plan.requiredHours)}, which is what this module usually needs.`,
+        t('performance.onTrack', { projected: aboutHours(plan.projectedHours), required: aboutHours(plan.requiredHours) }),
         { projected: plan.projectedHours, required: plan.requiredHours },
       ),
     )
@@ -131,28 +132,28 @@ function collectReasons(
     reasons.push(
       reason(
         'BEHIND_PACE',
-        `At this pace: ${aboutHours(plan.projectedHours)} by exam day. The plan needs ${aboutHours(plan.requiredHours)}.`,
+        t('performance.behindPace', { projected: aboutHours(plan.projectedHours), required: aboutHours(plan.requiredHours) }),
         { projected: plan.projectedHours, required: plan.requiredHours },
       ),
     )
   }
   if (coverage < cfg.COVERAGE_LOW) {
-    reasons.push(reason('LOW_COVERAGE', 'A smaller share of the chapters is covered so far.', { coverage }))
+    reasons.push(reason('LOW_COVERAGE', t('performance.lowCoverage'), { coverage }))
   } else if (coverage >= cfg.COVERAGE_STRONG) {
-    reasons.push(reason('STRONG_COVERAGE', 'Most of the chapters are covered.', { coverage }))
+    reasons.push(reason('STRONG_COVERAGE', t('performance.strongCoverage'), { coverage }))
   }
   if (quizAccuracy === null) {
-    reasons.push(reason('NO_QUIZ_DATA', 'Quiz results are not in this estimate yet.'))
+    reasons.push(reason('NO_QUIZ_DATA', t('performance.noQuiz')))
   } else if (quizAccuracy < cfg.ACCURACY_LOW) {
-    reasons.push(reason('LOW_ACCURACY', 'Quiz answers are still uneven. More practice can lift them.', { accuracy: quizAccuracy }))
+    reasons.push(reason('LOW_ACCURACY', t('performance.lowAccuracy'), { accuracy: quizAccuracy }))
   } else if (quizAccuracy >= cfg.ACCURACY_STRONG) {
-    reasons.push(reason('STRONG_ACCURACY', 'Quiz answers are landing well.', { accuracy: quizAccuracy }))
+    reasons.push(reason('STRONG_ACCURACY', t('performance.strongAccuracy'), { accuracy: quizAccuracy }))
   }
   if (input.ects >= cfg.HEAVY_MODULE_ECTS) {
-    reasons.push(reason('HEAVY_MODULE', 'This module carries a large credit load.', { ects: input.ects }))
+    reasons.push(reason('HEAVY_MODULE', t('performance.heavyModule'), { ects: input.ects }))
   }
-  if (input.priority === 'high') reasons.push(reason('HIGH_PRIORITY', 'You marked this exam as high priority.'))
-  if (input.priority === 'low') reasons.push(reason('LOW_PRIORITY', 'You marked this exam as low priority.'))
+  if (input.priority === 'high') reasons.push(reason('HIGH_PRIORITY', t('performance.highPriority')))
+  if (input.priority === 'low') reasons.push(reason('LOW_PRIORITY', t('performance.lowPriority')))
   return reasons.slice(0, cfg.MAX_REASONS)
 }
 
@@ -165,7 +166,7 @@ export function writeExamThisTerm(input: ExamInput, cfg: InsightsConfig = INSIGH
     return {
       score: 0,
       verdict: 'postpone',
-      reasons: [reason('EXAM_PASSED', 'This exam date has passed.')],
+      reasons: [reason('EXAM_PASSED', t('performance.examPassed'))],
       requiredHours: plan.requiredHours,
       projectedHours: input.hoursStudied,
       paceRatio: plan.requiredHours === 0 ? 0 : input.hoursStudied / plan.requiredHours,
@@ -336,7 +337,13 @@ export function projectHours(
 }
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
-  likely: 'Likely',
-  possible: 'Possible',
-  postpone: 'Consider postponing',
+  get likely() {
+    return t('performance.verdictLikely')
+  },
+  get possible() {
+    return t('performance.verdictPossible')
+  },
+  get postpone() {
+    return t('performance.verdictPostpone')
+  },
 }

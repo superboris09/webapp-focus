@@ -1,11 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
+import { useI18n } from '../../i18n'
+import { t as translate } from '../../i18n/translate'
 import { usePrefersReducedMotion } from '../../public/usePrefersReducedMotion'
 import { useTheme } from '../../public/useTheme'
 import SiteFooter from '../../shell/SiteFooter'
 import SiteHeader from '../../shell/SiteHeader'
-import { EXPLANATION, INSIGHTS_CONFIG } from '../domain/config'
+import { INSIGHTS_CONFIG } from '../domain/config'
 import { VERDICT_LABEL } from '../domain/examRecommendation'
 import { mondayOf } from '../domain/dates'
 import { pickNextAction } from '../domain/nextAction'
@@ -74,6 +76,7 @@ function localISODate() {
 }
 
 export default function PerformancePage() {
+  const { t } = useI18n()
   const reduced = usePrefersReducedMotion()
   const { theme } = useTheme()
   const [clockToday] = useState(localISODate)
@@ -103,20 +106,20 @@ export default function PerformancePage() {
   return (
     <>
       <a className="skip-link" href="#next-action">
-        Skip to next action
+        {t('performance.skip')}
       </a>
       <SiteHeader />
       <main className="performance-page" style={paletteStyle(palette)}>
         <div className="performance-wrap">
-          <nav className="performance-nav" aria-label="Performance sections">
-            <a href="#glance">Glance</a>
-            <a href="#study">Study</a>
-            <a href="#credits">Credits</a>
-            <a href="#exams">Exams</a>
+          <nav className="performance-nav" aria-label={t('performance.sections')}>
+            <a href="#glance">{t('performance.glance')}</a>
+            <a href="#study">{t('performance.study')}</a>
+            <a href="#credits">{t('performance.credits')}</a>
+            <a href="#exams">{t('performance.exams')}</a>
             {/* Health returns later as its own feature. Keep the section code below. */}
           </nav>
           <div className="title-row">
-            <h1>Performance</h1>
+            <h1>{t('performance.title')}</h1>
           </div>
           {snapshot ? (
             <Loaded snapshot={snapshot} today={clockToday} reduced={reduced} dark={theme === 'dark'} />
@@ -154,6 +157,7 @@ function Loaded({
   reduced: boolean
   dark: boolean
 }) {
+  const { t } = useI18n()
   const glance = buildGlance(snapshot, today)
   const pomodoro = pomodoroThisWeek(snapshot, today)
   const action = pickNextAction(snapshot, today)
@@ -161,15 +165,16 @@ function Loaded({
   return (
     <>
       <section id="glance" className="performance-section" aria-labelledby="glance-title">
-        <h2 id="glance-title">Today at a glance</h2>
-        <p className="section-lead">Four numbers for this week, then one next step.</p>
+        <h2 id="glance-title">{t('performance.glanceTitle')}</h2>
+        <p className="section-lead">{t('performance.glanceLead')}</p>
         <div className="glance-grid">
-          <Tile label="Study time this week" value={formatDuration(glance.focusMinutes)} sentence={glance.focusSentence} />
+          <Tile label={t('performance.studyTimeWeek')} value={formatDuration(glance.focusMinutes)} sentence={glance.focusSentence} />
           <Tile
-            label="Focus sessions"
+            label={t('performance.focusSessions')}
             value={String(glance.sessions)}
-            unit="sessions"
+            unit={t('performance.sessionsUnit')}
             sentence={checkInSentence(
+              t,
               glance.sessionsSentence,
               (snapshot.checkIns ?? []).filter((item) => item.date >= mondayOf(today) && item.date <= today).length,
               (snapshot.checkIns ?? []).filter(
@@ -177,33 +182,33 @@ function Loaded({
               ).length,
             )}
           />
-          <Tile label="Chapters read" value={String(glance.chaptersDone)} unit="done" sentence={glance.chaptersSentence} />
+          <Tile label={t('performance.chaptersRead')} value={String(glance.chaptersDone)} unit={t('performance.doneUnit')} sentence={glance.chaptersSentence} />
           <Tile
-            label="Next exam"
+            label={t('performance.nextExam')}
             value={String(glance.nextExamDays)}
-            unit="days"
+            unit={t('performance.daysUnit')}
             sentence={glance.nextExamSentence}
           />
         </div>
         <article className="next-action" id="next-action" tabIndex={-1}>
-          <h3 className="card-label">Next action</h3>
+          <h3 className="card-label">{t('performance.nextAction')}</h3>
           <p>{action.message}</p>
           <Link className="button button-solid" to="/timer">
-            Start {action.minutes} min
+            {t('performance.startMin', { count: action.minutes })}
           </Link>
         </article>
         <a className="section-link" href="#study">
-          See details
+          {t('performance.seeDetails')}
         </a>
       </section>
 
       <section id="study" className="performance-section" aria-labelledby="study-title">
-        <h2 id="study-title">Study</h2>
+        <h2 id="study-title">{t('performance.study')}</h2>
         <p className="section-lead">{glance.lightWeekSentence}</p>
         <div className="card-grid">
           <MetricCard
             cardId="study-time"
-            label="Study time"
+            label={t('performance.studyTime')}
             value={formatDuration(glance.focusMinutes)}
             sentence={glance.focusSentence}
             kinds={['donut', 'bar', 'line']}
@@ -211,7 +216,7 @@ function Loaded({
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Hours add Pomodoro focus time, notes reading time, and confirmed timetable minutes. The goal line is the weekly timetable goal when one is stored."
+            details={t('performance.studyDetails')}
             build={(period, compare) => {
               const summary = studyPeriodSummary(snapshot, today, period)
               return {
@@ -224,16 +229,16 @@ function Loaded({
           />
           <MetricCard
             cardId="sessions"
-            label="Pomodoro focus"
+            label={t('performance.pomodoroFocus')}
             value={String(pomodoro.total)}
-            unit="sessions"
+            unit={t('performance.sessionsUnit')}
             sentence={pomodoro.sentence}
             kinds={['bar', 'line']}
             defaultKind="bar"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Finished sessions are the solid part of the bar. Sessions that ended early are the hatched part. Focus minutes include the time from both. Ended-early sessions do not change the exam estimate. Every start counts as showing up."
+            details={t('performance.pomodoroDetails')}
             build={(period) => {
               const focus = pomodoroPeriod(snapshot, today, period)
               return {
@@ -241,55 +246,55 @@ function Loaded({
                 slices: [],
                 stacks: sessionStacks(snapshot, today, period),
                 value: String(focus.total),
-                unit: 'sessions',
+                unit: t('performance.sessionsUnit'),
                 sentence: focus.sentence,
-                actualLabel: 'Finished',
-                goalLabel: 'Goal',
+                actualLabel: t('performance.finished'),
+                goalLabel: t('performance.goal'),
                 previousLabel: previousCompareLabel(period),
               }
             }}
           />
           <MetricCard
             cardId="chapters"
-            label="Chapters read"
+            label={t('performance.chaptersRead')}
             value={String(glance.chaptersDone)}
-            unit="done"
+            unit={t('performance.doneUnit')}
             sentence={glance.chaptersSentence}
             kinds={['donut', 'bar']}
             defaultKind="donut"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details="Chapter status is the current picture. Day, week, and term show the same snapshot."
-            build={() => chapterBundle(snapshot)}
+            details={t('performance.chaptersDetails')}
+            build={() => chapterBundle(snapshot, t)}
           />
           <MetricCard
             cardId="quiz"
-            label="Quiz accuracy"
+            label={t('performance.quizAccuracy')}
             value={quizHeadline(snapshot)}
             unit="%"
             sentence={
               snapshot.dailyQuiz.length === 0
-                ? '0% so far. Quiz answers will show here when that feature is in the app.'
-                : 'Quiz accuracy uses answers from this term. A topic needs answers before it appears.'
+                ? t('performance.quizEmpty')
+                : t('performance.quizLead')
             }
             kinds={['line', 'bar']}
             defaultKind="line"
             defaultPeriod="term"
             reduced={reduced}
             palette={palette}
-            details={`Accuracy is correct answers divided by answers in the period. Fewer than ${INSIGHTS_CONFIG.QUIZ_MIN_QUESTIONS} answers are left out of the exam estimate.`}
+            details={t('performance.quizDetails', { count: INSIGHTS_CONFIG.QUIZ_MIN_QUESTIONS })}
             build={(period) => {
               const percent = quizPeriodPercent(snapshot, today, period)
-              const when = period === 'day' ? 'today' : period === 'week' ? 'this week' : 'this term'
+              const when = period === 'day' ? t('performance.whenToday') : period === 'week' ? t('performance.whenWeek') : t('performance.whenTerm')
               return {
-                ...quizBundle(snapshot, today, period),
+                ...quizBundle(snapshot, today, period, t),
                 value: percent == null ? '—' : String(percent),
                 unit: '%',
                 sentence:
                   percent == null
-                    ? `No quiz answers ${when} yet.`
-                    : `Quiz accuracy so far ${when}.`,
+                    ? t('performance.quizNone', { when })
+                    : t('performance.quizSoFar', { when }),
               }
             }}
           />
@@ -304,11 +309,16 @@ function Loaded({
   )
 }
 
-function checkInSentence(sentence: string, count: number, linked = 0) {
-  const base = count <= 0 ? `${sentence} 0 check-ins.` : count === 1 ? `${sentence} 1 check-in.` : `${sentence} ${count} check-ins.`
+function checkInSentence(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  sentence: string,
+  count: number,
+  linked = 0,
+) {
+  const base = count <= 0 ? `${sentence} ${t('performance.checkInsZero')}` : `${sentence} ${t('performance.checkIns', { count })}`
   if (linked <= 0) return base
-  if (linked === 1) return `${base} 1 is linked to a subject.`
-  return `${base} ${linked} are linked to a subject.`
+  if (linked === 1) return `${base} ${t('performance.linkedOne')}`
+  return `${base} ${t('performance.linkedMany', { count: linked })}`
 }
 
 function Tile({ label, value, unit, sentence }: { label: string; value: string; unit?: string; sentence: string }) {
@@ -361,12 +371,12 @@ function studyBundle(snapshot: InsightsSnapshot, today: string, period: Period, 
   if (compare === 'goal') {
     const actual = sumHours(snapshot, range.start, range.end)
     slices = [
-      { label: 'Actual', value: actual },
-      { label: 'Goal', value: periodGoalHours(snapshot, today, period) },
+      { label: translate('performance.actual'), value: actual },
+      { label: translate('performance.goal'), value: periodGoalHours(snapshot, today, period) },
     ]
   } else if (compare === 'previous' && range.previousStart && range.previousEnd) {
     slices = [
-      { label: 'This period', value: sumHours(snapshot, range.start, range.end) },
+      { label: translate('performance.thisPeriod'), value: sumHours(snapshot, range.start, range.end) },
       { label: previousLabel, value: sumHours(snapshot, range.previousStart, range.previousEnd) },
     ]
   }
@@ -374,8 +384,8 @@ function studyBundle(snapshot: InsightsSnapshot, today: string, period: Period, 
     points: toPoints(studyPoints(snapshot, today, period)),
     slices,
     unit: 'h',
-    actualLabel: 'Actual',
-    goalLabel: 'Goal',
+    actualLabel: translate('performance.actual'),
+    goalLabel: translate('performance.goal'),
     previousLabel,
   }
 }
@@ -388,15 +398,15 @@ function sumHours(snapshot: InsightsSnapshot, start: string, end: string) {
   )
 }
 
-function chapterBundle(snapshot: InsightsSnapshot): Bundle {
+function chapterBundle(snapshot: InsightsSnapshot, t: (key: string) => string): Bundle {
   const slices = chapterSlices(snapshot)
   return {
     points: slices.map((slice) => ({ label: slice.label, actual: slice.value, goal: null, previous: null })),
     slices,
     unit: '',
-    actualLabel: 'Chapters',
-    goalLabel: 'Goal',
-    previousLabel: 'Earlier',
+    actualLabel: t('performance.chapters'),
+    goalLabel: t('performance.goal'),
+    previousLabel: t('performance.earlier'),
   }
 }
 
@@ -411,7 +421,7 @@ function quizHeadline(snapshot: InsightsSnapshot) {
   return String(Math.round((correct / answered) * 100))
 }
 
-function quizBundle(snapshot: InsightsSnapshot, today: string, period: Period): Bundle {
+function quizBundle(snapshot: InsightsSnapshot, today: string, period: Period, t: (key: string) => string): Bundle {
   const series = quizSeries(snapshot, today, period)
   return {
     points: [],
@@ -424,8 +434,8 @@ function quizBundle(snapshot: InsightsSnapshot, today: string, period: Period): 
       previous: topic.points.map((point) => point.previous),
     })),
     unit: '%',
-    actualLabel: 'Accuracy',
-    goalLabel: 'Goal',
+    actualLabel: t('performance.accuracy'),
+    goalLabel: t('performance.goal'),
     previousLabel: previousCompareLabel(period),
   }
 }
@@ -461,6 +471,7 @@ function MetricCard({
   build: (period: Period, compare: CompareMode) => Bundle
   extra?: ReactNode
 }) {
+  const { t } = useI18n()
   const reactId = useId()
   const panelId = `${cardId}-panel`
   const labelId = `${cardId}-label`
@@ -475,10 +486,10 @@ function MetricCard({
   const bundle = build(period, compare)
   const legend = bundle.stacks
     ? [
-        { label: 'Finished', swatch: 'solid' },
-        { label: 'Ended early', swatch: 'hatch' },
+        { label: t('performance.finished'), swatch: 'solid' },
+        { label: t('performance.endedEarly'), swatch: 'hatch' },
         ...(compare === 'previous' ? [{ label: bundle.previousLabel, swatch: 'dotted' }] : []),
-        ...(compare === 'goal' ? [{ label: 'No goal is set for this metric', swatch: 'dashed' }] : []),
+        ...(compare === 'goal' ? [{ label: t('performance.noGoalMetric'), swatch: 'dashed' }] : []),
       ]
     : legendFor({
     kind: safeKind,
@@ -508,8 +519,8 @@ function MetricCard({
         {kinds.length > 1 ? (
           <div className="tabs-type">
             <Tabs
-              label={`Chart type for ${label}`}
-              tabs={kinds.map((item) => ({ id: item, label: chartLabel(item) }))}
+              label={t('performance.chartTypeFor', { label })}
+              tabs={kinds.map((item) => ({ id: item, label: chartLabel(item, t) }))}
               value={safeKind}
               onChange={(next) => setKind(next as ChartKind)}
               panelId={panelId}
@@ -518,18 +529,18 @@ function MetricCard({
         ) : null}
         <div className="tabs-period">
           <Tabs
-            label={`Period for ${label}`}
-            tabs={PERIODS.map((item) => ({ id: item, label: periodLabel(item) }))}
+            label={t('performance.periodFor', { label })}
+            tabs={PERIODS.map((item) => ({ id: item, label: periodLabel(item, t) }))}
             value={period}
             onChange={(next) => setPeriod(next as Period)}
             panelId={panelId}
           />
         </div>
         <label className="compare-label">
-          Compare
-          <select aria-label={`Compare for ${label}`} value={compare} onChange={(event) => setCompare(event.target.value as CompareMode)}>
-            <option value="none">None</option>
-            <option value="goal">Goal vs actual</option>
+          {t('performance.compare')}
+          <select aria-label={t('performance.compareFor', { label })} value={compare} onChange={(event) => setCompare(event.target.value as CompareMode)}>
+            <option value="none">{t('performance.none')}</option>
+            <option value="goal">{t('performance.goalVsActual')}</option>
             <option value="previous">{previousCompareLabel(period)}</option>
           </select>
         </label>
@@ -561,7 +572,7 @@ function MetricCard({
         </div>
         <figcaption className="sr-only">
           {bundle.stacks
-            ? `${bundle.sentence ?? sentence} Finished sessions are the solid bar. Sessions that ended early are the hatched bar.`
+            ? `${bundle.sentence ?? sentence} ${t('performance.captionStacks')}`
             : (summary ?? bundle.sentence ?? sentence)}
         </figcaption>
       </figure>
@@ -576,10 +587,10 @@ function MetricCard({
       {extra}
       <div className="card-footer">
         <button type="button" className="quiet-button" aria-expanded={tableOpen} onClick={() => setTableOpen((open) => !open)}>
-          View as table
+          {t('performance.viewTable')}
         </button>
         <button type="button" className="quiet-button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
-          Details
+          {t('performance.details')}
         </button>
       </div>
       {tableOpen ? <DataTable bundle={bundle} kind={safeKind} compare={compare} /> : null}
@@ -589,19 +600,20 @@ function MetricCard({
 }
 
 function DataTable({ bundle, kind, compare }: { bundle: Bundle; kind: ChartKind; compare: CompareMode }) {
+  const { t } = useI18n()
   if (bundle.stacks) {
     return (
       <div className="table-scroll">
         <table className="insight-table">
-          <caption className="sr-only">Sessions finished and sessions that ended early.</caption>
+          <caption className="sr-only">{t('performance.tableSessions')}</caption>
           <thead>
             <tr>
-              <th>Period</th>
-              <th>Finished</th>
-              <th>Ended early</th>
-              <th>Total</th>
-              {compare === 'previous' ? <th>Finished, earlier period</th> : null}
-              {compare === 'previous' ? <th>Ended early, earlier period</th> : null}
+              <th>{t('performance.period')}</th>
+              <th>{t('performance.finished')}</th>
+              <th>{t('performance.endedEarly')}</th>
+              <th>{t('performance.total')}</th>
+              {compare === 'previous' ? <th>{t('performance.finishedEarlier')}</th> : null}
+              {compare === 'previous' ? <th>{t('performance.endedEarlyEarlier')}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -624,11 +636,11 @@ function DataTable({ bundle, kind, compare }: { bundle: Bundle; kind: ChartKind;
     return (
       <div className="table-scroll">
         <table className="insight-table">
-          <caption className="sr-only">Chart figures</caption>
+          <caption className="sr-only">{t('performance.chartFigures')}</caption>
           <thead>
             <tr>
-              <th>Part</th>
-              <th>Value</th>
+              <th>{t('performance.part')}</th>
+              <th>{t('performance.value')}</th>
             </tr>
           </thead>
           <tbody>
@@ -647,10 +659,10 @@ function DataTable({ bundle, kind, compare }: { bundle: Bundle; kind: ChartKind;
     return (
       <div className="table-scroll">
         <table className="insight-table">
-          <caption className="sr-only">Chart figures</caption>
+          <caption className="sr-only">{t('performance.chartFigures')}</caption>
           <thead>
             <tr>
-              <th>Period</th>
+              <th>{t('performance.period')}</th>
               {bundle.topics.map((topic) => (
                 <th key={topic.name}>{topic.name}</th>
               ))}
@@ -673,10 +685,10 @@ function DataTable({ bundle, kind, compare }: { bundle: Bundle; kind: ChartKind;
   return (
     <div className="table-scroll">
       <table className="insight-table">
-        <caption className="sr-only">Chart figures</caption>
+        <caption className="sr-only">{t('performance.chartFigures')}</caption>
         <thead>
           <tr>
-            <th>Period</th>
+            <th>{t('performance.period')}</th>
             <th>{bundle.actualLabel}</th>
             {compare === 'goal' ? <th>{bundle.goalLabel}</th> : null}
             {compare === 'previous' ? <th>{bundle.previousLabel}</th> : null}
@@ -708,25 +720,26 @@ function CreditsSection({
   reduced: boolean
   palette: ReturnType<typeof seriesPalette>
 }) {
+  const { t } = useI18n()
   const credits = creditModel(snapshot)
   const weekly = weeklyNeedModel(snapshot, today)
   return (
     <section id="credits" className="performance-section" aria-labelledby="credits-title">
-      <h2 id="credits-title">Credits and modules</h2>
+      <h2 id="credits-title">{t('performance.creditsTitle')}</h2>
       <p className="section-lead">{credits.sentence}</p>
       <div className="card-grid">
         <MetricCard
           cardId="credits"
-          label="ECTS earned"
+          label={t('performance.ectsEarned')}
           value={String(credits.earned)}
-          unit={`of ${credits.target}`}
+          unit={t('performance.ofTarget', { count: credits.target })}
           sentence={credits.sentence}
           kinds={['donut', 'bar']}
           defaultKind="donut"
           defaultPeriod="term"
           reduced={reduced}
           palette={palette}
-          details="Earned credits are modules marked done. In progress and planned credits are still ahead."
+          details={t('performance.creditsDetails')}
           build={() => ({
             points: credits.modules.map((module) => ({
               label: module.name,
@@ -736,16 +749,16 @@ function CreditsSection({
             })),
             slices: credits.slices,
             unit: '',
-            actualLabel: 'ECTS',
-            goalLabel: 'Goal',
-            previousLabel: 'Earlier',
+            actualLabel: t('performance.ects'),
+            goalLabel: t('performance.goal'),
+            previousLabel: t('performance.earlier'),
           })}
           extra={
             <ul className="module-list">
               {credits.modules.map((module) => (
                 <li key={module.id}>
                   <span>
-                    {module.name} · {module.ects} ECTS
+                    {module.name} · {module.ects} {t('performance.ects')}
                   </span>
                   <span>{module.statusLabel}</span>
                 </li>
@@ -755,7 +768,7 @@ function CreditsSection({
         />
         <MetricCard
           cardId="weekly-hours"
-          label="Weekly hours needed"
+          label={t('performance.weeklyHours')}
           value={weekly.headline}
           unit={weekly.unit}
           sentence={weekly.sentence}
@@ -764,7 +777,7 @@ function CreditsSection({
           defaultPeriod="week"
           reduced={reduced}
           palette={palette}
-          details="Weekly hours are the remaining hours divided by the weeks left. The same helper feeds the exam score, so these numbers match."
+          details={t('performance.weeklyDetails')}
           build={(_period, compare) => ({
             points: weekly.rows.map((row) => ({
               label: row.name,
@@ -774,9 +787,9 @@ function CreditsSection({
             })),
             slices: weekly.rows.map((row) => ({ label: row.name, value: Number.isFinite(row.perWeek) ? row.perWeek : 0 })),
             unit: 'h',
-            actualLabel: compare === 'none' ? 'Hours needed' : 'Studied this week',
-            goalLabel: 'Hours needed',
-            previousLabel: 'Last week',
+            actualLabel: compare === 'none' ? t('performance.hoursNeeded') : t('performance.studiedThisWeek'),
+            goalLabel: t('performance.hoursNeeded'),
+            previousLabel: t('performance.lastWeek'),
           })}
           extra={
             <ul className="need-list">
@@ -804,6 +817,7 @@ function ExamSection({
   reduced: boolean
   palette: ReturnType<typeof seriesPalette>
 }) {
+  const { t } = useI18n()
   const exams = examModels(snapshot, today)
   const [moduleId, setModuleId] = useStoredChoice(
     'focus-performance:exam-module',
@@ -821,9 +835,9 @@ function ExamSection({
 
   return (
     <section id="exams" className="performance-section" aria-labelledby="exams-title">
-      <h2 id="exams-title">Exams this term</h2>
-      <p className="section-lead">Chance of being ready is an estimate, not a grade.</p>
-      {exams.length === 0 ? <p className="section-lead">No exam is scheduled this term.</p> : null}
+      <h2 id="exams-title">{t('performance.examsTitle')}</h2>
+      <p className="section-lead">{t('performance.examsLead')}</p>
+      {exams.length === 0 ? <p className="section-lead">{t('performance.noExam')}</p> : null}
       <ul className="exam-list">
         {exams.map((exam) => (
           <li key={exam.moduleId} className="exam-row">
@@ -831,19 +845,19 @@ function ExamSection({
               <div>
                 <h3>{exam.name}</h3>
                 <p>
-                  {exam.dateLabel} · {exam.recommendation.daysLeft === 0 ? 'today' : `${exam.recommendation.daysLeft} days left`}
+                  {exam.dateLabel} · {exam.recommendation.daysLeft === 0 ? t('performance.today') : t('performance.daysLeft', { count: exam.recommendation.daysLeft })}
                 </p>
               </div>
               <div className="exam-status">
                 <VerdictChip verdict={exam.recommendation.verdict} />
                 <p className="estimate-line">
-                  <span className="sr-only">Chance of being ready, </span>
-                  <span className="estimate-score">{exam.recommendation.score}%</span> (estimate)
+                  <span className="sr-only">{t('performance.chanceReady')}</span>
+                  <span className="estimate-score">{exam.recommendation.score}%</span> {t('performance.estimate')}
                 </p>
               </div>
             </div>
             {exam.recommendation.verdict === 'postpone' ? (
-              <p>Postponing is a valid plan. Here's what would change.</p>
+              <p>{t('performance.postponePlan')}</p>
             ) : null}
             <ul className="need-list">
               {exam.recommendation.reasons.map((reason) => (
@@ -857,11 +871,11 @@ function ExamSection({
         <article className="insight-card" aria-labelledby="projection-label" style={{ marginTop: '1rem' }}>
           <div className="exam-chart-head">
             <h3 className="card-label" id="projection-label">
-              Readiness projection
+              {t('performance.projection')}
             </h3>
             <label className="compare-label">
-              Module
-              <select aria-label="Exam chart" value={selected.moduleId} onChange={(event) => setModuleId(event.target.value)}>
+              {t('performance.module')}
+              <select aria-label={t('performance.examChart')} value={selected.moduleId} onChange={(event) => setModuleId(event.target.value)}>
                 {exams.map((exam) => (
                   <option key={exam.moduleId} value={exam.moduleId}>
                     {exam.name}
@@ -871,23 +885,23 @@ function ExamSection({
             </label>
           </div>
           <p className="insight-sentence" id="projection-sentence">
-            Solid line is readiness so far. Dotted line is the projection, an estimate. The shaded band is the slower and faster recent pace.
+            {t('performance.projectionLead')}
           </p>
           <div className="insight-controls">
             <div className="tabs-period">
               <Tabs
-                label="Period for readiness"
-                tabs={PERIODS.map((item) => ({ id: item, label: periodLabel(item) }))}
+                label={t('performance.periodReadiness')}
+                tabs={PERIODS.map((item) => ({ id: item, label: periodLabel(item, t) }))}
                 value={period}
                 onChange={(next) => setPeriod(next as Period)}
                 panelId={panelId}
               />
             </div>
             <label className="compare-label">
-              Compare
-              <select aria-label="Compare for readiness" value={compare} onChange={(event) => setCompare(event.target.value as CompareMode)}>
-                <option value="none">None</option>
-                <option value="goal">Goal vs actual</option>
+              {t('performance.compare')}
+              <select aria-label={t('performance.compareReadiness')} value={compare} onChange={(event) => setCompare(event.target.value as CompareMode)}>
+                <option value="none">{t('performance.none')}</option>
+                <option value="goal">{t('performance.goalVsActual')}</option>
                 <option value="previous">{previousCompareLabel(period)}</option>
               </select>
             </label>
@@ -901,35 +915,35 @@ function ExamSection({
           </figure>
           <ul className="chart-legend">
             <li>
-              <span className="swatch swatch-solid" aria-hidden="true" /> Actual
+              <span className="swatch swatch-solid" aria-hidden="true" /> {t('performance.actual')}
             </li>
             <li>
-              <span className="swatch swatch-dotted" aria-hidden="true" /> Projection (estimate)
+              <span className="swatch swatch-dotted" aria-hidden="true" /> {t('performance.projectionEstimate')}
             </li>
             <li>
-              <span className="swatch swatch-hatch" aria-hidden="true" /> Uncertainty band (estimate)
+              <span className="swatch swatch-hatch" aria-hidden="true" /> {t('performance.uncertainty')}
             </li>
             {compare === 'goal' ? (
               <li>
-                <span className="swatch swatch-dashed" aria-hidden="true" /> Plan
+                <span className="swatch swatch-dashed" aria-hidden="true" /> {t('performance.plan')}
               </li>
             ) : null}
             {compare === 'previous' ? (
               <li>
-                <span className="swatch swatch-dashed" aria-hidden="true" /> No earlier term in this sample
+                <span className="swatch swatch-dashed" aria-hidden="true" /> {t('performance.noEarlierTerm')}
               </li>
             ) : null}
           </ul>
           <div className="card-footer">
             <button type="button" className="quiet-button" aria-expanded={tableOpen} onClick={() => setTableOpen((open) => !open)}>
-              View as table
+              {t('performance.viewTable')}
             </button>
             <button type="button" className="quiet-button" aria-expanded={howOpen} onClick={() => setHowOpen((open) => !open)}>
-              How is this calculated?
+              {t('performance.howCalculated')}
             </button>
           </div>
           {tableOpen ? <ExamTable rows={rows} /> : null}
-          {howOpen ? <p className="detail-copy">{EXPLANATION}</p> : null}
+          {howOpen ? <p className="detail-copy">{t('performance.explanation')}</p> : null}
         </article>
       ) : null}
     </section>
@@ -962,23 +976,24 @@ function percentCell(value: number | null) {
 }
 
 function ExamTable({ rows }: { rows: ExamPoint[] }) {
+  const { t } = useI18n()
   return (
     <div className="table-scroll">
       <table className="insight-table">
-        <caption className="sr-only">Readiness in hours and percent. Projection columns are estimates.</caption>
+        <caption className="sr-only">{t('performance.examTableCaption')}</caption>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Actual hours</th>
-            <th>Actual %</th>
-            <th>Projected hours (estimate)</th>
-            <th>Projected % (estimate)</th>
-            <th>Low hours (estimate)</th>
-            <th>Low % (estimate)</th>
-            <th>High hours (estimate)</th>
-            <th>High % (estimate)</th>
-            <th>Plan hours</th>
-            <th>Plan %</th>
+            <th>{t('performance.date')}</th>
+            <th>{t('performance.actualHours')}</th>
+            <th>{t('performance.actualPercent')}</th>
+            <th>{t('performance.projectedHours')}</th>
+            <th>{t('performance.projectedPercent')}</th>
+            <th>{t('performance.lowHours')}</th>
+            <th>{t('performance.lowPercent')}</th>
+            <th>{t('performance.highHours')}</th>
+            <th>{t('performance.highPercent')}</th>
+            <th>{t('performance.planHours')}</th>
+            <th>{t('performance.planPercent')}</th>
           </tr>
         </thead>
         <tbody>
@@ -1004,14 +1019,15 @@ function ExamTable({ rows }: { rows: ExamPoint[] }) {
 }
 
 function VerdictChip({ verdict }: { verdict: Verdict }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const tipId = useId()
   const text =
     verdict === 'postpone'
-      ? "Postponing is a valid plan. Here's what would change."
+      ? t('performance.postponePlan')
       : verdict === 'possible'
-        ? 'Possible means the estimate is in the middle band.'
-        : 'Likely means the estimate is high and the pace covers the plan.'
+        ? t('performance.possibleTip')
+        : t('performance.likelyTip')
   return (
     <span className="tip" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button
@@ -1207,9 +1223,10 @@ function MoodFace({ mood }: { mood: 'low' | 'okay' | 'good' }) {
 }
 
 function Skeleton() {
+  const { t } = useI18n()
   return (
     <div aria-busy="true" aria-live="polite">
-      <p className="sr-only">Loading performance.</p>
+      <p className="sr-only">{t('performance.loading')}</p>
       <div className="glance-grid">
         <div className="skeleton" />
         <div className="skeleton" />
@@ -1252,14 +1269,14 @@ function useSectionNavOffset() {
   }, [])
 }
 
-function chartLabel(kind: ChartKind) {
-  if (kind === 'donut') return 'Donut'
-  if (kind === 'bar') return 'Bar'
-  return 'Line'
+function chartLabel(kind: ChartKind, t: (key: string) => string) {
+  if (kind === 'donut') return t('performance.donut')
+  if (kind === 'bar') return t('performance.bar')
+  return t('performance.line')
 }
 
-function periodLabel(period: Period) {
-  if (period === 'day') return 'Day'
-  if (period === 'week') return 'Week'
-  return 'Term'
+function periodLabel(period: Period, t: (key: string) => string) {
+  if (period === 'day') return t('performance.day')
+  if (period === 'week') return t('performance.week')
+  return t('performance.term')
 }

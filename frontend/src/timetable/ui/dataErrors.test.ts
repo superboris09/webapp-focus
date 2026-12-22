@@ -1,12 +1,16 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { LearningDataErrors } from '../TimetableLayout'
 import { LearningBlockContext } from '../learning-blocks/LearningBlockProvider'
 import { PlanningContext } from '../planning/WeeklyPlanningProvider'
 import { previewFixture } from '../planning/previewFixtures'
 import { PLANNING_STORAGE_KEY } from '../planning/localStoragePlanningRepository'
 import { LEARNING_BLOCK_STORAGE_KEY } from '../learning-blocks/repository'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Speicherfehler bleiben außerhalb des Infobereichs sichtbar', () => {
   it.each([PLANNING_STORAGE_KEY, LEARNING_BLOCK_STORAGE_KEY])('versteckt Fehler von %s nicht und schreibt beim Anzeigen nichts', async key => {

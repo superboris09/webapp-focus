@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import { deleteModuleWithConfirmation } from './module.deletion.ts'
 import { LocalStorageModuleRepository, MODULE_STORAGE_KEY, ModuleStorageError } from './localStorageModuleRepository.ts'
 import { ModuleService } from './module.service.ts'
 import { ModuleStore } from './module.store.ts'
 import { ModuleNotFoundError } from './module.repository.ts'
+
+beforeEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'de' })
+afterEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'en' })
 
 async function setup() {
   const data = new Map<string, string>()

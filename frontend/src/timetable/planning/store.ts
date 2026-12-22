@@ -1,5 +1,6 @@
 import type { PlanningService } from './service.ts'
 import type { DeepReadonly, PlanningDocument } from './types.ts'
+import { t } from '../../i18n/translate'
 
 export type PlanningSnapshot = {
   document: DeepReadonly<PlanningDocument> | null
@@ -46,7 +47,7 @@ export class PlanningStore {
       this.publish({ error: null })
       try { return await operation() }
       catch (cause) {
-        const error = cause instanceof Error ? cause : new Error('Die Planungsoperation ist fehlgeschlagen.', { cause })
+        const error = cause instanceof Error ? cause : new Error(t('timetable.planning.operationFailed'), { cause })
         this.publish({ error })
         throw error
       } finally {
@@ -73,9 +74,9 @@ export class PlanningStore {
     // Capture a detached input before waiting in the queue; later form edits cannot alter this save.
     let captured: unknown
     try { captured = structuredClone(input) }
-    catch (cause) { return this.enqueue('save', async () => { throw new Error('Planungsangaben konnten nicht übernommen werden.', { cause }) }) }
+    catch (cause) { return this.enqueue('save', async () => { throw new Error(t('timetable.planning.captureFailed'), { cause }) }) }
     return this.enqueue('save', async () => {
-      if (!this.snapshot.hasLoaded) throw new Error('Bitte die Planungsgrundlagen vor dem Speichern laden.')
+      if (!this.snapshot.hasLoaded) throw new Error(t('timetable.planning.loadBeforeSave'))
       const document = freeze(await this.service.save(captured, expectedRevision))
       this.publish({ document })
       return document

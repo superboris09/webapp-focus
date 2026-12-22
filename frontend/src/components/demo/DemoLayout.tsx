@@ -1,24 +1,25 @@
 import { Link, NavLink } from 'react-router-dom'
+import { useI18n } from '../../i18n'
 import ModuleDataStatus from '../modules/ModuleDataStatus'
 import '../../demo.css'
 
 export default function DemoLayout() {
+  const { t } = useI18n()
   return (
     <div className="focus-demo module-area">
       <header className="focus-demo-header">
         <Link to="/demo/modules">Focus · Demo</Link>
-        <nav aria-label="Demo-Navigation">
-          <NavLink to="/demo/modules">Module</NavLink>
-          <Link to="/timetable">Timetable</Link>
-          <Link to="/">Zur öffentlichen Startseite</Link>
+        <nav aria-label={t('modules.demoNav')}>
+          <NavLink to="/demo/modules">{t('timetable.modules')}</NavLink>
+          <Link to="/timetable">{t('nav.timetable')}</Link>
+          <Link to="/">{t('modules.demoHome')}</Link>
         </nav>
       </header>
       <main className="focus-demo-main">
-        <aside className="focus-demo-notice" aria-label="Demo-Hinweis">
-          <strong>Demo-Modus ohne echte Anmeldung</strong>
-          <p>Deine Module werden nur lokal im aktuellen Browser gespeichert. Es gibt keine Benutzertrennung
-            oder Synchronisierung. Beim Löschen der Browserdaten gehen die Module verloren.</p>
-          <p>Dieser Testbereich verwendet dieselben Module wie Timetable. Änderungen sind in beiden Bereichen sichtbar.</p>
+        <aside className="focus-demo-notice" aria-label={t('modules.demoNotice')}>
+          <strong>{t('modules.demoMode')}</strong>
+          <p>{t('modules.demoStorage')}</p>
+          <p>{t('modules.demoShared')}</p>
         </aside>
         <ModuleDataStatus />
       </main>

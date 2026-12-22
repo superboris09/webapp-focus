@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { allocation, block, id, now, session } from './fixtures'
 import { normalizeSessionFeedback, normalizeStudyAllocation, normalizeStudySession, normalizeStudySessions } from './validation'
 import { sessionStatus } from './selectors'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const context = { planningInstant: now }
 describe('Session-Modelle und unabhängige Statusregeln', () => {

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { previewFixture } from './planning/previewFixtures'
 import { persistenceFixture, reportNow, reportInput } from './review/testFixtures'
 import { createCarryoverPreview, confirmCarryover } from './review/service'
@@ -12,6 +12,10 @@ import { LocalStorageLearningActivityRepository } from './learning-activity/Loca
 import { StudySessionService } from './sessions/service'
 import { createSessionDraft, buildSessionCommand } from './sessions/editor'
 import { id } from './planning/engine/fixtures'
+import { resetLanguageForTests } from '../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const callbacks = { onOpen() {}, onConfirm() {}, onDiscard() {}, onCapture() {}, onPrevious() {}, onNext() {}, onMissing() {} }
 

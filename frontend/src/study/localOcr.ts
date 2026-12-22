@@ -1,4 +1,5 @@
 import type { Worker as TesseractWorker } from 'tesseract.js'
+import { t } from '../i18n/translate'
 import { validateImageFile, type OcrLine } from './imageImport'
 
 export type OcrProgress = { label: string; fraction: number }
@@ -6,11 +7,11 @@ export type OcrResult = { text: string; lines: OcrLine[] }
 type Options = { signal: AbortSignal; onProgress: (progress: OcrProgress) => void }
 export type OcrEngine = Pick<TesseractWorker, 'recognize' | 'terminate' | 'setParameters'>
 export type EngineFactory = (report: Options['onProgress']) => Promise<OcrEngine>
-const aborted = () => new DOMException('Erkennung abgebrochen.', 'AbortError')
+const aborted = () => new DOMException(t('study.importAbortEngine'), 'AbortError')
 
 /** Bounded upsampling for tiny screenshot fonts; large images are never enlarged. */
 export function ocrImageDimensions(width: number, height: number) {
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) throw new Error('Ungültige Bildabmessungen.')
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) throw new Error(t('study.errorImageDimensions'))
   const scale = Math.max(1, Math.min(3, 2200 / Math.max(width, height), Math.sqrt(6_000_000 / (width * height))))
   return { width: Math.round(width * scale), height: Math.round(height * scale) }
 }
@@ -25,7 +26,7 @@ export async function recognizeWithEngine(image: Blob, options: Options, factory
   const stop = () => rejectStop(aborted())
   if (options.signal.aborted) throw aborted()
   options.signal.addEventListener('abort', stop, { once: true })
-  const timer = setTimeout(() => rejectStop(new Error('Die Bilderkennung hat zu lange gedauert. Bitte einen kleineren Ausschnitt versuchen oder manuell ergänzen.')), 90_000)
+  const timer = setTimeout(() => rejectStop(new Error(t('study.errorOcrTimeout'))), 90_000)
   const work = (async () => {
     engine = await factory(report)
     if (finished || options.signal.aborted) { await engine.terminate(); engine = undefined; throw aborted() }
@@ -48,29 +49,29 @@ export async function recognizeWithEngine(image: Blob, options: Options, factory
 
 export async function recognizeStudyImage(file: File, options: Options): Promise<OcrResult> {
   validateImageFile(file)
-  if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') throw new Error('Dieser Browser unterstützt die lokale Bilderkennung nicht. Bitte Einträge manuell ergänzen.')
+  if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') throw new Error(t('study.errorOcrUnsupported'))
   let bitmap: ImageBitmap
-  try { bitmap = await createImageBitmap(file) } catch { throw new Error('Das Bild konnte nicht gelesen werden. Bitte ein gültiges PNG-, JPEG- oder WebP-Bild verwenden oder manuell ergänzen.') }
+  try { bitmap = await createImageBitmap(file) } catch { throw new Error(t('study.errorImageRead')) }
   let input: Blob = file
   try {
     if (options.signal.aborted) throw aborted()
     const pixels = bitmap.width * bitmap.height
-    if (pixels > 20_000_000) throw new Error('Das Bild ist zu groß (höchstens 20 Megapixel). Bitte einen kleineren Ausschnitt wählen.')
+    if (pixels > 20_000_000) throw new Error(t('study.errorImageTooLarge'))
     const dimensions = ocrImageDimensions(bitmap.width, bitmap.height)
     if (dimensions.width !== bitmap.width || dimensions.height !== bitmap.height) {
-      options.onProgress({ label: 'Kleine Schrift wird lokal vergrößert', fraction: .05 })
+      options.onProgress({ label: t('study.ocrEnlarge'), fraction: .05 })
       const canvas = document.createElement('canvas')
       canvas.width = dimensions.width; canvas.height = dimensions.height
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Das Bild konnte nicht für die lokale Erkennung vorbereitet werden.')
+      if (!context) throw new Error(t('study.errorImagePrepare'))
       context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high'
       context.drawImage(bitmap, 0, 0, dimensions.width, dimensions.height)
-      input = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Bildaufbereitung fehlgeschlagen.')), 'image/png'))
+      input = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(t('study.errorImageProcess'))), 'image/png'))
       canvas.width = 0; canvas.height = 0
     }
   } finally { bitmap.close() }
   return recognizeWithEngine(input, options, async report => {
-    report({ label: 'Lokale OCR wird geladen', fraction: 0 })
+    report({ label: t('study.ocrLoading'), fraction: 0 })
     const { createWorker } = await import('tesseract.js')
     const base = new URL(`${import.meta.env.BASE_URL}ocr/`, window.location.origin).href
     let rejectFailure: (error: Error) => void = () => undefined
@@ -82,11 +83,11 @@ export async function recognizeStudyImage(file: File, options: Options): Promise
       errorHandler: cause => { failed = true; rejectFailure(new Error(String(cause))) },
       logger: event => {
         const reading = event.status === 'recognizing text'
-        report({ label: reading ? 'Text und Positionen werden erkannt' : 'Lokale OCR und Sprachdaten werden vorbereitet',
+        report({ label: reading ? t('study.ocrRecognizing') : t('study.ocrPreparing'),
           fraction: reading ? .3 + event.progress * .7 : event.progress * .3 })
       },
     }).then(async worker => {
-      if (failed) { await worker.terminate(); throw new Error('Lokale OCR konnte nicht initialisiert werden.') }
+      if (failed) { await worker.terminate(); throw new Error(t('study.ocrInitFailed')) }
       return worker
     })
     return Promise.race([creating, failure])

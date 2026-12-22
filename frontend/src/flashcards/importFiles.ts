@@ -4,6 +4,7 @@ import { unzipApkg } from './mobile/port/anki/zip'
 import { imageFileKind, storageNameFor } from './mobile/images'
 import { encodeBase64 } from './mobile/base64'
 import type { BackupMedia } from './mobile/model'
+import { t } from '../i18n/translate'
 
 /** Web replacement for Expo's temporary SQLite database: isolated, memory-only and closed. */
 export async function inspectAnkiFile(bytes: Uint8Array): Promise<AnkiPackagePreview> {
@@ -12,7 +13,7 @@ export async function inspectAnkiFile(bytes: Uint8Array): Promise<AnkiPackagePre
   const SQL = await initSqlJs({ locateFile: () => wasmUrl }), db = new SQL.Database(collection)
   db.run('PRAGMA query_only = ON')
   function all(sql: string, params: (string | number | null)[]) {
-    if (!/^SELECT\b/i.test(sql.trim())) throw new Error('Die Anki-Sammlung darf nur gelesen werden.')
+    if (!/^SELECT\b/i.test(sql.trim())) throw new Error(t('flashcards.anki.readOnly'))
     const statement = db.prepare(sql, params)
     try { const rows: Record<string, unknown>[] = []; while (statement.step()) rows.push(statement.getAsObject()); return rows }
     finally { statement.free() }

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { persistenceFixture, reportNow } from './testFixtures'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { PlanningContext } from '../planning/WeeklyPlanningProvider'
@@ -8,6 +8,10 @@ import { LearningActivityContext } from '../learning-activity/LearningActivityCo
 import WeeklyReview from './WeeklyReview'
 import { id } from '../planning/engine/fixtures'
 import { MemoryRouter } from 'react-router-dom'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Integrierte kompakte Fortschrittsansicht', () => {
   it.each(['overview', 'feedback', 'review'] as const)('trennt %s wirklich von den anderen Verwaltungsbereichen', async view => {

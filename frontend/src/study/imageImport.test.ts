@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
 import type { StudyModule } from '../modules/module.types'
 import { emptyOrganizer, studyProgress, type OrganizerModule } from './organizer'
 import { OrganizerRepository, ORGANIZER_STORAGE_KEY } from './organizer.repository'
@@ -14,6 +15,8 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const row = (key: string, patch: Partial<ImportRow> = {}): ImportRow => ({ ...blankImportRow(key), name: `Modul ${key}`, credits: '5', category: 'required', ...patch })
 const line = (text: string, x0 = 50, y0 = 100, confidence = 95): OcrLine => ({ text, confidence, bbox: { x0, x1: x0 + 100, y0, y1: y0 + 20 } })
 const existing: OrganizerModule = { id: id(1), name: 'Mechanik', credits: 5, focusModuleId: id(2), category: 'required', status: 'passed', semester: null }
+
+beforeEach(() => { resetLanguageForTests('de') })
 
 describe('Konservative Erkennung', () => {
   it('erkennt CP und Kategorien nur aus expliziten Angaben; Kreuze sind kein Leistungsnachweis', () => {

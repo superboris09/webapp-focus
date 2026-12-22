@@ -6,6 +6,7 @@
  */
 
 import { remainingWholeSeconds } from '../focus/timerRun'
+import { t } from '../i18n/translate'
 import { isLeadMinute, type LeadMinute } from './model'
 
 export type SessionMode = 'work' | 'pause'
@@ -271,11 +272,11 @@ export function nextCheckDelay(
 export function leadMessage(mode: SessionMode, lead: LeadMinute, remainingSeconds: number): string {
   const nearLead = remainingSeconds >= lead * 60 - 15
   if (mode === 'pause') {
-    if (!nearLead || remainingSeconds < 45) return `Your break ends in about ${humanSpan(remainingSeconds)}.`
-    return `Your break ends in ${quantity(lead, 'minute')}.`
+    if (!nearLead || remainingSeconds < 45) return t('transition.breakEndsAbout', { span: humanSpan(remainingSeconds) })
+    return t('transition.breakEndsIn', { span: t('transition.minute', { count: lead }) })
   }
-  if (!nearLead || remainingSeconds < 45) return `About ${humanSpan(remainingSeconds)} left in this focus session.`
-  return `${quantity(lead, 'minute')} left in this focus session.`
+  if (!nearLead || remainingSeconds < 45) return t('transition.focusLeftAbout', { span: humanSpan(remainingSeconds) })
+  return t('transition.focusLeft', { span: t('transition.minute', { count: lead }) })
 }
 
 function leadNotice(clock: RunClock, lead: LeadMinute, remaining: number): Notice {
@@ -297,23 +298,16 @@ function switchNotice(clock: RunClock): Notice {
     kind: 'switch',
     leadMinute: null,
     mode: clock.mode,
-    message:
-      clock.mode === 'pause'
-        ? 'Your break is wrapping up. You can start again whenever you are ready.'
-        : 'This focus session is wrapping up. A break can wait until you want it.',
+    message: clock.mode === 'pause' ? t('transition.breakWrapping') : t('transition.focusWrapping'),
     canExtend: false,
   }
 }
 
-function quantity(amount: number, unit: string): string {
-  return `${amount} ${unit}${amount === 1 ? '' : 's'}`
-}
-
 function humanSpan(totalSeconds: number): string {
   const safe = Math.max(1, Math.round(totalSeconds))
-  if (safe >= 90) return quantity(Math.max(1, Math.round(safe / 60)), 'minute')
-  if (safe >= 60) return quantity(1, 'minute')
-  return quantity(safe, 'second')
+  if (safe >= 90) return t('transition.minute', { count: Math.max(1, Math.round(safe / 60)) })
+  if (safe >= 60) return t('transition.minute', { count: 1 })
+  return t('transition.second', { count: safe })
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

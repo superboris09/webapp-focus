@@ -4,13 +4,14 @@ import { creditModel, examModels } from '../insights/domain/present'
 import { VERDICT_LABEL } from '../insights/domain/examRecommendation'
 import { formatDuration, formatHours } from '../insights/domain/wording'
 import type { InsightsSnapshot } from '../insights/domain/types'
+import { t } from '../i18n/translate'
 
 export const SAMPLE_DATA_LABEL = 'Preview with sample data, not your real study data yet'
 
 export type PerformancePreview =
   | {
       kind: 'sample'
-      label: typeof SAMPLE_DATA_LABEL
+      label: string
       study: string
       goal: string
       earned: number
@@ -21,21 +22,23 @@ export type PerformancePreview =
     }
   | { kind: 'unavailable'; message: string }
 
-const UNAVAILABLE = 'Open Performance to see your own study hours, tasks, and exams.'
+function unavailableMessage(): string {
+  return t('reflection.sampleUnavailable')
+}
 
 /**
  * The weekly reflection page does not copy Performance figures.
  * A demo snapshot is ignored. Live numbers stay on the Performance page.
  */
 export function performancePreview(snapshot: InsightsSnapshot): PerformancePreview {
-  if (snapshot.isDemo !== true) return { kind: 'unavailable', message: UNAVAILABLE }
+  if (snapshot.isDemo !== true) return { kind: 'unavailable', message: unavailableMessage() }
   const today = snapshot.generatedAt.slice(0, 10)
   const glance = buildGlance(snapshot, today)
   const credits = creditModel(snapshot)
   const exam = examModels(snapshot, today)[0]
   return {
     kind: 'sample',
-    label: SAMPLE_DATA_LABEL,
+    label: t('reflection.sampleLabel'),
     study: formatDuration(glance.focusMinutes),
     goal: formatHours(periodGoalHours(snapshot, today, 'week')),
     earned: credits.earned,
@@ -54,6 +57,6 @@ export function performancePreview(snapshot: InsightsSnapshot): PerformancePrevi
           score: exam.recommendation.score,
         }
       : null,
-    note: 'These figures are the sample student from the Performance page. They are not your study hours, and they stay the same when you change weeks.',
+    note: t('reflection.sampleNote'),
   }
 }

@@ -1,4 +1,8 @@
 import { useId } from 'react'
+import { formatNumber } from '../../i18n/format'
+import { getLanguage } from '../../i18n/language'
+import { t } from '../../i18n/translate'
+import { useI18n } from '../../i18n'
 import {
   Bar,
   CartesianGrid,
@@ -71,7 +75,13 @@ export function formatTick(value: number, unit: string) {
   if (unit === '%') return `${Math.round(value)}%`
   if (unit === 'h') {
     const rounded = Math.round(value * 10) / 10
-    return Number.isInteger(rounded) ? `${rounded} h` : `${rounded.toFixed(1)} h`
+    const text =
+      getLanguage() === 'en'
+        ? Number.isInteger(rounded)
+          ? String(rounded)
+          : rounded.toFixed(1)
+        : formatNumber(rounded, { maximumFractionDigits: 1, minimumFractionDigits: Number.isInteger(rounded) ? 0 : 1 })
+    return `${text} ${t('performance.hourUnit')}`
   }
   return `${Math.round(value)}`
 }
@@ -130,6 +140,7 @@ export default function InsightChart({
   animate: boolean
   estimate?: boolean
 }) {
+  const { t: translate } = useI18n()
   const prefix = useId().replace(/:/g, '')
   const ink = inkOf(palette)
   const showGoal = compare === 'goal' && points.some((point) => point.goal != null)
@@ -140,7 +151,7 @@ export default function InsightChart({
   if (kind === 'donut') {
     const data = slices.filter((slice) => slice.value > 0)
     const empty = data.length === 0
-    const pieData = empty ? [{ label: 'None', value: 1 }] : data
+    const pieData = empty ? [{ label: translate('performance.none'), value: 1 }] : data
     return (
       <ResponsiveContainer width="100%" height="100%">
         <PieChart margin={{ top: 12, right: 36, left: 36, bottom: 12 }}>
@@ -201,7 +212,7 @@ export default function InsightChart({
                   const barRight = Number(props.x) + Number(props.width ?? 0)
                   return (
                     <text x={barRight + 6} y={Number(props.y) + 4} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
-                      {point.finished + point.endedEarly} so far
+                      {translate('performance.soFarCount', { count: point.finished + point.endedEarly })}
                     </text>
                   )
                 }}
@@ -301,7 +312,7 @@ export default function InsightChart({
                 return (
                   <text x={barRight + 6} y={mid} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
                     {formatTick(Number(props.value), unit)}
-                    {estimate ? ' est.' : ''} so far
+                    {estimate ? ` ${translate('performance.est')}` : ''} {translate('performance.soFar')}
                   </text>
                 )
               }}
@@ -333,7 +344,7 @@ export default function InsightChart({
           <ReferenceLine
             x={last.label}
             stroke="transparent"
-            label={{ value: `${formatTick(last.actual, unit)} so far`, position: 'top', fill: ink, fontSize: 12 }}
+            label={{ value: `${formatTick(last.actual, unit)} ${translate('performance.soFar')}`, position: 'top', fill: ink, fontSize: 12 }}
           />
         ) : null}
       </ComposedChart>
@@ -369,6 +380,7 @@ export function ExamChart({
   palette: SeriesPalette
   animate: boolean
 }) {
+  const { t: translate } = useI18n()
   const ink = inkOf(palette)
   const lastProjected = [...points].reverse().find((point) => point.projected != null)
   return (
@@ -389,7 +401,7 @@ export function ExamChart({
           strokeDasharray="4 4"
           label={(props: { viewBox?: { x?: number; y?: number } }) => (
             <text x={(props.viewBox?.x ?? 0) + 8} y={(props.viewBox?.y ?? 0) + 36} fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
-              Exam
+              {translate('performance.exam')}
             </text>
           )}
         />
@@ -397,7 +409,7 @@ export function ExamChart({
           <ReferenceLine
             x={lastProjected.date}
             stroke="transparent"
-            label={{ value: `${Math.round(lastProjected.projected)}% est.`, position: 'top', fill: ink, fontSize: 12 }}
+            label={{ value: `${Math.round(lastProjected.projected)}% ${translate('performance.est')}`, position: 'top', fill: ink, fontSize: 12 }}
           />
         ) : null}
       </ComposedChart>
@@ -426,17 +438,17 @@ export function legendFor(options: {
       label: topic.name,
       swatch: PATTERN[index % 4],
     }))
-    if (options.compare === 'previous') items.push({ label: `${options.previousLabel}, dotted`, swatch: 'dotted' })
-    if (options.compare === 'goal') items.push({ label: 'No goal is set for this metric', swatch: 'dashed' })
+    if (options.compare === 'previous') items.push({ label: t('performance.dotted', { label: options.previousLabel }), swatch: 'dotted' })
+    if (options.compare === 'goal') items.push({ label: t('performance.noGoalMetric'), swatch: 'dashed' })
     return items
   }
   const items: Array<{ label: string; swatch: string }> = [{ label: options.actualLabel, swatch: 'solid' }]
   if (options.compare === 'goal') {
-    items.push({ label: options.hasGoal ? options.goalLabel : 'No goal is set for this metric', swatch: 'dashed' })
+    items.push({ label: options.hasGoal ? options.goalLabel : t('performance.noGoalMetric'), swatch: 'dashed' })
   }
   if (options.compare === 'previous') {
     items.push({
-      label: options.hasPrevious ? options.previousLabel : 'No earlier period in this sample',
+      label: options.hasPrevious ? options.previousLabel : t('performance.noEarlierPeriod'),
       swatch: 'hatch',
     })
   }

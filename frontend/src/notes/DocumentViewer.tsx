@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
+import { useI18n } from '../i18n'
 import { notesViewerTitle } from '../shell/documentTitle'
 import { renderMarkdown } from './renderMarkdown'
 import { useReadingProgress, useStudyHeartbeat } from './viewerSession'
@@ -51,6 +52,7 @@ export default function DocumentViewer({
   onProgress,
   link,
 }: Props) {
+  const { t } = useI18n()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const progressRef = useRef(note.progress)
   progressRef.current = note.progress
@@ -87,7 +89,7 @@ export default function DocumentViewer({
   const kind = viewerKind(note)
   const preparing = note.status === 'processing' && kind === 'unavailable'
   const body = preparing ? (
-    <p className="viewer-message">Preparing preview…</p>
+    <p className="viewer-message">{t('notes.preparing')}</p>
   ) : kind === 'pdf' ? (
     <PdfStage
       url={fileUrl}
@@ -111,8 +113,8 @@ export default function DocumentViewer({
     />
   ) : (
     <div className="viewer-message">
-      <p>Preview isn’t available for this {note.ext || 'file'}.</p>
-      {downloadUrl ? <a className="button button-solid" href={downloadUrl}>Download original</a> : null}
+      <p>{t('notes.previewUnavailableFor', { ext: note.ext || t('notes.file') })}</p>
+      {downloadUrl ? <a className="button button-solid" href={downloadUrl}>{t('notes.downloadOriginal')}</a> : null}
     </div>
   )
 
@@ -122,12 +124,12 @@ export default function DocumentViewer({
       <div className="viewer-bar-actions">
         {downloadUrl ? (
           <a className="button" href={downloadUrl}>
-            Download
+            {t('notes.download')}
           </a>
         ) : null}
         {variant === 'modal' && onClose ? (
           <button type="button" className="button button-solid" onClick={onClose}>
-            Close
+            {t('notes.close')}
           </button>
         ) : null}
       </div>
@@ -176,6 +178,7 @@ function PdfStage({
   initialPage: number
   onPage: (page: number, furthest: number, pageCount: number) => void
 }) {
+  const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const onPageRef = useRef(onPage)
@@ -223,7 +226,7 @@ function PdfStage({
         setPdf(doc)
         onPageRef.current(start, maxPage.current, doc.numPages)
       } catch {
-        if (!cancelled) setError('This PDF could not be opened.')
+        if (!cancelled) setError(t('notes.pdfFailed'))
       }
     })()
     return () => {
@@ -281,23 +284,24 @@ function PdfStage({
     <div className="pdf-stage" ref={frameRef}>
       <div className="pdf-controls">
         <button type="button" className="button" onClick={() => go(page - 1)} disabled={page <= 1}>
-          Previous
+          {t('notes.previous')}
         </button>
         <span>
-          Page {count ? page : '…'} of {count || '…'}
+          {t('notes.pageOf', { page: count ? page : '…', count: count || '…' })}
         </span>
         <button type="button" className="button" onClick={() => go(page + 1)} disabled={!count || page >= count}>
-          Next
+          {t('notes.next')}
         </button>
       </div>
-      <canvas ref={canvasRef} aria-label={`Page ${page}`} />
+      <canvas ref={canvasRef} aria-label={t('notes.page', { page })} />
     </div>
   )
 }
 
 function ImageStage({ url, name, onLoad }: { url: string; name: string; onLoad: () => void }) {
+  const { t } = useI18n()
   const [failed, setFailed] = useState(false)
-  if (failed) return <p className="viewer-message" role="alert">This image could not be opened.</p>
+  if (failed) return <p className="viewer-message" role="alert">{t('notes.imageFailed')}</p>
   return <img className="viewer-image" src={url} alt={name} onLoad={onLoad} onError={() => setFailed(true)} />
 }
 
@@ -312,6 +316,7 @@ function TextStage({
   initialRatio: number
   onScroll: (ratio: number) => void
 }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLPreElement | HTMLDivElement>(null)
   const restored = useRef(false)
   const [text, setText] = useState<string | null>(null)
@@ -331,7 +336,7 @@ function TextStage({
         if (active) setText(body)
       })
       .catch(() => {
-        if (active) setError('This note could not be opened.')
+        if (active) setError(t('notes.noteFailed'))
       })
     return () => {
       active = false
@@ -347,7 +352,7 @@ function TextStage({
   }, [text, initialRatio])
 
   if (error) return <p className="viewer-message" role="alert">{error}</p>
-  if (text === null) return <p className="viewer-message">Opening…</p>
+  if (text === null) return <p className="viewer-message">{t('notes.opening')}</p>
 
   const handleScroll = () => {
     const node = ref.current

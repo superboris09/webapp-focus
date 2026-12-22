@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import DocumentViewer, { type ViewerDocument } from './DocumentViewer'
@@ -8,6 +9,7 @@ import { streamKind, type SharedNote } from './notesModel'
 import './notes.css'
 
 export default function SharePage() {
+  const { t } = useI18n()
   const { token = '' } = useParams()
   const [note, setNote] = useState<SharedNote | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading')
@@ -34,10 +36,10 @@ export default function SharePage() {
     <>
       <SiteHeader />
       <main className="notes-page share-page">
-        {state === 'loading' ? <p className="notes-status">Loading shared note…</p> : null}
+        {state === 'loading' ? <p className="notes-status">{t('notes.loadingShared')}</p> : null}
         {state === 'missing' ? (
           <p className="notes-empty" role="alert">
-            This link is missing, expired, or was revoked.
+            {t('notes.shareMissing')}
           </p>
         ) : null}
         {viewer && note ? (

@@ -1,3 +1,4 @@
+import { t } from '../../../../i18n/translate'
 import { MAX_CARD_SIDE_LENGTH } from '../../settings'
 import type { DelimitedTable } from './delimited'
 import { duplicateIdentity, isDuplicateCard, rememberCard } from './duplicates'
@@ -42,19 +43,19 @@ export function analyzeImport(
 
     if (front.length === 0 && back.length === 0) {
       invalid += 1
-      issues.push({ line: record.line, reason: 'Vorderseite und Rückseite sind leer.' })
+      issues.push({ line: record.line, reason: t('flashcards.analyze.bothEmpty') })
       continue
     }
 
     if (front.length === 0) {
       invalid += 1
-      issues.push({ line: record.line, reason: 'Die Vorderseite ist leer.' })
+      issues.push({ line: record.line, reason: t('flashcards.analyze.frontEmpty') })
       continue
     }
 
     if (back.length === 0) {
       invalid += 1
-      issues.push({ line: record.line, reason: 'Die Rückseite ist leer.' })
+      issues.push({ line: record.line, reason: t('flashcards.analyze.backEmpty') })
       continue
     }
 
@@ -62,7 +63,7 @@ export function analyzeImport(
       invalid += 1
       issues.push({
         line: record.line,
-        reason: `Eine Seite ist länger als ${MAX_CARD_SIDE_LENGTH} Zeichen.`,
+        reason: t('flashcards.analyze.tooLong', { max: MAX_CARD_SIDE_LENGTH }),
       })
       continue
     }
@@ -71,7 +72,7 @@ export function analyzeImport(
 
     if (isDuplicateCard(card, seen)) {
       duplicatesInFile += 1
-      issues.push({ line: record.line, reason: 'Dieselbe Karte kommt in der Datei schon vor.' })
+      issues.push({ line: record.line, reason: t('flashcards.analyze.duplicateFile') })
       continue
     }
 
@@ -79,7 +80,7 @@ export function analyzeImport(
 
     if (isDuplicateCard(card, existingKeys)) {
       duplicatesInDeck += 1
-      issues.push({ line: record.line, reason: 'Diese Karte ist im Zielstapel schon vorhanden.' })
+      issues.push({ line: record.line, reason: t('flashcards.analyze.duplicateDeck') })
       continue
     }
 

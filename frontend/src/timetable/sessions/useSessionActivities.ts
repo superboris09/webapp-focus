@@ -2,12 +2,13 @@ import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from '
 import { LearningActivityContext } from '../learning-activity/LearningActivityContext'
 import { LearningBlockContext } from '../learning-blocks/LearningBlockProvider'
 import { StudySessionService } from './service'
+import { t } from '../../i18n/translate'
 
 export function useSessionActivities() {
   const provided = useContext(LearningActivityContext)
   const blocks = useContext(LearningBlockContext)
   const store = provided ?? blocks?.activityStore
-  if (!store) throw new Error('Sessions benötigen den gemeinsamen Lernaktivitätsstore.')
+  if (!store) throw new Error(t('timetable.blocks.needSessionStore'))
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const service = useMemo(() => new StudySessionService(store), [store])
   return { ...snapshot, store, service }

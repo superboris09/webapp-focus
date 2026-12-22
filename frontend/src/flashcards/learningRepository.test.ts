@@ -4,15 +4,17 @@ import { FlashcardsRepository } from './repository'
 import { inspectBackup } from './preview'
 import { backupFixture } from './testFixtures'
 import { liveSchedules, type LearningDeck, type StudyCommand } from './learning'
+import { resetLanguageForTests } from '../i18n/language'
 
 describe('Persistent study transactions and additive v1 upgrade', () => {
   let factory: IDBFactory, repo: FlashcardsRepository, now: number
   beforeEach(() => {
+    resetLanguageForTests('de')
     factory = new IDBFactory(); now = new Date(2026, 11, 13, 12).getTime()
     repo = new FlashcardsRepository(factory, undefined, () => now)
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() }))
   })
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+  afterEach(() => { resetLanguageForTests('en'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
   async function setup() {
     const b = backupFixture()
     for (const schedule of b.schedules) {
