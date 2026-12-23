@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n'
 
 type Props = {
   title: string
@@ -9,6 +10,7 @@ type Props = {
 }
 
 export default function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel }: Props) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export default function ConfirmDialog({ title, body, confirmLabel, onConfirm, on
       <p>{body}</p>
       <div className="notes-dialog-actions">
         <button type="button" className="button" onClick={onCancel}>
-          Cancel
+          {t('notes.cancel')}
         </button>
         <button type="button" className="button button-solid" onClick={onConfirm}>
           {confirmLabel}

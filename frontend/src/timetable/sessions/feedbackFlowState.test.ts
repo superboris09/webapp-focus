@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { beginFeedbackFlow, feedbackFlowReducer } from './feedbackFlowState'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Fokussierte Rückmeldungen: reine Navigation ohne Schreibaktionen', () => {
   it('startet stabil und dedupliziert die gewählten Einheiten', () => {

@@ -1,7 +1,6 @@
+import { t } from '../i18n/translate'
 import type { CreateBody, ItemResult, PatchBody } from './actions'
 import {
-  CAPTURE_KEPT,
-  UPDATE_KEPT,
   isBucket,
   isLiveBucket,
   type BrainItem,
@@ -10,7 +9,9 @@ import {
 const TIMEOUT_MS = 20_000
 export const BRAIN_DUMP_CHANGED = 'focus-brain-dump-changed'
 export const BRAIN_DUMP_DRAFT = 'focus-brain-dump-draft'
-const UNREACHABLE = 'The server could not be reached. Nothing was lost.'
+function unreachableMessage(): string {
+  return t('brainDump.unreachable')
+}
 
 export function notifyBrainDumpChanged(): void {
   window.dispatchEvent(new Event(BRAIN_DUMP_CHANGED))
@@ -26,7 +27,7 @@ export async function listBrainItems(): Promise<
   const result = await request('/api/brain-dump', { method: 'GET' })
   if (!result.ok) return result
   const items = parseList(result.body)
-  if (!items) return { ok: false, status: result.status, message: 'Your thoughts could not be loaded. Nothing was changed.' }
+  if (!items) return { ok: false, status: result.status, message: t('brainDump.loadFailed') }
   return { ok: true, items }
 }
 
@@ -36,7 +37,7 @@ export type BrainPostResult =
 
 export async function createBrainItem(body: CreateBody): Promise<ItemResult> {
   const result = await postBrainCreate(body)
-  if (!result.ok) return { ok: false, message: result.message || CAPTURE_KEPT }
+  if (!result.ok) return { ok: false, message: result.message || t('brainDump.captureKept') }
   return { ok: true, item: result.item }
 }
 
@@ -44,32 +45,32 @@ export async function createBrainItem(body: CreateBody): Promise<ItemResult> {
 export async function postBrainCreate(body: CreateBody): Promise<BrainPostResult> {
   const result = await request('/api/brain-dump', { method: 'POST', json: body })
   if (!result.ok) {
-    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || CAPTURE_KEPT }
+    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || t('brainDump.captureKept') }
   }
   const item = parseBrainItem(result.body)
-  if (!item) return { ok: false, status: result.status, code: null, message: CAPTURE_KEPT }
+  if (!item) return { ok: false, status: result.status, code: null, message: t('brainDump.captureKept') }
   return { ok: true, item }
 }
 
 export async function updateBrainItem(id: string, patch: PatchBody): Promise<ItemResult> {
   const result = await postBrainUpdate(id, patch)
-  if (!result.ok) return { ok: false, message: result.message || UPDATE_KEPT }
+  if (!result.ok) return { ok: false, message: result.message || t('brainDump.updateKept') }
   return { ok: true, item: result.item }
 }
 
 export async function postBrainUpdate(id: string, patch: PatchBody): Promise<BrainPostResult> {
   const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'PATCH', json: patch })
   if (!result.ok) {
-    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || UPDATE_KEPT }
+    return { ok: false, status: result.status, code: errorCode(result.body), message: result.message || t('brainDump.updateKept') }
   }
   const item = parseBrainItem(result.body)
-  if (!item) return { ok: false, status: result.status, code: null, message: UPDATE_KEPT }
+  if (!item) return { ok: false, status: result.status, code: null, message: t('brainDump.updateKept') }
   return { ok: true, item }
 }
 
 export async function deleteBrainItem(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
   const result = await request(`/api/brain-dump/${encodeURIComponent(id)}`, { method: 'DELETE' })
-  if (!result.ok) return { ok: false, message: result.message || UPDATE_KEPT }
+  if (!result.ok) return { ok: false, message: result.message || t('brainDump.updateKept') }
   return { ok: true }
 }
 
@@ -108,14 +109,14 @@ async function request(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    return { ok: false, status: 0, message: UNREACHABLE, body: null }
+    return { ok: false, status: 0, message: unreachableMessage(), body: null }
   }
   const body = await readJson(response)
   if (response.ok) return { ok: true, status: response.status, body }
   return {
     ok: false,
     status: response.status,
-    message: messageOf(body) || (response.status === 401 ? 'Sign in to continue.' : UNREACHABLE),
+    message: messageOf(body) || (response.status === 401 ? t('errors.signIn') : unreachableMessage()),
     body,
   }
 }

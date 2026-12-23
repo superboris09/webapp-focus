@@ -1,13 +1,11 @@
+import { t } from '../../i18n/translate'
 import type { LearningBlock } from '../learning-blocks/types'
 import { normalizeStudySession, SessionValidationError } from './validation'
 import type { SessionCommand, SessionOutcome, StudyAllocation, StudySession } from './types'
 import type { LearningActivityDocument } from '../learning-activity/types'
+import { statusLabels, understandingLabel } from '../labels'
 
-export const statusLabels = { planned: 'Geplant', 'in-progress': 'Laufend', 'feedback-open': 'Rückmeldung offen',
-  completed: 'Abgeschlossen', partial: 'Teilweise geschafft', skipped: 'Ausgefallen', changed: 'Anderes Modul gelernt' } as const
-export function understandingLabel(value: number | null | undefined): string {
-  return value == null ? 'Keine Einschätzung' : value >= 4 ? 'Gut verstanden' : value >= 2 ? 'Teilweise verstanden' : 'Kaum verstanden'
-}
+export { statusLabels, understandingLabel }
 export type AllocationDraft = { id: string; moduleId: string; date: string; minutes: string; minutesOnly: boolean; original?: StudyAllocation }
 export type SessionDraft = { outcome: SessionOutcome | ''; allocations: AllocationDraft[]; understanding: string; note: string }
 export function changeSessionOutcome(draft: SessionDraft, outcome: SessionOutcome | '', plannedModuleId: string): SessionDraft {
@@ -28,9 +26,9 @@ export function createSessionDraft(existing: StudySession | undefined, block: Le
 export function resolveSessionBaseline(document: LearningActivityDocument, previous: StudySession | undefined, plannedBlockId?: string) {
   const existing = previous ? document.sessions.find(session => session.id === previous.id)
     : plannedBlockId ? document.sessions.find(session => session.kind === 'planned' && session.planned.blockId === plannedBlockId) : undefined
-  if (previous && !existing) throw new Error('Die ursprüngliche Rückmeldung ist nicht mehr verfügbar. Bitte schließe die Eingabe und prüfe die Lernhistorie.')
+  if (previous && !existing) throw new Error(t('timetable.sessions.originalMissing'))
   const block = plannedBlockId ? [...document.blocks, ...document.archivedBlocks.map(entry => entry.block)].find(block => block.id === plannedBlockId) : undefined
-  if (plannedBlockId && !existing && !block) throw new Error('Der ursprüngliche Lernblock ist nicht mehr verfügbar. Die Eingaben wurden nicht als spontane Lernzeit gespeichert.')
+  if (plannedBlockId && !existing && !block) throw new Error(t('timetable.sessions.blockMissing'))
   return { existing, block, revision: document.revision }
 }
 /** No planned minutes are copied. The original snapshot and retained allocation metadata survive corrections. */
@@ -41,10 +39,10 @@ export function buildSessionCommand(draft: SessionDraft, options: {
   const planned = existing?.kind === 'planned' ? existing.planned : block ? {
     blockId: block.id, moduleId: block.moduleId, date: block.date, startTime: block.startTime, endTime: block.endTime, goal: block.goal, timeZone,
   } : null
-  if (planned && !draft.outcome) throw new SessionValidationError('outcome', 'Bitte wähle, wie die Lerneinheit gelaufen ist.')
+  if (planned && !draft.outcome) throw new SessionValidationError('outcome', t('timetable.sessions.chooseOutcome'))
   const allocations = planned && draft.outcome === 'skipped' ? [] : draft.allocations.map((row, index) => {
-    if (!row.moduleId) throw new SessionValidationError(`allocations.${index}.moduleId`, 'Bitte wähle das tatsächlich gelernte Modul.')
-    if (!/^\d+$/.test(row.minutes) || Number(row.minutes) < 1 || Number(row.minutes) > 1500) throw new SessionValidationError(`allocations.${index}.minutes`, 'Bitte gib die tatsächlich gelernten Minuten als ganze Zahl zwischen 1 und 1500 an.')
+    if (!row.moduleId) throw new SessionValidationError(`allocations.${index}.moduleId`, t('timetable.sessions.chooseActualModule'))
+    if (!/^\d+$/.test(row.minutes) || Number(row.minutes) < 1 || Number(row.minutes) > 1500) throw new SessionValidationError(`allocations.${index}.minutes`, t('timetable.sessions.minutesRange'))
     return { ...row.original, id: row.id, moduleId: row.moduleId, date: row.date, minutes: Number(row.minutes),
       timeZone: row.original?.timeZone ?? planned?.timeZone ?? timeZone,
       startedAt: row.minutesOnly ? null : row.original?.startedAt ?? null, endedAt: row.minutesOnly ? null : row.original?.endedAt ?? null,

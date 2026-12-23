@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import { usernameError } from './accountFields'
 import {
   INVALID_MESSAGE,
@@ -14,6 +15,7 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 
 export default function UsernamePage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const destination = safeNextPath(params.get('next'))
@@ -65,21 +67,21 @@ export default function UsernamePage() {
       <SiteHeader />
       <main className="account-page">
         <div className="account-copy">
-          <p className="kicker">Sign up</p>
-          <h1>Choose the username for this account.</h1>
-          <p>You can change the suggestion. The username is how you log in later.</p>
+          <p className="kicker">{t('auth.usernameKicker')}</p>
+          <h1>{t('auth.usernameTitle')}</h1>
+          <p>{t('auth.usernameLead')}</p>
         </div>
         {!ready ? (
-          <p className="provider-note">Checking that sign-in…</p>
+          <p className="provider-note">{t('auth.checkingSignIn')}</p>
         ) : missing ? (
           <p className="provider-note">
-            That sign-in expired. <Link to={`/signup${nextLink}`}>Start again</Link>
+            {t('auth.signInExpired')} <Link to={`/signup${nextLink}`}>{t('auth.startAgain')}</Link>
           </p>
         ) : (
           <form className="account-form" onSubmit={onSubmit} noValidate aria-busy={result.state === 'submitting'}>
             <AccountSummary result={result} />
             <label>
-              Username
+              {t('auth.username')}
               <input
                 name="username"
                 autoComplete="username"
@@ -100,7 +102,7 @@ export default function UsernamePage() {
               {result.errors.username && <span id="social-username-error">{result.errors.username}</span>}
             </label>
             <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
-              Create account
+              {t('auth.saveUsername')}
             </button>
           </form>
         )}

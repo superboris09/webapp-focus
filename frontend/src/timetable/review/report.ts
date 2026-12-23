@@ -4,6 +4,7 @@ import { weekDays } from '../learning-blocks/calendar'
 import { carryoverAdditions } from './goals'
 import type { WeeklyReportInput } from './types'
 import { dateInZone } from '../sessions/time'
+import { t } from '../../i18n/translate'
 
 /** Read-only report. Historical targets never come from today's planning settings. */
 export function weeklyReport(input: WeeklyReportInput) {
@@ -25,7 +26,7 @@ export function weeklyReport(input: WeeklyReportInput) {
   const missing = blocks.filter(block => inWeek(block.date) && clock.instantRange(block.date, block.startTime, block.endTime).end <= instant
     && !input.document.sessions.some(session => session.kind === 'planned' && session.planned.blockId === block.id))
   const warnings: string[] = []
-  if (!snapshot) warnings.push(references.length > 1 ? 'Mehrere Zielreferenzen: Das ursprüngliche Ziel ist nicht eindeutig.' : 'Referenzziel unbekannt. Heutige Einstellungen werden nicht rückwirkend verwendet.')
+  if (!snapshot) warnings.push(references.length > 1 ? t('timetable.review.multipleRefs') : t('timetable.review.unknownRef'))
   const modules = balance.modules.map(value => {
     const reference = snapshot?.targets.find(target => target.moduleId === value.moduleId)
     const originalTargetMinutes = reference?.minutes ?? null
@@ -48,7 +49,7 @@ export function weeklyReport(input: WeeklyReportInput) {
     const transferred = (input.document.carryoverReceipts ?? []).filter(receipt => receipt.sourceWeekStart === week).flatMap(receipt => receipt.targets).find(target => target.moduleId === value.moduleId)
     const calendarUncertainMinutes = input.document.sessions.flatMap(session => session.allocations).filter(part => part.moduleId === value.moduleId && !part.startedAt && part.timeZone !== timeZone
       && Date.parse(part.date) >= Date.parse(week) - 2 * 86400000 && Date.parse(part.date) <= Date.parse(days[6]) + 2 * 86400000).reduce((sum, part) => sum + part.minutes, 0)
-    return { ...value, name: reference?.name ?? input.modules.find(module => module.id === value.moduleId)?.name ?? 'Gelöschtes Modul', originalTargetMinutes,
+    return { ...value, name: reference?.name ?? input.modules.find(module => module.id === value.moduleId)?.name ?? t('timetable.deletedModule'), originalTargetMinutes,
       incomingMinutes, effectiveTargetMinutes, openMinutes: effectiveTargetMinutes === null ? null : Math.max(0, effectiveTargetMinutes - value.confirmedActualMinutes),
       // Incoming backlog is never rolled forward as another new backlog.
       baseShortfallMinutes: originalTargetMinutes === null ? null : Math.max(0, originalTargetMinutes - value.confirmedActualMinutes),

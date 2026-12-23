@@ -3,6 +3,9 @@
  * Capture keeps one line of text. Sorting chooses a bucket later.
  */
 
+import { formatDate } from '../i18n/format'
+import { t } from '../i18n/translate'
+
 export const MAX_TEXT_LENGTH = 2000
 export const GUEST_STORAGE_KEY = 'focus.brain-dump.guest'
 export const DRAFT_STORAGE_KEY = 'focus.brain-dump.draft'
@@ -48,22 +51,22 @@ export function isLiveBucket(value: unknown): value is LiveBucket {
 }
 
 export function storageLabel(mode: Mode): string {
-  if (mode === 'student') return ACCOUNT_STORAGE_LABEL
-  if (mode === 'offline') return OFFLINE_STORAGE_LABEL
-  return GUEST_STORAGE_LABEL
+  if (mode === 'student') return t('brainDump.accountStorage')
+  if (mode === 'offline') return t('brainDump.offlineStorage')
+  return t('brainDump.guestStorage')
 }
 
 /** “It will sync” is only for a signed-in account. Guests and signed-out people do not get that promise. */
 export function deviceSaveNotice(mode: Mode, userId: string | null): string {
-  if (mode !== 'guest' && userId) return DEVICE_WILL_SYNC
+  if (mode !== 'guest' && userId) return t('brainDump.deviceWillSync')
   return storageLabel(mode === 'student' ? 'offline' : mode)
 }
 
 export function parseThoughtText(value: string): { ok: true; text: string } | { ok: false; message: string } {
   const text = value.trim()
-  if (text.length === 0) return { ok: false, message: TEXT_EMPTY }
-  if (text.includes('\0')) return { ok: false, message: TEXT_INVALID }
-  if ([...text].length > MAX_TEXT_LENGTH) return { ok: false, message: TEXT_TOO_LONG }
+  if (text.length === 0) return { ok: false, message: t('brainDump.textEmpty') }
+  if (text.includes('\0')) return { ok: false, message: t('brainDump.textInvalid') }
+  if ([...text].length > MAX_TEXT_LENGTH) return { ok: false, message: t('brainDump.textTooLong') }
   return { ok: true, text }
 }
 
@@ -71,40 +74,53 @@ export function emptyCopy(bucket: Bucket): { title: string; detail: string } {
   switch (bucket) {
     case 'inbox':
       return {
-        title: 'Your head is clear',
-        detail: 'When a thought shows up, put it here. You can sort it later.',
+        title: t('brainDump.emptyInboxTitle'),
+        detail: t('brainDump.emptyInboxDetail'),
       }
     case 'task':
       return {
-        title: 'No tasks yet',
-        detail: 'Turn a thought into a task when you want a checkbox for it.',
+        title: t('brainDump.emptyTaskTitle'),
+        detail: t('brainDump.emptyTaskDetail'),
       }
     case 'note':
       return {
-        title: 'Nothing saved as a note',
-        detail: 'Saving a thought as a note keeps the words without turning them into a task.',
+        title: t('brainDump.emptyNoteTitle'),
+        detail: t('brainDump.emptyNoteDetail'),
       }
     case 'discarded':
       return {
-        title: 'Trash is empty',
-        detail: 'Discarded thoughts wait here until you restore them or delete them.',
+        title: t('brainDump.emptyTrashTitle'),
+        detail: t('brainDump.emptyTrashDetail'),
       }
   }
 }
 
 export function relativeTime(iso: string, nowMs: number): string {
   const then = Date.parse(iso)
-  if (Number.isNaN(then)) return 'just now'
+  if (Number.isNaN(then)) return t('brainDump.justNow')
   const seconds = Math.round((nowMs - then) / 1000)
-  if (seconds < 45) return 'just now'
+  if (seconds < 45) return t('brainDump.justNow')
   const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return minutes === 1 ? '1 min ago' : `${minutes} min ago`
+  if (minutes < 60) return t('brainDump.minAgo', { count: minutes })
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return hours === 1 ? '1 hour ago' : `${hours} hours ago`
+  if (hours < 24) return t('brainDump.hourAgo', { count: hours })
   const days = Math.round(hours / 24)
-  if (days === 1) return 'yesterday'
-  if (days < 7) return `${days} days ago`
-  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(then))
+  if (days === 1) return t('brainDump.yesterday')
+  if (days < 7) return t('brainDump.daysAgo', { count: days })
+  return formatDate(then, { month: 'short', day: 'numeric' })
+}
+
+export function viewLabel(bucket: Bucket): string {
+  switch (bucket) {
+    case 'inbox':
+      return t('brainDump.viewInbox')
+    case 'task':
+      return t('brainDump.viewTasks')
+    case 'note':
+      return t('brainDump.viewNotes')
+    case 'discarded':
+      return t('brainDump.viewTrash')
+  }
 }
 
 export function itemsInBucket(items: readonly BrainItem[], bucket: Bucket): BrainItem[] {
@@ -141,7 +157,7 @@ export function sortThought(
   | { ok: true; items: BrainItem[]; item: BrainItem; previous: BrainItem }
   | { ok: false; message: string; items: BrainItem[] } {
   const current = items.find((item) => item.id === id)
-  if (!current) return { ok: false, message: 'That thought is no longer in the list.', items: [...items] }
+  if (!current) return { ok: false, message: t('brainDump.gone'), items: [...items] }
   const next = applyBucket(current, bucket, now)
   return {
     ok: true,
@@ -160,7 +176,7 @@ export function undoDiscard(
   | { ok: false; message: string; items: BrainItem[] } {
   const current = items.find((item) => item.id === id)
   if (!current || current.bucket !== 'discarded') {
-    return { ok: false, message: 'That thought is no longer in Trash.', items: [...items] }
+    return { ok: false, message: t('brainDump.goneTrash'), items: [...items] }
   }
   return sortThought(items, id, current.discardedFrom ?? 'inbox', now)
 }
@@ -174,7 +190,7 @@ export function editThought(
   const parsed = parseThoughtText(text)
   if (!parsed.ok) return { ok: false, message: parsed.message, items: [...items] }
   const current = items.find((item) => item.id === id)
-  if (!current) return { ok: false, message: 'That thought is no longer in the list.', items: [...items] }
+  if (!current) return { ok: false, message: t('brainDump.gone'), items: [...items] }
   const next: BrainItem = { ...current, text: parsed.text, updatedAt: now }
   return { ok: true, item: next, items: items.map((item) => (item.id === id ? next : item)) }
 }
@@ -187,7 +203,7 @@ export function setTaskDone(
 ): { ok: true; items: BrainItem[]; item: BrainItem } | { ok: false; message: string; items: BrainItem[] } {
   const current = items.find((item) => item.id === id)
   if (!current || current.bucket !== 'task') {
-    return { ok: false, message: 'Only a task can be marked done.', items: [...items] }
+    return { ok: false, message: t('brainDump.onlyTaskDone'), items: [...items] }
   }
   const next: BrainItem = { ...current, done, updatedAt: now }
   return { ok: true, item: next, items: items.map((item) => (item.id === id ? next : item)) }

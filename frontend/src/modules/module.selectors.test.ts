@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import { upcomingExams } from './module.selectors.ts'
 import type { StudyModule } from './module.types.ts'
+
+beforeEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'de' })
+afterEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'en' })
 
 function module(id: string, examDate: string | null): StudyModule {
   return { id, examDate, name: id, creditPoints: 5, examAttempt: 1, difficulty: 'medium',

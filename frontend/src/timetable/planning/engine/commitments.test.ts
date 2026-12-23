@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { resolveCommitments } from './commitments'
 import { fixture, id } from './fixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Feste Verpflichtungen und Serienausnahmen', () => {
   it('löst einmalige und wöchentliche Termine mit inklusiven Gültigkeitsgrenzen auf', () => {

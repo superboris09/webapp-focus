@@ -1,11 +1,15 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import WeeklyReviewPanel from './WeeklyReviewPanel'
 import { weeklyReport } from './report'
 import { recommendCarryover } from './recommend'
 import { reportInput, nextInput } from './testFixtures'
 import { id } from '../planning/engine/fixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function setup() {
   const report = weeklyReport(reportInput()), recommendation = recommendCarryover({ report: reportInput(), nextWeek: nextInput() })

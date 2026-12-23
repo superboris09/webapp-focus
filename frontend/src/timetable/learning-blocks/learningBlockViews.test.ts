@@ -14,6 +14,10 @@ import { WeekCalendar } from './WeekCalendar'
 import LearningBlockForm from './LearningBlockForm'
 import LearningBlockDetails from './LearningBlockDetails'
 import type { LearningBlock } from './types'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 let modules: ModuleStore
 let blocks: LearningBlockStore

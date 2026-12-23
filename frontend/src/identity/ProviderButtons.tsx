@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../i18n'
 import { oauthStartPath, readOAuthProviders, type OAuthProviders } from './accountClient'
 
 function GoogleMark() {
@@ -21,6 +22,7 @@ function FacebookMark() {
 }
 
 export default function ProviderButtons({ next }: { next: string | null }) {
+  const { t } = useI18n()
   const [providers, setProviders] = useState<OAuthProviders>({ google: false, facebook: false })
 
   useEffect(() => {
@@ -37,18 +39,18 @@ export default function ProviderButtons({ next }: { next: string | null }) {
 
   return (
     <div className="provider-block">
-      <p className="signup-or">or</p>
+      <p className="signup-or">{t('auth.or')}</p>
       <div className="provider-list">
         {providers.google && (
           <a className="provider" href={oauthStartPath('google', next)}>
             <GoogleMark />
-            Continue with Google
+            {t('auth.continueGoogle')}
           </a>
         )}
         {providers.facebook && (
           <a className="provider" href={oauthStartPath('facebook', next)}>
             <FacebookMark />
-            Continue with Facebook
+            {t('auth.continueFacebook')}
           </a>
         )}
       </div>

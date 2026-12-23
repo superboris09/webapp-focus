@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -18,7 +19,6 @@ import {
 import { readDraft, writeAllOwnedItems, writeDraft } from './guestStore'
 import {
   BRAIN_VIEWS,
-  CAPTURE_KEPT,
   deviceSaveNotice,
   captureThought,
   draftAfterSuccess,
@@ -29,6 +29,7 @@ import {
   relativeTime,
   sortThought,
   storageLabel,
+  viewLabel,
   type BrainItem,
   type Bucket,
   type Mode,
@@ -36,6 +37,7 @@ import {
 import './brainDump.css'
 
 export default function BrainDumpPage() {
+  const { t } = useI18n()
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<Mode>('guest')
   const [items, setItems] = useState<BrainItem[]>([])
@@ -132,7 +134,7 @@ export default function BrainDumpPage() {
           showParked(viewer)
           setLoadProblem(
             listed.status === 401
-              ? 'The account could not be reached. Your thoughts are still on this page.'
+              ? t('brainDump.accountUnreachable')
               : listed.message,
           )
         }
@@ -201,7 +203,7 @@ export default function BrainDumpPage() {
   const onCapture = async (typed: string) => {
     if (saving.current) return
     if (phase !== 'ready') {
-      setStatus('One moment, still opening your inbox.')
+      setStatus(t('brainDump.stillOpening'))
       return
     }
     const parsed = parseThoughtText(typed)
@@ -239,7 +241,7 @@ export default function BrainDumpPage() {
         setField(recovered.field)
         setHeld(recovered.held)
         if (ownerRef.current) writeDraft(sessionStorage, recovered.field, ownerRef.current)
-        setError(result.message || CAPTURE_KEPT)
+        setError(result.message || t('brainDump.captureKept'))
         setStatus('')
         inputRef.current?.focus()
         return
@@ -248,7 +250,7 @@ export default function BrainDumpPage() {
       const nextDraft = draftAfterSuccess(readDraft(sessionStorage, ownerRef.current), parsed.text)
       if (ownerRef.current) writeDraft(sessionStorage, nextDraft, ownerRef.current)
       setField((current) => (current.trim().length === 0 ? nextDraft : current))
-      setStatus(result.where === 'device' ? deviceSaveNotice(mode, userIdRef.current) : 'Saved to your inbox.')
+      setStatus(result.where === 'device' ? deviceSaveNotice(mode, userIdRef.current) : t('brainDump.savedInbox'))
       inputRef.current?.focus()
     } finally {
       saving.current = false
@@ -287,7 +289,7 @@ export default function BrainDumpPage() {
         setStatus('')
       } else if (nextBucket === 'note') {
         setToast(null)
-        setStatus(mode === 'student' ? 'Saved to Notes.' : 'Saved as a note on this device.')
+        setStatus(mode === 'student' ? t('brainDump.savedNotes') : t('brainDump.savedNoteDevice'))
       } else {
         setToast(null)
       }
@@ -319,7 +321,7 @@ export default function BrainDumpPage() {
       }
       setItems(result.items)
       setEditingId(null)
-      setStatus(result.where === 'device' ? deviceSaveNotice(mode, userIdRef.current) : 'Saved.')
+      setStatus(result.where === 'device' ? deviceSaveNotice(mode, userIdRef.current) : t('brainDump.saved'))
     } finally {
       unlock(id)
     }
@@ -373,7 +375,7 @@ export default function BrainDumpPage() {
       setItems(result.items)
       setConfirmId(null)
       setToast(null)
-      setStatus('Deleted.')
+      setStatus(t('brainDump.deleted'))
     } finally {
       unlock(id)
     }
@@ -393,11 +395,11 @@ export default function BrainDumpPage() {
       if (listed.ok) setItems(listed.items)
       setGuestCount(result.failed.length)
       if (!written) {
-        setError('Brought some thoughts into your account, but this browser could not update the on-device copy.')
+        setError(t('brainDump.importPartialStorage'))
       } else if (result.failed.length > 0) {
-        setError('Some thoughts could not be brought in. They are still saved only on this device.')
+        setError(t('brainDump.importPartial'))
       } else {
-        setStatus('Those thoughts are now on your account.')
+        setStatus(t('brainDump.importDone'))
       }
     } finally {
       importing.current = false
@@ -406,7 +408,7 @@ export default function BrainDumpPage() {
 
   const onDiscardParked = (id: string) => {
     if (!discardParkedCopy(localStorage, userIdRef.current, id)) {
-      setError('This browser could not store that thought. It is still in the box.')
+      setError(t('brainDump.storeFailed'))
       return
     }
     setError('')
@@ -431,7 +433,7 @@ export default function BrainDumpPage() {
       setError(result.message)
       return
     }
-    setStatus('Saved.')
+    setStatus(t('brainDump.saved'))
     if (mode === 'student') {
       const listed = await listBrainItems()
       if (listed.ok) setItems((current) => mergePendingItems(listed.items, current.filter((item) => item.id !== id)))
@@ -471,19 +473,19 @@ export default function BrainDumpPage() {
     <>
       <SiteHeader />
       <main className="brain-dump">
-        <p className="kicker">Brain dump</p>
-        <h1>Inbox</h1>
-        <p className="brain-dump-lead">Throw a thought out of your head. Sort it when you have time.</p>
+        <p className="kicker">{t('brainDump.kicker')}</p>
+        <h1>{t('brainDump.title')}</h1>
+        <p className="brain-dump-lead">{t('brainDump.lead')}</p>
         {mode === 'student' ? (
           <p className="brain-dump-note">{storageLabel(mode)}</p>
         ) : (
           <p className="brain-dump-note">
-            {storageLabel(mode)} <Link to={signIn}>Sign in</Link> to keep thoughts with your account.
+            {storageLabel(mode)} <Link to={signIn}>{t('brainDump.signIn')}</Link>{t('brainDump.signInKeep')}
           </p>
         )}
         {choiceCount > 0 ? (
           <div className="brain-dump-note">
-            <p>{choiceCount === 1 ? '1 thought needs a choice.' : `${choiceCount} thoughts need a choice.`}</p>
+            <p>{t('brainDump.thoughtsNeedChoice', { count: choiceCount })}</p>
             <ul className="brain-dump-list">
               {rows.map((row) => (
                 <li key={row.id}>
@@ -496,7 +498,7 @@ export default function BrainDumpPage() {
                           void onSaveParked(row.id)
                         }}
                       >
-                        <label htmlFor={`park-edit-${row.id}`}>Edit thought</label>
+                        <label htmlFor={`park-edit-${row.id}`}>{t('brainDump.editThought')}</label>
                         <textarea
                           id={`park-edit-${row.id}`}
                           rows={3}
@@ -506,21 +508,21 @@ export default function BrainDumpPage() {
                         />
                         <div className="brain-dump-edit-actions">
                           <button type="submit" className="button button-solid">
-                            Save
+                            {t('brainDump.save')}
                           </button>
                           <button type="button" className="button" onClick={() => setParkEditId(null)}>
-                            Cancel
+                            {t('brainDump.cancel')}
                           </button>
                         </div>
                       </form>
                     ) : (
                       <>
-                        {row.accountText !== null ? <p className="brain-dump-text">On your account: {row.accountText}</p> : null}
-                        <p className="brain-dump-text">{row.accountText !== null ? `On this device: ${row.deviceText}` : row.deviceText}</p>
+                        {row.accountText !== null ? <p className="brain-dump-text">{t('brainDump.onAccount', { text: row.accountText })}</p> : null}
+                        <p className="brain-dump-text">{row.accountText !== null ? t('brainDump.onDevice', { text: row.deviceText }) : row.deviceText}</p>
                         <div className="brain-dump-actions">
                           {row.canRetry ? (
                             <button type="button" className="button" onClick={() => void onRetryParked(row.id)}>
-                              Retry
+                              {t('brainDump.retry')}
                             </button>
                           ) : null}
                           {row.canRetry ? (
@@ -532,11 +534,11 @@ export default function BrainDumpPage() {
                                 setParkEditText(row.deviceText)
                               }}
                             >
-                              Edit
+                              {t('brainDump.edit')}
                             </button>
                           ) : null}
                           <button type="button" className="button" onClick={() => onDiscardParked(row.id)}>
-                            Discard
+                            {t('brainDump.discard')}
                           </button>
                         </div>
                       </>
@@ -549,20 +551,20 @@ export default function BrainDumpPage() {
         ) : null}
         {mode === 'student' && guestCount > 0 ? (
           <div className="brain-dump-banner">
-            <p>There are thoughts saved only on this device.</p>
+            <p>{t('brainDump.guestThoughts')}</p>
             <button type="button" className="button button-solid" onClick={() => void onImport()}>
-              Bring them into my account
+              {t('brainDump.bringIn')}
             </button>
           </div>
         ) : null}
         {loadProblem ? (
           <p className="brain-dump-alert" role="alert">
-            {loadProblem}
+            {mapUserFacingMessage(loadProblem)}
           </p>
         ) : null}
         {error ? (
           <p className="brain-dump-alert" role="alert">
-            {error}
+            {mapUserFacingMessage(error)}
           </p>
         ) : null}
         {held ? (
@@ -577,13 +579,13 @@ export default function BrainDumpPage() {
                 inputRef.current?.focus()
               }}
             >
-              Put it back in the box
+              {t('brainDump.putBack')}
             </button>
           </div>
         ) : null}
         {status ? (
           <p className="brain-dump-note" role="status">
-            {status}
+            {mapUserFacingMessage(status)}
           </p>
         ) : null}
 
@@ -594,13 +596,13 @@ export default function BrainDumpPage() {
             void onCapture(field)
           }}
         >
-          <label htmlFor="brain-dump-capture">Throw a thought in</label>
+          <label htmlFor="brain-dump-capture">{t('brainDump.captureLabel')}</label>
           <textarea
             id="brain-dump-capture"
             ref={inputRef}
             rows={2}
             value={field}
-            placeholder="Type a thought, then press Enter"
+            placeholder={t('brainDump.capturePlaceholder')}
             aria-keyshortcuts="Shift+B"
             aria-describedby="brain-dump-hint"
             onChange={(event) => onField(event.target.value)}
@@ -612,18 +614,18 @@ export default function BrainDumpPage() {
             }}
           />
           <p id="brain-dump-hint" className="brain-dump-hint">
-            Press Enter to save. Shift+Enter starts a new line. Press Shift+B anywhere else, including during the timer.
+            {t('brainDump.captureHint')}
           </p>
           <button type="submit" className="button button-solid">
-            Save thought
+            {t('brainDump.saveThought')}
           </button>
         </form>
 
         {phase === 'loading' ? (
-          <p role="status">Loading your thoughts…</p>
+          <p role="status">{t('brainDump.loading')}</p>
         ) : (
           <>
-            <div className="brain-dump-tabs" role="tablist" aria-label="Brain dump" onKeyDown={onTabKey}>
+            <div className="brain-dump-tabs" role="tablist" aria-label={t('brainDump.kicker')} onKeyDown={onTabKey}>
               {BRAIN_VIEWS.map((view) => {
                 const selected = view.id === bucket
                 const count = itemsInBucket(items, view.id).length
@@ -638,7 +640,7 @@ export default function BrainDumpPage() {
                     tabIndex={selected ? 0 : -1}
                     onClick={() => setBucket(view.id)}
                   >
-                    {view.label}
+                    {viewLabel(view.id)}
                     <span className="brain-dump-count">{count}</span>
                   </button>
                 )
@@ -648,8 +650,8 @@ export default function BrainDumpPage() {
               {bucket === 'note' ? (
                 <p className="brain-dump-view-note">
                   {mode === 'student'
-                    ? 'Each of these is also a note in your Notes library.'
-                    : 'These stay on this device until you sign in. Then you can bring them into Notes.'}
+                    ? t('brainDump.notesOnAccount')
+                    : t('brainDump.notesOnDevice')}
                 </p>
               ) : null}
               {visible.length === 0 && !loadProblem && mode !== 'offline' ? (
@@ -659,7 +661,7 @@ export default function BrainDumpPage() {
                 </div>
               ) : visible.length === 0 && !loadProblem ? (
                 <div className="brain-dump-empty">
-                  <h2>Your inbox could not be opened</h2>
+                  <h2>{t('brainDump.inboxClosed')}</h2>
                   <p>{storageLabel('offline')}</p>
                 </div>
               ) : visible.length > 0 ? (
@@ -675,7 +677,7 @@ export default function BrainDumpPage() {
                               void onEdit(item.id)
                             }}
                           >
-                            <label htmlFor={`edit-${item.id}`}>Edit thought</label>
+                            <label htmlFor={`edit-${item.id}`}>{t('brainDump.editThought')}</label>
                             <textarea
                               id={`edit-${item.id}`}
                               rows={3}
@@ -695,10 +697,10 @@ export default function BrainDumpPage() {
                             />
                             <div className="brain-dump-edit-actions">
                               <button type="submit" className="button button-solid">
-                                Save
+                                {t('brainDump.save')}
                               </button>
                               <button type="button" className="button" onClick={() => setEditingId(null)}>
-                                Cancel
+                                {t('brainDump.cancel')}
                               </button>
                             </div>
                           </form>
@@ -711,7 +713,7 @@ export default function BrainDumpPage() {
                                   checked={item.done}
                                   onChange={(event) => void onDone(item.id, event.target.checked)}
                                 />
-                                <span className="sr-only">{item.done ? `Mark not done: ${item.text}` : `Mark done: ${item.text}`}</span>
+                                <span className="sr-only">{item.done ? t('brainDump.markNotDone', { text: item.text }) : t('brainDump.markDone', { text: item.text })}</span>
                               </label>
                             ) : null}
                             <div>
@@ -723,33 +725,33 @@ export default function BrainDumpPage() {
                           </div>
                         )}
                         {editingId === item.id ? null : confirmId === item.id ? (
-                          <div className="brain-dump-actions" role="group" aria-label="Delete this thought forever?">
+                          <div className="brain-dump-actions" role="group" aria-label={t('brainDump.deleteForeverAsk')}>
                             <button type="button" className="button button-solid" onClick={() => void onDelete(item.id)}>
-                              Delete forever
+                              {t('brainDump.deleteForever')}
                             </button>
                             <button type="button" className="button" onClick={() => setConfirmId(null)}>
-                              Cancel
+                              {t('brainDump.cancel')}
                             </button>
                           </div>
                         ) : (
                           <div className="brain-dump-actions">
                             {item.bucket !== 'task' ? (
                               <button type="button" className="button" onClick={() => void onSort(item.id, 'task')}>
-                                Make a task
+                                {t('brainDump.makeTask')}
                               </button>
                             ) : (
                               <button type="button" className="button" onClick={() => void onSort(item.id, 'inbox')}>
-                                Move to inbox
+                                {t('brainDump.moveInbox')}
                               </button>
                             )}
                             {item.bucket !== 'note' ? (
                               <button type="button" className="button" onClick={() => void onSort(item.id, 'note')}>
-                                Save as note
+                                {t('brainDump.saveAsNote')}
                               </button>
                             ) : null}
                             {item.noteDocumentId && mode === 'student' ? (
                               <Link className="text-link" to={`/notes/d/${item.noteDocumentId}`}>
-                                Open in Notes
+                                {t('brainDump.openInNotes')}
                               </Link>
                             ) : null}
                             {item.bucket === 'discarded' ? (
@@ -758,11 +760,11 @@ export default function BrainDumpPage() {
                                 className="button"
                                 onClick={() => void onSort(item.id, item.discardedFrom ?? 'inbox')}
                               >
-                                Restore
+                                {t('brainDump.restore')}
                               </button>
                             ) : (
                               <button type="button" className="button" onClick={() => void onSort(item.id, 'discarded')}>
-                                Discard
+                                {t('brainDump.discard')}
                               </button>
                             )}
                             <button
@@ -774,11 +776,11 @@ export default function BrainDumpPage() {
                                 setConfirmId(null)
                               }}
                             >
-                              Edit
+                              {t('brainDump.edit')}
                             </button>
                             {item.bucket === 'discarded' ? (
                               <button type="button" className="button" onClick={() => setConfirmId(item.id)}>
-                                Delete forever
+                                {t('brainDump.deleteForever')}
                               </button>
                             ) : null}
                           </div>
@@ -795,10 +797,10 @@ export default function BrainDumpPage() {
       {toast ? (
         <div className="brain-dump-toast" role="status">
           <p>
-            Discarded. <span className="sr-only">{toast.label} is in Trash.</span>
+            {t('brainDump.discarded')} <span className="sr-only">{t('brainDump.inTrash', { text: toast.label })}</span>
           </p>
           <button type="button" className="button" onClick={() => void onSort(toast.id, items.find((item) => item.id === toast.id)?.discardedFrom ?? 'inbox')}>
-            Undo
+            {t('brainDump.undo')}
           </button>
         </div>
       ) : null}

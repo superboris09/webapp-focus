@@ -6,6 +6,7 @@ import { intersectIntervals, subtractIntervals, totalMinutes, toMinutes } from '
 import { addDays, weekStart } from '../../learning-blocks/calendar'
 import { dailyWindows } from './availability'
 import { resolveCommitmentsOnDates } from './commitments'
+import { t } from '../../../i18n/translate'
 
 /** Conservative profile-based estimate, not a reservation or promise of future free time. */
 export function typicalWeeklyCapacity(input: PreparedInput): number {
@@ -53,13 +54,13 @@ export function calculatePriority(input: PreparedInput, demand: ModuleDemand): P
   const pressure = demand.demand?.remainingMinutes === null || demand.demand?.remainingMinutes === undefined || estimatedMinutesBeforeExam === null
     ? 0 : estimatedMinutesBeforeExam === 0 ? demand.demand.remainingMinutes > 0 ? 1 : 0 : clamp(demand.demand.remainingMinutes / estimatedMinutesBeforeExam)
   const components: PriorityExplanation['components'] = [
-    { factor: 'exam', points: round(weights.exam * (days === null ? 0 : clamp(1 - days / input.rules.nearExamDays))), explanation: days === null ? 'Kein Prüfungsdatum bekannt.' : `Prüfung in ${days} Kalendertagen; am Prüfungstag wird nicht automatisch gelernt.` },
+    { factor: 'exam', points: round(weights.exam * (days === null ? 0 : clamp(1 - days / input.rules.nearExamDays))), explanation: days === null ? t('timetable.engine.noExamDate') : t('timetable.engine.examInDays', { days }) },
     { factor: 'pressure', points: round(weights.pressure * pressure), explanation: estimatedMinutesBeforeExam === null || demand.demand?.remainingMinutes === null || demand.demand?.remainingMinutes === undefined
-      ? 'Restaufwand oder Prüfungstermin unbekannt; kein Aufwandsdruck erfunden.'
-      : `${demand.demand.remainingMinutes} Minuten Restaufwand gegenüber geschätzt ${Math.floor(estimatedMinutesBeforeExam)} Minuten Selbstlernkapazität bis zur Prüfung. Bekannte Termine und Abwesenheiten sind berücksichtigt; neue Pausen und andere Module können die Schätzung verringern.${estimate?.extrapolated ? ' Zeit nach dem ersten Jahr wird anhand des Wochenprofils hochgerechnet.' : ''}` },
-    { factor: 'difficulty', points: round(weights.difficulty * ({ easy: 1 / 3, medium: 2 / 3, hard: 1 }[module.difficulty])), explanation: `Individuelle Schwierigkeit: ${{ easy: 'leicht', medium: 'mittel', hard: 'schwer' }[module.difficulty]}.` },
-    { factor: 'attempt', points: round(weights.attempt * clamp((module.examAttempt - 1) / Math.max(1, input.rules.attemptReference - 1))), explanation: `Prüfungsversuch ${module.examAttempt}; der Beitrag ist begrenzt.` },
-    { factor: 'credits', points: round(weights.credits * clamp(module.creditPoints / input.rules.creditReference)), explanation: `${module.creditPoints} CP sind ein ergänzendes Signal, keine Schätzung verbleibender Lernstunden.` },
+      ? t('timetable.engine.unknownPressure')
+      : t('timetable.engine.pressure', { remaining: demand.demand.remainingMinutes, capacity: Math.floor(estimatedMinutesBeforeExam), extra: estimate?.extrapolated ? t('timetable.engine.extrapolated') : '' }) },
+    { factor: 'difficulty', points: round(weights.difficulty * ({ easy: 1 / 3, medium: 2 / 3, hard: 1 }[module.difficulty])), explanation: t('timetable.engine.difficulty', { level: t(`timetable.engine.${module.difficulty}`) }) },
+    { factor: 'attempt', points: round(weights.attempt * clamp((module.examAttempt - 1) / Math.max(1, input.rules.attemptReference - 1))), explanation: t('timetable.engine.attempt', { count: module.examAttempt }) },
+    { factor: 'credits', points: round(weights.credits * clamp(module.creditPoints / input.rules.creditReference)), explanation: t('timetable.engine.credits', { credits: module.creditPoints }) },
   ]
   return { score: round(components.reduce((sum, part) => sum + part.points, 0)), components, estimatedMinutesBeforeExam }
 }

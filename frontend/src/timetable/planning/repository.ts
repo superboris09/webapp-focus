@@ -1,4 +1,5 @@
 import type { PlanningDocument, PlanningSettings } from './types.ts'
+import { t } from '../../i18n/translate'
 
 /** A complete settings snapshot is saved atomically; future API adapters can use ETags/revisions. */
 export interface PlanningRepository {
@@ -8,7 +9,7 @@ export interface PlanningRepository {
 
 export class PlanningRevisionConflictError extends Error {
   constructor() {
-    super('Die Planungsgrundlagen wurden zwischenzeitlich geändert. Bitte neu laden und die Änderungen erneut prüfen.')
+    super(t('timetable.planning.revisionConflict'))
     this.name = 'PlanningRevisionConflictError'
   }
 }

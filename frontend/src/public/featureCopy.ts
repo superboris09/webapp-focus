@@ -1,4 +1,5 @@
 import { FEATURE_MENU, type FeatureOption } from '../dashboard/dashboardHub'
+import { t } from '../i18n/translate'
 
 export const GUIDE_KICKER = 'The desk'
 export const GUIDE_TITLE = 'What you can do here'
@@ -49,6 +50,18 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
   chat: { summary: SOON, alt: null },
 }
 
+const FEATURE_KEYS: Record<string, { summary: string; alt: string | null }> = {
+  pomodoro: { summary: 'home.pomodoroSummary', alt: 'home.pomodoroAlt' },
+  performance: { summary: 'home.performanceSummary', alt: 'home.performanceAlt' },
+  notes: { summary: 'home.notesSummary', alt: 'home.notesAlt' },
+  'brain-dump': { summary: 'home.brainDumpSummary', alt: 'home.brainDumpAlt' },
+  'check-in': { summary: 'home.checkInSummary', alt: 'home.checkInAlt' },
+  reflection: { summary: 'home.reflectionSummary', alt: 'home.reflectionAlt' },
+  timetable: { summary: 'home.timetableSummary', alt: null },
+  quiz: { summary: 'home.soonSummary', alt: null },
+  chat: { summary: 'home.soonSummary', alt: null },
+}
+
 export type GuideFeature = FeatureOption & {
   summary: string
   alt: string | null
@@ -57,14 +70,30 @@ export type GuideFeature = FeatureOption & {
 
 export function describeFeatures(menu: readonly FeatureOption[] = FEATURE_MENU): GuideFeature[] {
   return menu.map((item) => {
-    const copy = FEATURE_COPY[item.id]
+    const copy = FEATURE_KEYS[item.id]
     if (!copy) throw new Error(`Missing homepage copy for ${item.id}`)
     const comingSoon = !item.available
     return {
       ...item,
-      summary: copy.summary,
-      alt: comingSoon ? null : copy.alt,
+      label: featureLabel(item.id, item.label),
+      summary: t(copy.summary),
+      alt: comingSoon || !copy.alt ? null : t(copy.alt),
       comingSoon,
     }
   })
+}
+
+function featureLabel(id: string, fallback: string) {
+  const keys: Record<string, string> = {
+    pomodoro: 'dashboard.pomodoro',
+    timetable: 'dashboard.timetable',
+    performance: 'dashboard.performance',
+    notes: 'dashboard.notes',
+    'brain-dump': 'dashboard.brainDump',
+    'check-in': 'dashboard.checkIn',
+    reflection: 'dashboard.reflection',
+    quiz: 'dashboard.quiz',
+    chat: 'dashboard.chat',
+  }
+  return keys[id] ? t(keys[id]) : fallback
 }

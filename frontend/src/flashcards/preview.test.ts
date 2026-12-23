@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
 import { inspectBackup, verifyImages, type MobileBackup } from './preview'
 import { backupFixture } from './testFixtures'
 import { PreviewContent } from './FlashcardsPage'
@@ -10,6 +11,8 @@ import { encodeBase64 } from './mobile/base64'
 
 const inspect = (backup: unknown) => inspectBackup('backup.json', JSON.stringify(backup))
 describe('Mobile v3 backup validation', () => {
+  beforeEach(() => { resetLanguageForTests('de') })
+  afterEach(() => { resetLanguageForTests('en') })
   it('retains all original values, precision, optional fields, extensions and exact source', async () => {
     const backup = backupFixture()
     delete backup.schedules[0].followUpPending

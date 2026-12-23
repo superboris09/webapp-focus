@@ -7,6 +7,7 @@ import { validateDeckPlanForm, type DeckPlanForm } from './mobile/port/planning/
 import { createNewSnapshot } from './mobile/learning/scheduler'
 import { parseCardHtml } from './mobile/html'
 import { rememberCard, selectNewCards, type DuplicateCard } from './mobile/port/import/duplicates'
+import { t } from '../i18n/translate'
 
 export type Asset = BackupMedia & { importId: string }
 export type CardDraft = { front: string; back: string; topic?: string | null; images?: { side: 'front' | 'back'; name: string; fingerprint?: string }[] }
@@ -20,12 +21,12 @@ export type CatalogCommand = { expectedRevision: number; actionId: string } & (
 )
 export function normalizeCardSide(value: string, label: string) {
   const trimmed = value.trim()
-  if (!trimmed) throw new Error(`Bitte gib eine ${label} ein.`)
-  if (trimmed.length > 10000) throw new Error(`Die ${label} darf höchstens 10000 Zeichen haben.`)
+  if (!trimmed) throw new Error(t('flashcards.errors.emptySide', { label }))
+  if (trimmed.length > 10000) throw new Error(t('flashcards.errors.sideTooLong', { label }))
   return trimmed
 }
 function increment(value: number) {
-  if (!Number.isSafeInteger(value + 1)) throw new Error('Der ID-Bereich ist ausgeschöpft.')
+  if (!Number.isSafeInteger(value + 1)) throw new Error(t('flashcards.errors.idExhausted'))
   return value + 1
 }
 export function cardIdentityData(card: { id: number; front: string; back: string }, backup: MobileBackup): DuplicateCard {
@@ -57,12 +58,12 @@ export function materialize(backup: MobileBackup, states: LearningDeck[], assets
 
 export function applyCatalogCommand(state: LearningDeck, command: CatalogCommand, backup: MobileBackup, counters: LearningCounters, now: number) {
   if (state.catalogActions?.includes(command.actionId)) return { state, counters, assets: [] as Asset[], inserted: 0 }
-  if (!command.actionId || state.revision !== command.expectedRevision) throw new Error('Der Stapel wurde inzwischen geändert. Bitte neu laden; nichts wurde überschrieben.')
+  if (!command.actionId || state.revision !== command.expectedRevision) throw new Error(t('flashcards.errors.deckChanged'))
   let next = { ...state }, inserted = 0
   const assets: Asset[] = []
   if (command.kind === 'rename') {
     const name = command.name.trim()
-    if (!name || name.length > 500) throw new Error('Bitte gib einen Stapelnamen mit höchstens 500 Zeichen ein.')
+    if (!name || name.length > 500) throw new Error(t('flashcards.errors.invalidDeckName'))
     next.deckEdit = { ...activeDeck(state), name }
   } else if (command.kind === 'settings') {
     const result = validateDeckPlanForm(state.deckId, command.form, new Date(now))
@@ -70,7 +71,7 @@ export function applyCatalogCommand(state: LearningDeck, command: CatalogCommand
     next.settings = { ...activeSettings(state), ...result.settings }
   } else if (command.kind === 'delete-deck' || command.kind === 'restore-deck') next.deleted = command.kind === 'delete-deck'
   else if (command.kind === 'delete-card' || command.kind === 'restore-card') {
-    if (![...state.base.cards, ...(state.addedCards ?? [])].some(card => card.id === command.cardId)) throw new Error('Die Karte wurde nicht gefunden.')
+    if (![...state.base.cards, ...(state.addedCards ?? [])].some(card => card.id === command.cardId)) throw new Error(t('flashcards.errors.cardMissing'))
     next.deletedCardIds = command.kind === 'delete-card' ? [...new Set([...(state.deletedCardIds ?? []), command.cardId])]
       : (state.deletedCardIds ?? []).filter(id => id !== command.cardId)
     if (command.kind === 'delete-card' && next.visit?.currentCardId === command.cardId) next.visit = { ...next.visit, currentCardId: null, phase: 'question' }
@@ -79,13 +80,13 @@ export function applyCatalogCommand(state: LearningDeck, command: CatalogCommand
     const drafts: CardDraft[] = command.kind === 'save-card' ? [{ front: command.front, back: command.back }] : command.cards
     const existing = new Set<string>()
     for (const card of activeCards(state)) rememberCard(cardIdentityData(card, backup), existing)
-    const prepared = drafts.map(card => ({ ...card, front: normalizeCardSide(card.front, 'Vorderseite'), back: normalizeCardSide(card.back, 'Rückseite') }))
+    const prepared = drafts.map(card => ({ ...card, front: normalizeCardSide(card.front, t('flashcards.deck.front')), back: normalizeCardSide(card.back, t('flashcards.deck.back')) }))
     // Manual edits retain their ID and schedule; CSV/APKG reuse the original deduplication.
     const chosen = editing || command.kind === 'save-card' ? prepared : selectNewCards(prepared, existing).cards
     for (const draft of chosen) {
       if (editing) {
         const card = activeCards(state).find(card => card.id === command.cardId)
-        if (!card) throw new Error('Die Karte wurde nicht gefunden.')
+        if (!card) throw new Error(t('flashcards.errors.cardMissing'))
         next.cardEdits = [...(next.cardEdits ?? []).filter(row => row.id !== card.id), { ...card, front: draft.front, back: draft.back }]
         inserted++; continue
       }
@@ -95,7 +96,7 @@ export function applyCatalogCommand(state: LearningDeck, command: CatalogCommand
       const links: MobileBackup['cardMedia'] = []
       for (const image of (draft as CardDraft).images ?? []) {
         const file = command.kind === 'import-cards' ? command.media.find(file => file.originalName === image.name) : undefined
-        if (!file) throw new Error(`Das Bild ${image.name} fehlt.`)
+        if (!file) throw new Error(t('flashcards.errors.missingImage', { name: image.name }))
         let stored = [...backup.media, ...assets].find(row => row.storageName === file.storageName)
         if (!stored) {
           const mediaId = increment(counters.mediaId ?? backup.media.reduce((max, row) => Math.max(max, row.id), 0))
@@ -122,7 +123,7 @@ export function applyCatalogCommand(state: LearningDeck, command: CatalogCommand
       if (!parsed.ok) throw new Error(parsed.reason)
       for (const name of parsed.images) {
         const link = [...backup.cardMedia, ...(next.addedLinks ?? [])].find(link => link.cardId === card.id && link.side === side && files.find(file => file.id === link.mediaId)?.originalName === name)
-        if (!link) throw new Error(`Für das Bild ${name} fehlen zugeordnete Daten. Es wird nichts gespeichert.`)
+        if (!link) throw new Error(t('flashcards.errors.missingImageData', { name }))
       }
     }
   }

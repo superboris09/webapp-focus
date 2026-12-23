@@ -10,6 +10,7 @@ import type { LearningActivityDocument } from '../learning-activity/types'
 import type { StudyModule } from '../../modules/module.types'
 import { weekStart } from '../learning-blocks/calendar'
 import { dateInZone } from '../sessions/time'
+import { t } from '../../i18n/translate'
 
 type ReviewSources = { activity?: LearningActivityDocument; modules: readonly DeepReadonly<StudyModule>[]; planning: DeepReadonly<PlanningDocument> }
 
@@ -17,7 +18,7 @@ export function reviewSourceVersion(data: ReviewSources): string {
   return canonical({ activity: data.activity, modules: data.modules, planning: data.planning })
 }
 export function createCarryoverPreview(data: ReviewSources, weekOf: string, now: string, operationId: string): CarryoverPreview {
-  if (!data.activity || !data.planning.settings.profile) throw new Error('Bitte Lernaktivitäten und Planungseinstellungen laden.')
+  if (!data.activity || !data.planning.settings.profile) throw new Error(t('timetable.review.needSources'))
   const recommendation = recommendCarryover({ report: { weekOf, planningInstant: now, timeZone: data.planning.settings.profile.timeZone, document: data.activity, modules: data.modules },
     nextWeek: { weekOf, planningInstant: now, modules: data.modules, settings: data.planning.settings, existingBlocks: data.activity.blocks, sessions: data.activity.sessions } })
   return { ...recommendation, operationId, sourceVersion: reviewSourceVersion(data), activityRevision: data.activity.revision, planningRevision: data.planning.revision }
@@ -48,7 +49,7 @@ export function confirmCarryover(store: LearningActivityStore, preview: Carryove
         current.assertUnchanged()
       }
       verify()
-      if (!captured.sourceSnapshotId || captured.sourceSnapshotRevision === null) throw new Error('Referenzziel unbekannt.')
+      if (!captured.sourceSnapshotId || captured.sourceSnapshotRevision === null) throw new Error(t('timetable.review.unknownReference'))
       const goalSnapshot = buildGoalSnapshot({ weekOf: captured.targetWeekStart, planningInstant: confirmedAt, modules: current.modules, settings: current.planning.settings,
         sessions: activity.sessions, existingBlocks: activity.blocks }, activity, { id: crypto.randomUUID(), now: confirmedAt, sourcePlanningRevision: current.planning.revision, kind: 'carryover-confirmation', referenceId: captured.operationId })
       const receipt = { operationId: captured.operationId, requestFingerprint, sourceWeekStart: captured.sourceWeekStart, targetWeekStart: captured.targetWeekStart,
@@ -70,14 +71,14 @@ export function captureWeeklyGoals(store: LearningActivityStore, weekOf: string,
   weekOf = weekStart(weekOf)
   return store.execute('save', async () => {
     const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
-    if (!current.activity) throw new Error('Lernaktivitäten konnten nicht geladen werden.')
+    if (!current.activity) throw new Error(t('timetable.review.loadFailed'))
     const now = options.now ?? (() => new Date().toISOString())
     const snapshot = buildGoalSnapshot({ weekOf, planningInstant: now(), modules: current.modules, settings: current.planning.settings, existingBlocks: current.blocks, sessions: current.activity.sessions }, current.activity,
       { id: crypto.randomUUID(), now: now(), sourcePlanningRevision: current.planning.revision, kind: 'explicit', referenceId: crypto.randomUUID() })
     if (!snapshot) {
       const existing = current.activity.weeklyGoalSnapshots.find(snapshot => snapshot.weekStart === weekOf)
       if (existing) return existing
-      throw new Error('Für vergangene Wochen werden keine historischen Ziele nachträglich erfunden.')
+      throw new Error(t('timetable.review.noPastGoals'))
     }
     return store.repository.saveWeeklyGoalSnapshot(snapshot, current.activity.revision, () => {
       current.assertUnchanged()

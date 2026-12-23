@@ -1,10 +1,8 @@
+import { t } from '../i18n/translate'
 import { accountOwner, belongsToAccount, mayExplicitlyImport, ownerForSave, visibleTo, type CopyOwner, type Viewer } from '../device'
 import { readOwnedItems, writeAllOwnedItems, writeOwnedItems, type GuestStorage, type OwnedBrainItem, type ThoughtDelivery } from './guestStore'
 import {
-  CAPTURE_KEPT,
-  DEVICE_SAVE_FAILED,
   GUEST_STORAGE_KEY,
-  UPDATE_KEPT,
   captureThought,
   editThought,
   removeThought,
@@ -53,13 +51,13 @@ export async function persistCapture(input: {
   if (!captured.ok) return captured
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, captured.items)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    if (!written) return { ok: false, message: t('brainDump.storeFailed'), items: [...input.items] }
     return { ...captured, where: 'device' }
   }
   const saved = await input.create({ id: input.id, text: captured.item.text })
   if (!saved.ok) {
     if (!rememberAccountItem(input.storage, input.userId ?? null, captured.item, 'create', null)) {
-      return { ok: false, message: saved.message || CAPTURE_KEPT, items: [...input.items] }
+      return { ok: false, message: saved.message || t('brainDump.captureKept'), items: [...input.items] }
     }
     return { ...captured, where: 'device' }
   }
@@ -89,7 +87,7 @@ export async function persistSort(input: {
   if (!sorted.ok) return sorted
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, sorted.items)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    if (!written) return { ok: false, message: t('brainDump.storeFailed'), items: [...input.items] }
     return sorted
   }
   const seen = accountCopy(input.storage, input.userId ?? null, input.id)
@@ -97,13 +95,13 @@ export async function persistSort(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, sorted.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? t('brainDump.updateKept') : saved.message || t('brainDump.updateKept'), items: [...input.items] }
     }
     return sorted
   }
   const shown = settlePartialSave(input.storage, input.userId ?? null, saved.item, 'bucket', seen, sorted.previous.bucket)
   if (!shown.ok) {
-    return { ok: false, message: DEVICE_SAVE_FAILED, items: input.items.map((item) => (item.id === input.id ? shown.item : item)) }
+    return { ok: false, message: t('brainDump.storeFailed'), items: input.items.map((item) => (item.id === input.id ? shown.item : item)) }
   }
   return {
     ok: true,
@@ -127,7 +125,7 @@ export async function persistEdit(input: {
   if (!edited.ok) return edited
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, edited.items)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    if (!written) return { ok: false, message: t('brainDump.storeFailed'), items: [...input.items] }
     return { ...edited, where: 'device' }
   }
   const seen = accountCopy(input.storage, input.userId ?? null, input.id)
@@ -135,7 +133,7 @@ export async function persistEdit(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, edited.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? t('brainDump.updateKept') : saved.message || t('brainDump.updateKept'), items: [...input.items] }
     }
     return { ...edited, where: 'device' }
   }
@@ -148,7 +146,7 @@ export async function persistEdit(input: {
     input.items.find((entry) => entry.id === input.id)?.text ?? edited.item.text,
   )
   if (!shown.ok) {
-    return { ok: false, message: DEVICE_SAVE_FAILED, items: edited.items.map((item) => (item.id === input.id ? shown.item : item)) }
+    return { ok: false, message: t('brainDump.storeFailed'), items: edited.items.map((item) => (item.id === input.id ? shown.item : item)) }
   }
   return {
     ok: true,
@@ -172,7 +170,7 @@ export async function persistDone(input: {
   if (!next.ok) return next
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, next.items)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    if (!written) return { ok: false, message: t('brainDump.storeFailed'), items: [...input.items] }
     return { ...next, where: 'device' }
   }
   const seen = accountCopy(input.storage, input.userId ?? null, input.id)
@@ -180,7 +178,7 @@ export async function persistDone(input: {
   if (!saved.ok) {
     const prior = input.items.find((entry) => entry.id === input.id)
     if (!rememberAccountItem(input.storage, input.userId ?? null, next.item, 'edit', prior?.updatedAt ?? null)) {
-      return { ok: false, message: input.userId ? UPDATE_KEPT : saved.message || UPDATE_KEPT, items: [...input.items] }
+      return { ok: false, message: input.userId ? t('brainDump.updateKept') : saved.message || t('brainDump.updateKept'), items: [...input.items] }
     }
     return { ...next, where: 'device' }
   }
@@ -193,7 +191,7 @@ export async function persistDone(input: {
     input.items.find((entry) => entry.id === input.id)?.done ?? input.done,
   )
   if (!shown.ok) {
-    return { ok: false, message: DEVICE_SAVE_FAILED, items: next.items.map((item) => (item.id === input.id ? shown.item : item)) }
+    return { ok: false, message: t('brainDump.storeFailed'), items: next.items.map((item) => (item.id === input.id ? shown.item : item)) }
   }
   return {
     ok: true,
@@ -213,15 +211,15 @@ export async function persistDelete(input: {
 }): Promise<ListResult> {
   const next = removeThought(input.items, input.id)
   if (next.length === input.items.length) {
-    return { ok: false, message: 'That thought is no longer in the list.', items: [...input.items] }
+    return { ok: false, message: t('brainDump.gone'), items: [...input.items] }
   }
   if (input.mode !== 'student') {
     const written = storeOwnedItems(input.storage, input.mode, input.userId ?? null, next)
-    if (!written) return { ok: false, message: DEVICE_SAVE_FAILED, items: [...input.items] }
+    if (!written) return { ok: false, message: t('brainDump.storeFailed'), items: [...input.items] }
     return { ok: true, items: next }
   }
   const removed = await input.remove(input.id)
-  if (!removed.ok) return { ok: false, message: removed.message || UPDATE_KEPT, items: [...input.items] }
+  if (!removed.ok) return { ok: false, message: removed.message || t('brainDump.updateKept'), items: [...input.items] }
   forgetAccountItem(input.storage, input.userId ?? null, input.id, true)
   return { ok: true, items: next }
 }
@@ -515,7 +513,7 @@ export function reviseParkedCreate(
 ): { ok: true } | { ok: false; message: string } {
   const parsed = parseThoughtText(text)
   if (!parsed.ok) return { ok: false, message: parsed.message }
-  if (!accountOwner(userId)) return { ok: false, message: UPDATE_KEPT }
+  if (!accountOwner(userId)) return { ok: false, message: t('brainDump.updateKept') }
   const existing = readStored(storage)
   let found = false
   const next = existing.map((copy) => {
@@ -525,8 +523,8 @@ export function reviseParkedCreate(
     found = true
     return { ...copy, item: { ...copy.item, text: parsed.text } }
   })
-  if (!found) return { ok: false, message: UPDATE_KEPT }
-  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: DEVICE_SAVE_FAILED }
+  if (!found) return { ok: false, message: t('brainDump.updateKept') }
+  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: t('brainDump.storeFailed') }
   return { ok: true }
 }
 
@@ -536,14 +534,14 @@ export async function retryParkedCreate(
   id: string,
   create: (item: BrainItem) => Promise<ThoughtPost>,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (!accountOwner(userId)) return { ok: false, message: UPDATE_KEPT }
+  if (!accountOwner(userId)) return { ok: false, message: t('brainDump.updateKept') }
   const existing = readStored(storage)
   const copy = existing.find(
     (entry) => entry.item.id === id && belongsToAccount(entry.owner, userId) && entry.delivery.status === 'parked' && entry.delivery.kind === 'create',
   )
-  if (!copy) return { ok: false, message: UPDATE_KEPT }
+  if (!copy) return { ok: false, message: t('brainDump.updateKept') }
   const result = await create(copy.item)
-  if (!result.ok) return { ok: false, message: UPDATE_KEPT }
+  if (!result.ok) return { ok: false, message: t('brainDump.updateKept') }
   const same = result.item.text === copy.item.text && result.item.bucket === copy.item.bucket && result.item.done === copy.item.done
   const next = same
     ? existing.filter((entry) => entry !== copy)
@@ -560,7 +558,7 @@ export async function retryParkedCreate(
             }
           : entry,
       )
-  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: DEVICE_SAVE_FAILED }
+  if (!writeAllOwnedItems(storage, next).ok) return { ok: false, message: t('brainDump.storeFailed') }
   return { ok: true }
 }
 

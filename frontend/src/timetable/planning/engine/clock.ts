@@ -1,6 +1,7 @@
 import type { MinuteInterval } from './types'
 import { isCalendarDate } from '../../learning-blocks/calendar'
 import { mergeIntervals, overlaps, toMinutes } from './intervals'
+import { t } from '../../../i18n/translate'
 
 /** No host timezone or implicit clock. Ambiguous/nonexistent local minutes are deliberately excluded. */
 export function createPlanningClock(timeZone: string, planningInstant: string) {
@@ -14,20 +15,20 @@ export function createPlanningClock(timeZone: string, planningInstant: string) {
   }
   function offsetAt(instant: number): number {
     const match = offsetFormat.format(instant).match(/GMT(?:([+-])(\d{2}):(\d{2})(?::(\d{2}))?)?/)
-    if (!match) throw new Error('Der Zeitzonenoffset konnte nicht bestimmt werden.')
+    if (!match) throw new Error(t('timetable.engine.offset'))
     return match[1] ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000 : 0
   }
   const instant = Date.parse(planningInstant)
   const now = localParts(instant)
   const today = `${String(now.year).padStart(4, '0')}-${String(now.month).padStart(2, '0')}-${String(now.day).padStart(2, '0')}`
-  if (!isCalendarDate(today)) throw new Error('Der Planungszeitpunkt liegt außerhalb des unterstützten Kalenderbereichs.')
+  if (!isCalendarDate(today)) throw new Error(t('timetable.engine.instantRange'))
   const earliestMinute = now.hour * 60 + now.minute + (now.second > 0 || instant % 1000 !== 0 ? 1 : 0)
   const cache = new Map<string, { nominal: number; offsets: number[]; realizations: number[][] }>()
 
   function day(date: string) {
     const cached = cache.get(date)
     if (cached) return cached
-    if (!isCalendarDate(date)) throw new Error('Ungültiger Kalendertag.')
+    if (!isCalendarDate(date)) throw new Error(t('timetable.blocks.invalidDate'))
     const nominal = Date.parse(`${date}T00:00:00Z`)
     const offsets = new Set<number>()
     // Sample a broad neighborhood, covering even historical whole-day timezone jumps.

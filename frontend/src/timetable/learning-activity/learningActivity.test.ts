@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { LocalStorageLearningActivityRepository, LEARNING_ACTIVITY_STORAGE_KEY as key } from './LocalStorageLearningActivityRepository'
 import { LocalStorageLearningBlockRepository } from '../learning-blocks/repository'
 import { LearningBlockStore } from '../learning-blocks/store'
@@ -12,6 +12,10 @@ import type { LearningActivityDocument } from './types'
 import { previewFixture } from '../planning/previewFixtures'
 import { createPreview, readPlanningSources, previewIsStale } from '../planning/preview'
 import { LocalAcceptanceDataReader } from '../planning/acceptance'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function command(value = session()): SessionCommand { return { commandId: value.commandId, expectedRevision: value.revision - 1, session: value } }
 function spontaneous(): StudySession { return { ...session(), kind: 'spontaneous', planned: null, outcome: null } }

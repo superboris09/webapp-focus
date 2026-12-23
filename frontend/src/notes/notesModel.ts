@@ -4,6 +4,9 @@
  * Storage (SQLite vs Postgres) does not appear here.
  */
 
+import { formatDateTime } from '../i18n/format'
+import { t } from '../i18n/translate'
+
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 export const MAX_FILES_PER_UPLOAD = 20
 export const TOPIC_NAME_MAX = 80
@@ -198,17 +201,17 @@ export function acceptAttribute(): string {
 export function uploadErrorMessage(code: string): string {
   switch (code) {
     case 'unsupported_type':
-      return 'This file type is not supported.'
+      return t('notes.unsupportedType')
     case 'too_large':
-      return 'This file is larger than 25 MB.'
+      return t('notes.tooLarge')
     case 'quota_exceeded':
-      return 'This file would go over your storage.'
+      return t('notes.quotaExceeded')
     case 'too_many_files':
-      return 'Only 20 files can be uploaded at a time.'
+      return t('notes.tooManyFiles')
     case 'image_too_large':
-      return 'This image is too large to open. Try a smaller one.'
+      return t('notes.imageTooLarge')
     default:
-      return 'This file was not uploaded.'
+      return t('notes.notUploaded')
   }
 }
 
@@ -310,8 +313,8 @@ export function streamKind(doc: { ext: string; previewPdfAvailable: boolean }): 
 
 export function topicNameError(name: string): string | null {
   const trimmed = name.trim()
-  if (trimmed.length === 0) return 'Enter a topic name.'
-  if (trimmed.length > TOPIC_NAME_MAX) return 'Keep the topic name under 80 characters.'
+  if (trimmed.length === 0) return t('notes.topicName')
+  if (trimmed.length > TOPIC_NAME_MAX) return t('notes.topicNameLength')
   return null
 }
 
@@ -408,7 +411,7 @@ export function whatsAppShareUrl(url: string, name?: string): string {
 }
 
 export function gmailShareUrl(url: string, name?: string): string {
-  const subject = name && name.trim().length > 0 ? name.trim() : 'Shared note'
+  const subject = name && name.trim().length > 0 ? name.trim() : t('notes.sharedNote')
   const params = new URLSearchParams({
     view: 'cm',
     fs: '1',
@@ -428,12 +431,14 @@ export function telegramShareUrl(url: string, name?: string): string {
 export function shareExpiryLabel(expiresAt: string, locale?: string, timeZone?: string): string | null {
   const date = new Date(expiresAt)
   if (Number.isNaN(date.getTime())) return null
-  const formatted = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(date)
-  return `Expires ${formatted}`
+  const formatted = locale
+    ? new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone,
+      }).format(date)
+    : formatDateTime(date, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) })
+  return t('notes.expires', { when: formatted })
 }
 
 export function sidebarStateFromStored(value: string | null): SidebarState {
@@ -488,21 +493,36 @@ export function updateSelection(
 }
 
 export function deleteNotesCopy(count: number): { title: string; body: string; confirm: string } {
-  const label = count === 1 ? '1 note' : `${count} notes`
   return {
-    title: `Delete ${label}?`,
-    body:
-      count === 1
-        ? 'This note will be removed from your library.'
-        : `These ${count} notes will be removed from your library.`,
-    confirm: `Delete ${label}`,
+    title: t('notes.deleteNotesTitle', { count }),
+    body: t('notes.deleteNotesBody', { count }),
+    confirm: t('notes.deleteNotesConfirm', { count }),
   }
 }
 
 export function deleteTopicCopy(name: string): { title: string; body: string } {
   return {
-    title: `Delete "${name}"?`,
-    body: 'Notes in this topic stay in your library and become uncategorized.',
+    title: t('notes.deleteTopicTitle', { name }),
+    body: t('notes.deleteTopicBody'),
+  }
+}
+
+export function weekdayLabel(weekday: Weekday): string {
+  switch (weekday) {
+    case 'Mon':
+      return t('notes.weekdayMon')
+    case 'Tue':
+      return t('notes.weekdayTue')
+    case 'Wed':
+      return t('notes.weekdayWed')
+    case 'Thu':
+      return t('notes.weekdayThu')
+    case 'Fri':
+      return t('notes.weekdayFri')
+    case 'Sat':
+      return t('notes.weekdaySat')
+    case 'Sun':
+      return t('notes.weekdaySun')
   }
 }
 

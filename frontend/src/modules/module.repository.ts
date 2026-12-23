@@ -1,3 +1,4 @@
+import { mt } from './moduleText.ts'
 import type { ModuleInput, StudyModule } from './module.types.ts'
 
 export interface ModuleRepository {
@@ -10,7 +11,7 @@ export interface ModuleRepository {
 
 export class ModuleNotFoundError extends Error {
   constructor(id: string) {
-    super(`Modul nicht gefunden: ${id}`)
+    super(mt('modules.notFound', { id }))
     this.name = 'ModuleNotFoundError'
   }
 }

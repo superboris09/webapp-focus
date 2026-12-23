@@ -1,8 +1,8 @@
+import { t } from '../i18n/translate'
 import { liveCheckInBody, type PhoneCheckInBody, type PhonePostResult } from './deviceQueue'
 import { isEnergy, isMood, type CheckIn } from './model'
 
 const TIMEOUT_MS = 20_000
-const UNREACHABLE = 'The server could not be reached. Nothing was lost.'
 
 export async function listCheckIns(): Promise<
   { ok: true; items: CheckIn[] } | { ok: false; status: number; message: string }
@@ -10,7 +10,7 @@ export async function listCheckIns(): Promise<
   const result = await request('/api/check-ins', { method: 'GET' })
   if (!result.ok) return result
   const items = parseList(result.body)
-  if (!items) return { ok: false, status: result.status, message: 'Your check-ins could not be loaded. Nothing was changed.' }
+  if (!items) return { ok: false, status: result.status, message: t('checkIn.loadFailed') }
   return { ok: true, items }
 }
 
@@ -18,9 +18,9 @@ export async function saveCheckIn(checkIn: CheckIn): Promise<
   { ok: true; checkIn: CheckIn } | { ok: false; message: string }
 > {
   const result = await request('/api/check-ins', { method: 'POST', json: liveCheckInBody(checkIn) })
-  if (!result.ok) return { ok: false, message: result.message || UNREACHABLE }
+  if (!result.ok) return { ok: false, message: result.message || t('checkIn.unreachable') }
   const saved = parseCheckIn(result.body)
-  if (!saved) return { ok: false, message: 'That check-in could not be saved. It is still on this page.' }
+  if (!saved) return { ok: false, message: t('checkIn.saveFailed') }
   return { ok: true, checkIn: saved }
 }
 
@@ -76,14 +76,14 @@ async function request(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    return { ok: false, status: 0, message: UNREACHABLE, body: null }
+    return { ok: false, status: 0, message: t('checkIn.unreachable'), body: null }
   }
   const body = await readJson(response)
   if (response.ok) return { ok: true, status: response.status, body }
   return {
     ok: false,
     status: response.status,
-    message: messageOf(body) || (response.status === 401 ? 'Sign in to continue.' : UNREACHABLE),
+    message: messageOf(body) || (response.status === 401 ? t('errors.signIn') : t('checkIn.unreachable')),
     body,
   }
 }

@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { fixture } from './fixtures'
 import { planWeek } from './planWeek'
 import { summarizePlan } from './summarizePlan'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Gemeinsame Diagnose für erzeugte und bearbeitete Pläne', () => {
   it('erhält alle Bilanzen eines vollständigen Engine-Ergebnisses', () => {

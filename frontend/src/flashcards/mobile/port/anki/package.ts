@@ -1,10 +1,10 @@
+import { t } from '../../../../i18n/translate'
 import { isSafeImageName, parseCardHtml } from '../../html'
 import { imageFileKind } from '../../images'
 import { isSafeZipName } from './zip'
 import { duplicateIdentity, imageFingerprint, lookupKeys, registrationKeys } from '../import/duplicates'
 
-const ANKI21B_MESSAGE =
-  'Dieses Anki-Paket verwendet das neuere Format collection.anki21b. Die Sammlung ist mit Zstandard komprimiert, und diese App kann das nicht entpacken. Exportiere den Stapel in Anki als klassisches Paket mit collection.anki2 oder als CSV/TSV.'
+const anki21bMessage = () => t('flashcards.anki.anki21b')
 
 export type AnkiQuery = {
   get(sql: string, ...params: (string | number | null)[]): Promise<Record<string, unknown> | null>
@@ -39,22 +39,22 @@ export type AnkiPackagePreview = {
 
 export function inspectApkg(files: Map<string, Uint8Array>): { collection: Uint8Array; media: Map<string, Uint8Array> } {
   if (files.has('collection.anki21b') && !files.has('collection.anki2')) {
-    throw new Error(ANKI21B_MESSAGE)
+    throw new Error(anki21bMessage())
   }
 
   if (!files.has('collection.anki2')) {
     if (files.has('collection.anki21')) {
       throw new Error(
-        'Dieses Paket enthält collection.anki21, aber nicht das klassische collection.anki2. Exportiere es in Anki erneut als klassisches Paket.'
+        t('flashcards.anki.anki21')
       )
     }
 
-    throw new Error('Das Paket enthält keine collection.anki2 und kann nicht importiert werden.')
+    throw new Error(t('flashcards.anki.noCollection'))
   }
 
   const collection = files.get('collection.anki2')
   if (!collection || !isSqliteFile(collection)) {
-    throw new Error('Die Sammlung collection.anki2 ist beschädigt.')
+    throw new Error(t('flashcards.anki.damaged'))
   }
 
   return { collection, media: readMediaMap(files) }
@@ -63,11 +63,11 @@ export function inspectApkg(files: Map<string, Uint8Array>): { collection: Uint8
 export async function readAnkiCollection(query: AnkiQuery, mediaBytes: Map<string, Uint8Array>): Promise<AnkiPackagePreview> {
   const column = await query.get('SELECT models, decks FROM col LIMIT 1')
   if (!column || typeof column.models !== 'string' || typeof column.decks !== 'string') {
-    throw new Error('Die Anki-Sammlung enthält keine Kartenvorlagen.')
+    throw new Error(t('flashcards.anki.noModels'))
   }
 
-  const models = parseJsonRecord(column.models, 'Die Kartenvorlagen sind beschädigt.')
-  const decks = parseJsonRecord(column.decks, 'Die Anki-Stapel sind beschädigt.')
+  const models = parseJsonRecord(column.models, t('flashcards.anki.modelsDamaged'))
+  const decks = parseJsonRecord(column.decks, t('flashcards.anki.decksDamaged'))
   const notes = await query.all('SELECT id, mid, flds FROM notes')
   const cards = await query.all('SELECT nid, did, ord FROM cards')
   const notesById = new Map<number, { mid: number; fields: string }>()
@@ -76,7 +76,7 @@ export async function readAnkiCollection(query: AnkiQuery, mediaBytes: Map<strin
     const id = numberField(note.id)
     const mid = numberField(note.mid)
     if (id === null || mid === null || typeof note.flds !== 'string') {
-      throw new Error('Eine Anki-Notiz konnte nicht gelesen werden.')
+      throw new Error(t('flashcards.anki.noteUnreadable'))
     }
     notesById.set(id, { mid, fields: note.flds })
   }
@@ -96,7 +96,7 @@ export async function readAnkiCollection(query: AnkiQuery, mediaBytes: Map<strin
     const topic = deckName(decks, deckId)
 
     if (!note || ordinal === null) {
-      issues.push({ topic, reason: 'Die Karte verweist auf eine fehlende Notiz.' })
+      issues.push({ topic, reason: t('flashcards.anki.missingNote') })
       continue
     }
 
@@ -108,13 +108,13 @@ export async function readAnkiCollection(query: AnkiQuery, mediaBytes: Map<strin
       continue
     }
 
-    const front = checkSide(rendered.front, 'Vorderseite', mediaBytes)
+    const front = checkSide(rendered.front, 'front', mediaBytes)
     if (!front.ok) {
       issues.push({ topic, reason: front.reason })
       continue
     }
 
-    const back = checkSide(rendered.back, 'Rückseite', mediaBytes)
+    const back = checkSide(rendered.back, 'back', mediaBytes)
     if (!back.ok) {
       issues.push({ topic, reason: back.reason })
       continue
@@ -134,7 +134,7 @@ export async function readAnkiCollection(query: AnkiQuery, mediaBytes: Map<strin
 
     if (lookupKeys(identity).some((key) => seen.has(key))) {
       duplicatesInFile += 1
-      issues.push({ topic, reason: 'Dieselbe Vorder- und Rückseite kommt in der Datei mehrfach vor.' })
+      issues.push({ topic, reason: t('flashcards.anki.duplicateSides') })
       continue
     }
 
@@ -211,12 +211,12 @@ function renderNote(
   ordinal: number
 ): { ok: true; front: string; back: string } | { ok: false; reason: string } {
   if (!model || typeof model !== 'object') {
-    return { ok: false, reason: 'Die Kartenvorlage fehlt.' }
+    return { ok: false, reason: t('flashcards.anki.templateMissing') }
   }
 
   const record = model as { type?: unknown; flds?: unknown; tmpls?: unknown }
   if (record.type !== 0) {
-    return { ok: false, reason: 'Lückentext- oder Spezialkarten können nicht zuverlässig dargestellt werden.' }
+    return { ok: false, reason: t('flashcards.anki.cloze') }
   }
 
   const names = fieldNames(record.flds)
@@ -224,7 +224,7 @@ function renderNote(
   const template = templates[ordinal] as { qfmt?: unknown; afmt?: unknown } | undefined
 
   if (!names || !template || typeof template.qfmt !== 'string' || typeof template.afmt !== 'string') {
-    return { ok: false, reason: 'Die Kartenvorlage kann nicht zuverlässig gelesen werden.' }
+    return { ok: false, reason: t('flashcards.anki.templateUnreadable') }
   }
 
   const values = fields.split('\u001f')
@@ -249,7 +249,7 @@ function renderNote(
 
 function applyTemplate(template: string, fields: Record<string, string>): { ok: true; html: string } | { ok: false; reason: string } {
   if (/\{\{[#/^]|{{(?:cloze|type|hint):/i.test(template)) {
-    return { ok: false, reason: 'Diese Kartenvorlage enthält Bedingungen oder Spezialfelder und wird nicht importiert.' }
+    return { ok: false, reason: t('flashcards.anki.specialFields') }
   }
 
   let result = ''
@@ -261,10 +261,10 @@ function applyTemplate(template: string, fields: Record<string, string>): { ok: 
     result += template.slice(last, match.index)
     const name = match[1]!.trim()
     if (name === 'FrontSide') {
-      return { ok: false, reason: 'Die Vorderseite kann in dieser Vorlage nicht aufgelöst werden.' }
+      return { ok: false, reason: t('flashcards.anki.frontUnresolved') }
     }
     if (!Object.prototype.hasOwnProperty.call(fields, name)) {
-      return { ok: false, reason: `Das Vorlagenfeld ${name} ist nicht vorhanden.` }
+      return { ok: false, reason: t('flashcards.anki.missingField', { name }) }
     }
     result += fields[name]
     last = match.index + match[0].length
@@ -275,32 +275,33 @@ function applyTemplate(template: string, fields: Record<string, string>): { ok: 
 
 function checkSide(
   html: string,
-  label: 'Vorderseite' | 'Rückseite',
+  label: 'front' | 'back',
   mediaBytes: Map<string, Uint8Array>
 ): { ok: true; images: string[] } | { ok: false; reason: string } {
+  const side = label === 'front' ? t('flashcards.anki.front') : t('flashcards.anki.back')
   if (html.length > 10000) {
-    return { ok: false, reason: `Die ${label} ist länger als 10000 Zeichen.` }
+    return { ok: false, reason: t('flashcards.anki.sideTooLong', { side }) }
   }
 
   if (/\[sound:|<script\b|javascript:/i.test(html)) {
-    return { ok: false, reason: `Die ${label} enthält Audio oder aktive Inhalte und wird nicht importiert.` }
+    return { ok: false, reason: t('flashcards.anki.sideActive', { side }) }
   }
 
   const parsed = parseCardHtml(html)
   if (!parsed.ok) {
-    return { ok: false, reason: `${label}: ${parsed.reason}` }
+    return { ok: false, reason: `${side}: ${parsed.reason}` }
   }
 
   for (const name of parsed.images) {
     if (!isSafeImageName(name)) {
-      return { ok: false, reason: `Ein Bild auf der ${label} hat einen unsicheren Dateinamen.` }
+      return { ok: false, reason: t('flashcards.anki.unsafeImage', { side }) }
     }
     const bytes = mediaBytes.get(name)
     if (!bytes) {
-      return { ok: false, reason: `Das Bild ${name} fehlt im Anki-Paket.` }
+      return { ok: false, reason: t('flashcards.anki.missingImage', { name }) }
     }
     if (!imageFileKind(bytes)) {
-      return { ok: false, reason: `Das Bild ${name} hat ein Format, das nicht angezeigt werden kann.` }
+      return { ok: false, reason: t('flashcards.anki.badImageFormat', { name }) }
     }
   }
 
@@ -317,18 +318,18 @@ function readMediaMap(files: Map<string, Uint8Array>): Map<string, Uint8Array> {
   try {
     parsed = JSON.parse(new TextDecoder().decode(media).replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error('Die Medienzuordnung im Anki-Paket ist ungültig.')
+    throw new Error(t('flashcards.anki.mediaMapInvalid'))
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Die Medienzuordnung im Anki-Paket ist ungültig.')
+    throw new Error(t('flashcards.anki.mediaMapInvalid'))
   }
 
   const result = new Map<string, Uint8Array>()
 
   for (const [entry, filename] of Object.entries(parsed)) {
     if (!isSafeZipName(entry) || typeof filename !== 'string' || !isSafeZipName(filename)) {
-      throw new Error('Die Medienzuordnung enthält einen unsicheren Dateinamen.')
+      throw new Error(t('flashcards.anki.unsafeMediaName'))
     }
     const bytes = files.get(entry)
     if (!bytes) {
@@ -364,7 +365,7 @@ function deckName(decks: Record<string, unknown>, deckId: number | null): string
 
 function sharedRoot(topics: string[]): string {
   if (topics.length === 0) {
-    return 'Anki-Import'
+    return t('flashcards.anki.importName')
   }
 
   const parts = topics.map((topic) => topic.split('::'))
@@ -375,7 +376,7 @@ function sharedRoot(topics: string[]): string {
     depth += 1
   }
 
-  return first.slice(0, Math.max(depth, 1)).join('::') || 'Anki-Import'
+  return first.slice(0, Math.max(depth, 1)).join('::') || t('flashcards.anki.importName')
 }
 
 function excerpt(html: string): string {

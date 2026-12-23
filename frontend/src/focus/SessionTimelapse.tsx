@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import { labelForLink } from '../study-link/options'
 import {
   formatSpan,
@@ -15,20 +16,21 @@ type SessionTimelapseProps = {
   onRange: (range: HistoryRange) => void
 }
 
-const RANGES: { id: HistoryRange; label: string }[] = [
-  { id: 'week', label: 'Past week' },
-  { id: 'month', label: 'Past month' },
+const RANGES: { id: HistoryRange; labelKey: 'timer.pastWeek' | 'timer.pastMonth' }[] = [
+  { id: 'week', labelKey: 'timer.pastWeek' },
+  { id: 'month', labelKey: 'timer.pastMonth' },
 ]
 
 export default function SessionTimelapse({ view, range, onRange }: SessionTimelapseProps) {
+  const { t } = useI18n()
   const note = historyNote(view)
   const recent = [...view.sessions].reverse()
 
   return (
     <section className="timer-lapse" aria-labelledby="timer-lapse-title">
       <div className="timer-lapse-head">
-        <h2 id="timer-lapse-title">Sessions</h2>
-        <div className="timer-segment" role="group" aria-label="History range">
+        <h2 id="timer-lapse-title">{t('timer.sessions')}</h2>
+        <div className="timer-segment" role="group" aria-label={t('timer.historyRange')}>
           {RANGES.map((item) => (
             <button
               key={item.id}
@@ -36,13 +38,13 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
               aria-pressed={range === item.id}
               onClick={() => onRange(item.id)}
             >
-              {item.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>
       </div>
       <p className="timer-lapse-summary">
-        {view.pending && view.sessions.length === 0 ? 'Checking saved sessions.' : summarizeSessions(view.sessions)}
+        {view.pending && view.sessions.length === 0 ? t('timer.checkingSaved') : summarizeSessions(view.sessions)}
       </p>
       {note ? <p className="timer-lapse-note">{note}</p> : null}
       {view.sessions.length === 0 ? null : (
@@ -54,7 +56,10 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
                 className="timer-lapse-block"
                 data-mode={session.mode}
                 style={{ flexGrow: Math.max(sessionSpan(session), 1), flexBasis: 0 }}
-                title={`${session.mode === 'work' ? 'Work' : 'Pause'}, ${formatSpan(sessionSpan(session))}`}
+                title={t('timer.sessionTitle', {
+                  mode: session.mode === 'work' ? t('timer.work') : t('timer.pause'),
+                  span: formatSpan(sessionSpan(session)),
+                })}
               />
             ))}
           </div>
@@ -62,7 +67,7 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
             {recent.map((session) => (
               <li key={session.id}>
                 <span className="timer-lapse-mode" data-mode={session.mode}>
-                  {session.mode === 'work' ? 'Work' : 'Pause'}
+                  {session.mode === 'work' ? t('timer.work') : t('timer.pause')}
                 </span>
                 <span className="timer-lapse-when">{formatWhen(session.startedAt, session.stoppedAt)}</span>
                 <span className="timer-lapse-length">{formatSpan(sessionSpan(session))}</span>

@@ -1,4 +1,5 @@
 import { formatLocalDue, localDayBounds } from '../../learning/day'
+import { t } from '../../../../i18n/translate'
 
 export type HistoryEntry = {
   kind: 'day'
@@ -18,8 +19,9 @@ export type HistoryReview = {
   sessionId: number | null
 }
 
-export const VOLUNTARY_PRACTICE_NOTE =
-  'Keine Wiederholungen fällig. Das Üben alter Lerntage ist freiwillig und ändert den Lernstand nicht.'
+export function voluntaryPracticeNote(): string {
+  return t('flashcards.history.voluntaryNote')
+}
 
 export function dueReviewAction(dueCount: number): 'study' | 'history' {
   return dueCount > 0 ? 'study' : 'history'
@@ -81,16 +83,16 @@ export function historyEntryTitle(entry: HistoryEntry): string {
 }
 
 export function historyEntryCount(entry: HistoryEntry): string {
-  return entry.cardIds.length === 1 ? '1 Karte' : `${entry.cardIds.length} Karten`
+  return entry.cardIds.length === 1 ? t('flashcards.history.oneCard') : t('flashcards.history.cards', { count: entry.cardIds.length })
 }
 
 export function historyEntryKindLabel(_entry: HistoryEntry): string {
-  return 'Lerntag'
+  return t('flashcards.history.day')
 }
 
 export function historyEntryNote(entry: HistoryEntry): string | null {
   if (entry.cardIds.length === 0) {
-    return 'Die Karten dieses Lerntags sind nicht mehr im Stapel.'
+    return t('flashcards.history.missingCards')
   }
 
   return null

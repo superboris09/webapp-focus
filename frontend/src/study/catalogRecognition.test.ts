@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
 import { hasSixSemesterColumns, suggestStudyCatalog, type CatalogLayoutLine, TU_DARMSTADT_CATALOG } from './studyCatalog'
 import { ORIGINAL_STUDY_PLAN_OCR } from './originalStudyPlanOcr.fixture'
 import { catalogPreviewFromOcr } from './imageImport'
 import { emptyOrganizer } from './organizer'
 import { ocrImageDimensions } from './localOcr'
+
+beforeEach(() => { resetLanguageForTests('de') })
 
 // Controlled geometry for structural unit tests; the end-to-end browser test uses real OCR boxes.
 const headings = (): CatalogLayoutLine[] => Array.from({ length: 6 }, (_, index) => ({

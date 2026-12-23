@@ -1,20 +1,19 @@
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 
 export default function ContactPage() {
+  const { t } = useI18n()
   return (
     <>
       <SiteHeader />
       <main className="prose-page">
-        <p className="kicker">Contact</p>
-        <h1>The public address is not listed yet.</h1>
-        <p>
-          When the operator adds an email or a mailing address, it will appear here. There is no form
-          pretending to send a message.
-        </p>
+        <p className="kicker">{t('home.contactKicker')}</p>
+        <h1>{t('home.contactTitle')}</h1>
+        <p>{t('home.contactLead')}</p>
         <section id="offices" aria-labelledby="offices-title">
-          <h2 id="offices-title">Offices</h2>
-          <p>No public office address has been added.</p>
+          <h2 id="offices-title">{t('home.offices')}</h2>
+          <p>{t('home.officesEmpty')}</p>
         </section>
       </main>
       <SiteFooter />

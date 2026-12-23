@@ -1,3 +1,6 @@
+import { t } from '../../i18n/translate'
+import { formatIsoDate } from '../../i18n/format'
+
 export function isCalendarDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -9,15 +12,15 @@ export function localDate(now = new Date()): string {
 }
 
 export function addDays(value: string, days: number): string {
-  if (!isCalendarDate(value) || !Number.isInteger(days)) throw new Error('Ungültiger Kalendertag.')
+  if (!isCalendarDate(value) || !Number.isInteger(days)) throw new Error(t('timetable.blocks.invalidDate'))
   const date = new Date(`${value}T00:00:00.000Z`)
   date.setUTCDate(date.getUTCDate() + days)
-  if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) throw new Error('Datumsgrenze erreicht.')
+  if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) throw new Error(t('timetable.blocks.dateLimit'))
   return date.toISOString().slice(0, 10)
 }
 
 export function weekStart(value: string): string {
-  if (!isCalendarDate(value)) throw new Error('Ungültiger Kalendertag.')
+  if (!isCalendarDate(value)) throw new Error(t('timetable.blocks.invalidDate'))
   const weekday = new Date(`${value}T00:00:00.000Z`).getUTCDay()
   return addDays(value, -((weekday + 6) % 7))
 }
@@ -35,7 +38,7 @@ export function weekNumber(value: string): { year: number; week: number } {
 }
 
 export function displayDate(value: string): string {
-  return value.split('-').reverse().join('.')
+  return formatIsoDate(value)
 }
 
 export function minutes(value: string): number {

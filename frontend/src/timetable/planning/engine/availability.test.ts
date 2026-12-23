@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { computeAvailability } from './availability'
 import { prepareInput } from './input'
 import { block, fixture, id } from './fixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Freie Lernzeit und verbleibende Budgets', () => {
   it('zieht Verpflichtungen nur einmal ab, respektiert direkte Nachbarn und schützt bestehende Blöcke samt Pausen', () => {

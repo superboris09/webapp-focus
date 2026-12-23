@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { LearningBlockContext } from '../learning-blocks/LearningBlockProvider'
 import LearningBlockDetails from '../learning-blocks/LearningBlockDetails'
@@ -9,6 +9,10 @@ import { WeekCalendar } from '../learning-blocks/WeekCalendar'
 import { createPreview } from './preview'
 import { previewFixture } from './previewFixtures'
 import PlanPreviewPanel from './PlanPreviewPanel'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup() {
   const context = await previewFixture(false, true)

@@ -13,6 +13,7 @@ import type { LearningActivityDocument, SessionWriteResult, WeeklyGoalSnapshot }
 import type { CarryoverBatch } from '../review/types'
 import { LearningActivityStore } from './store'
 import { appendGoalSnapshot } from '../review/goals'
+import { t } from '../../i18n/translate'
 
 export const LEARNING_ACTIVITY_STORAGE_KEY = 'focus.demo.learningBlocks'
 export const LEARNING_ACTIVITY_STORAGE_VERSION = 3
@@ -28,7 +29,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
   private get storage() { return this.options.storage ?? globalThis.localStorage }
   private readRaw(): string | null {
     try { return this.storage.getItem(LEARNING_ACTIVITY_STORAGE_KEY) }
-    catch (cause) { throw new LearningBlockStorageError('Lernaktivitäten konnten nicht gelesen werden. Vorhandene Daten werden nicht überschrieben.', cause) }
+    catch (cause) { throw new LearningBlockStorageError(t('timetable.storage.readActivities'), cause) }
   }
   readCurrent(): LearningActivityDocument {
     try {
@@ -36,13 +37,13 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
       this.loaded = structuredClone(document)
       return document
     } catch (cause) {
-      throw new LearningBlockStorageError('Lernblöcke und Sessions konnten nicht gelesen werden. Vorhandene Daten werden nicht überschrieben.', cause)
+      throw new LearningBlockStorageError(t('timetable.storage.readBlocks'), cause)
     }
   }
   async load(): Promise<LearningActivityDocument> { return this.readCurrent() }
   private now(): string {
     const instant = (this.options.now ?? (() => new Date().toISOString()))()
-    if (!isTimestamp(instant)) throw new Error('Ungültiger Zeitstempel.')
+    if (!isTimestamp(instant)) throw new Error(t('timetable.storage.invalidStamp'))
     return instant
   }
   /** A single synchronous local write; localStorage provides no cross-tab compare-and-swap. */
@@ -50,7 +51,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
     const raw = this.readRaw()
     let current: LearningActivityDocument
     try { current = readActivityDocument(raw) }
-    catch (cause) { throw new LearningBlockStorageError('Beschädigte oder unbekannte Daten werden nicht überschrieben.', cause) }
+    catch (cause) { throw new LearningBlockStorageError(t('timetable.storage.corrupt'), cause) }
     if (current.revision !== expectedRevision) throw new ActivityRevisionConflictError()
     const candidate = update(structuredClone(current))
     const timestamps = [this.now(), current.updatedAt ?? '', ...candidate.blocks.map(block => block.updatedAt),
@@ -63,7 +64,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
     beforeCommit()
     if (this.readRaw() !== raw) throw new ActivityRevisionConflictError()
     try { this.storage.setItem(LEARNING_ACTIVITY_STORAGE_KEY, serialized) }
-    catch (cause) { throw new LearningBlockStorageError('Lernaktivitäten konnten nicht gespeichert werden. Bitte erneut versuchen.', cause) }
+    catch (cause) { throw new LearningBlockStorageError(t('timetable.storage.saveActivities'), cause) }
     this.loaded = structuredClone(document)
     return document
   }
@@ -81,7 +82,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
     assertSessionFeedbackForWrite(session)
     if (session.kind === 'planned' && !current.sessions.some(previous => previous.id === session.id)) {
       const block = [...current.blocks, ...current.archivedBlocks.map(entry => entry.block)].find(block => block.id === session.planned.blockId)
-      if (!block || (['moduleId', 'date', 'startTime', 'endTime', 'goal'] as const).some(key => block[key] !== session.planned[key])) throw new Error('Der ursprüngliche Session-Termin stimmt nicht mit dem Lernblock überein.')
+      if (!block || (['moduleId', 'date', 'startTime', 'endTime', 'goal'] as const).some(key => block[key] !== session.planned[key])) throw new Error(t('timetable.sessions.snapshotMismatch'))
     }
     const document = this.commit(expectedRevision, state => ({ ...state, sessions: result.state.sessions, sessionReceipts: result.state.receipts,
       sessionHistory: [...state.sessionHistory, { documentRevision: state.revision + 1, session }] }))
@@ -124,7 +125,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
       if (existing.requestFingerprint !== batch.requestFingerprint) throw new ActivityRevisionConflictError()
       return { receipt: existing, alreadyApplied: true }
     }
-    if (!isModuleId(batch.operationId) || !/^[a-f0-9]{64}$/.test(batch.requestFingerprint) || !isTimestamp(batch.appliedAt) || !batch.changes.length) throw new Error('Ungültige Umplanung.')
+    if (!isModuleId(batch.operationId) || !/^[a-f0-9]{64}$/.test(batch.requestFingerprint) || !isTimestamp(batch.appliedAt) || !batch.changes.length) throw new Error(t('timetable.storage.invalidReschedule'))
     const affected = new Set<string>(), proposalIds = new Set<string>()
     const changedBlockIds: string[] = [], archivedBlockIds: string[] = [], addedBlockIds: string[] = []
     const usedIds = new Set([...current.blocks.map(block => block.id), ...current.archivedBlocks.map(entry => entry.block.id), ...current.acceptedPlans.flatMap(plan => plan.blockIds)])
@@ -132,7 +133,7 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
     const archives = [...current.archivedBlocks]
     // The service rechecks future times and the complete final plan in the profile zone.
     for (const change of batch.changes) {
-      if (change.kind !== 'add' && change.kind !== 'move' && change.kind !== 'remove') throw new Error('Unbekannte Umplanungsänderung.')
+      if (change.kind !== 'add' && change.kind !== 'move' && change.kind !== 'remove') throw new Error(t('timetable.storage.unknownChange'))
       if (change.kind !== 'add') {
         const block = current.blocks.find(block => block.id === change.before.id)
         if (!block || affected.has(block.id) || block.source !== 'planner' || current.lockedBlockIds?.includes(block.id)
@@ -146,12 +147,12 @@ export class LocalStorageLearningActivityRepository implements LearningActivityR
         }
       }
       if (change.kind !== 'remove') {
-        if (!isPlanIdentity(change.after.proposalId) || proposalIds.has(change.after.proposalId)) throw new Error('Ungültige oder doppelte Vorschlags-ID.')
+        if (!isPlanIdentity(change.after.proposalId) || proposalIds.has(change.after.proposalId)) throw new Error(t('timetable.storage.invalidProposal'))
         proposalIds.add(change.after.proposalId)
       }
       if (change.kind === 'add') {
         const id = (this.options.createId ?? (() => crypto.randomUUID()))()
-        if (!isModuleId(id) || usedIds.has(id)) throw new Error('Ungültige oder doppelte Lernblock-ID.')
+        if (!isModuleId(id) || usedIds.has(id)) throw new Error(t('timetable.storage.invalidBlockId'))
         usedIds.add(id); addedBlockIds.push(id)
         additions.push({ ...normalizeBlock(change.after), id, source: 'planner', planId: `reschedule/${batch.operationId}`, proposalBlockId: change.after.proposalId,
           acceptedAt: batch.appliedAt, createdAt: batch.appliedAt, updatedAt: batch.appliedAt })

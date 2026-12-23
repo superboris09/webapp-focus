@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { resetLanguageForTests } from '../i18n/language'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { changeModuleStatus, emptyOrganizer, parseOrganizer, semesterLoad, studyProgress, type OrganizerModule } from './organizer'
@@ -8,6 +9,8 @@ import { OrganizerRepository } from './organizer.repository'
 import StudyPlanGraph, { studyPlanColumns } from './StudyPlanGraph'
 import { ImportRows } from './StudyImageImport'
 import type { StudyModule } from '../modules/module.types'
+
+beforeEach(() => { resetLanguageForTests('de') })
 
 describe('Geprüfter Katalog TU Darmstadt PO 2021, Anhang I (04.02.2021)', () => {
   it('enthält genau 32 konkrete Pflichtmodule mit 158 CP, zwei variable Gruppen und 180 CP Abschlussziel', () => {

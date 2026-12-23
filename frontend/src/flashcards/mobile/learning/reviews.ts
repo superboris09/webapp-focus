@@ -1,12 +1,14 @@
+import { t } from '../../../i18n/translate'
+
 export const REVIEW_RATINGS = [1, 2, 3, 4] as const;
 
 export type ReviewRating = (typeof REVIEW_RATINGS)[number];
 
 export const REVIEW_RATING_LABELS: Record<ReviewRating, string> = {
-  1: 'Vergessen',
-  2: 'Schwer',
-  3: 'Gut',
-  4: 'Einfach',
+  get 1() { return t('flashcards.learning.again') },
+  get 2() { return t('flashcards.learning.hard') },
+  get 3() { return t('flashcards.learning.good') },
+  get 4() { return t('flashcards.learning.easy') },
 };
 
 export type SessionCounts = Record<ReviewRating, number>;

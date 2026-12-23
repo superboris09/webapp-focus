@@ -1,8 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import ProgressPage from './ProgressPage'
 import { MemoryRouter } from 'react-router-dom'
+import { resetLanguageForTests } from '../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const state = vi.hoisted(() => ({ navigate: vi.fn(), changeWeek: vi.fn(), openCalendar: null as null | ((week: string) => void), view: '' }))
 vi.mock('react-router-dom', async original => ({ ...await original<typeof import('react-router-dom')>(), useNavigate: () => state.navigate }))

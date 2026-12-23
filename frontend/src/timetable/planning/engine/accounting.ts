@@ -8,6 +8,7 @@ import { assertInstant, assertZone } from '../../sessions/time'
 import { isModuleId } from '../../../modules/module.validation'
 import type { StudyAllocation, StudySession } from '../../sessions/types'
 import type { DeepReadonly } from '../types'
+import { t } from '../../../i18n/translate'
 
 export type LearningTimeInput = {
   weekOf: string
@@ -51,11 +52,11 @@ export function calculateLearningTime(input: LearningTimeInput) {
   const days = weekDays(input.weekOf), first = days[0], last = days[6]
   const inWeek = (date: string) => date >= first && date <= last
   const blocks = input.blocks.map(value => parseBlock(value))
-  if (new Set(blocks.map(block => block.id)).size !== blocks.length) throw new SessionValidationError('blocks', 'Doppelte Lernblock-IDs.')
+  if (new Set(blocks.map(block => block.id)).size !== blocks.length) throw new SessionValidationError('blocks', t('timetable.storage.duplicateBlocks'))
   const sessions = normalizeStudySessions(input.sessions, { planningInstant: input.planningInstant })
   const clock = createPlanningClock(input.timeZone, input.planningInstant), now = Date.parse(input.planningInstant)
-  if (new Set(input.weeklyTargets.map(target => target.moduleId)).size !== input.weeklyTargets.length) throw new SessionValidationError('weeklyTargets', 'Doppelte Modulziele.')
-  for (const target of input.weeklyTargets) if (!isModuleId(target.moduleId) || target.minutes !== null && (!Number.isSafeInteger(target.minutes) || target.minutes < 0)) throw new SessionValidationError('weeklyTargets', 'Ungültiges oder fehlendes Wochenziel; unbekannte Werte ausdrücklich als null angeben.')
+  if (new Set(input.weeklyTargets.map(target => target.moduleId)).size !== input.weeklyTargets.length) throw new SessionValidationError('weeklyTargets', t('timetable.storage.duplicateGoals'))
+  for (const target of input.weeklyTargets) if (!isModuleId(target.moduleId) || target.minutes !== null && (!Number.isSafeInteger(target.minutes) || target.minutes < 0)) throw new SessionValidationError('weeklyTargets', t('timetable.storage.invalidGoal'))
   const balances = new Map<string, LearningTimeBalance>()
   const get = (moduleId: string) => {
     let value = balances.get(moduleId)
@@ -94,8 +95,8 @@ export function calculateLearningTime(input: LearningTimeInput) {
     const balance = get(block.moduleId), day = daily.find(day => day.date === block.date)!
     balance.futureReservedMinutes += future; balance.pastUnreportedMinutes += unknown
     day.futureReservedMinutes += future; day.pastUnreportedMinutes += unknown
-    if (unknown > 0) warnings.push({ code: 'feedback-open', blockId: block.id, message: 'Vergangene Lernzeit ohne Rückmeldung ist keine bestätigte Leistung und wird für die Belastung konservativ reserviert.' })
-    if (!contains(clock.safeWindows(block.date), { start: toMinutes(block.startTime), end: toMinutes(block.endTime) })) warnings.push({ code: 'ambiguous-planned-time', blockId: block.id, message: 'Der geplante Termin berührt eine Zeitumstellung; die Zeitbilanz verwendet konservativ alle möglichen Zeitinterpretationen.' })
+    if (unknown > 0) warnings.push({ code: 'feedback-open', blockId: block.id, message: t('timetable.engine.feedbackOpen') })
+    if (!contains(clock.safeWindows(block.date), { start: toMinutes(block.startTime), end: toMinutes(block.endTime) })) warnings.push({ code: 'ambiguous-planned-time', blockId: block.id, message: t('timetable.engine.ambiguousTime') })
   }
   for (const balance of balances.values()) {
     if (balance.targetMinutes !== null) {

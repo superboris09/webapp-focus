@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { applySessionCommand } from './commands'
 import { id, now, session } from './fixtures'
 import type { SessionState } from './types'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
+
 const context = { planningInstant: now }
 describe('Reine revisionsgesicherte Session-Aktionen', () => {
   it('verarbeitet eine wiederholte Aktion nur einmal, ohne Eingaben zu verändern', () => {

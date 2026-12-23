@@ -1,10 +1,13 @@
+import { t } from '../../i18n/translate'
+import { formatIsoDate } from '../../i18n/format'
 import type { DeepReadonly, PlanningDocument, PlanningSettings, TimeWindow, WeeklyProfile } from './types'
 import type { PlanningStore } from './store'
 import { normalizeDayOverride, normalizePlanningSettings, PlanningValidationError } from './validation'
 import { addDays } from '../learning-blocks/calendar'
+import { weekdayNames as translatedWeekdays } from '../labels'
 
 export type PlanningArea = 'availability' | 'commitments' | 'demands'
-export const weekdayNames = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+export const weekdayNames = new Proxy([] as string[], { get: (_target, key) => typeof key === 'string' && /^\d+$/.test(key) ? translatedWeekdays()[Number(key)] : translatedWeekdays()[key as never] })
 export type Preference = 'flexible' | 'morning' | 'afternoon' | 'evening' | 'custom'
 const preferenceWindows: Record<Exclude<Preference, 'custom' | 'flexible'>, TimeWindow> = {
   morning: { startTime: '06:00', endTime: '12:00' },
@@ -33,7 +36,7 @@ export function preferenceOf(allowed: readonly TimeWindow[], preferred: readonly
 
 export function suggestedProfile(timeZone: string): WeeklyProfile {
   return {
-    timeZone, days: weekdayNames.map((_, i) => ({ weekday: (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7,
+    timeZone, days: [0, 1, 2, 3, 4, 5, 6].map((_, i) => ({ weekday: (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7,
       allowedWindows: i < 5 ? [{ startTime: '09:00', endTime: '18:00' }] : [], preferredWindows: [], maxSelfStudyMinutes: i < 5 ? 120 : 0 })),
     maxWeeklySelfStudyMinutes: 600, maxModulesPerDay: 2,
     preferredBlockMinutes: 50, minimumBlockMinutes: 25, minimumBreakMinutes: 10,
@@ -61,14 +64,14 @@ export function setRemainingEstimate(settings: PlanningSettings, index: number, 
 export function copyOverrideThrough(settings: PlanningSettings, index: number, endDate: string): PlanningSettings {
   const source = normalizeDayOverride(settings.dayOverrides[index])
   normalizeDayOverride({ ...source, date: endDate })
-  if (endDate < source.date) throw new PlanningValidationError('overrideRange', 'Das Enddatum darf nicht vor dem Ausgangstag liegen.')
+  if (endDate < source.date) throw new PlanningValidationError('overrideRange', t('timetable.planning.endBeforeStart'))
   const result = structuredClone(settings)
   let date = source.date
   let count = 0
   while (date < endDate) {
-    if (++count > 365) throw new PlanningValidationError('overrideRange', 'Bitte höchstens ein Jahr auf einmal übernehmen.')
+    if (++count > 365) throw new PlanningValidationError('overrideRange', t('timetable.planning.maxYear'))
     date = addDays(date, 1)
-    if (result.dayOverrides.some(day => day.date === date)) throw new PlanningValidationError('overrideRange', `Für ${date.split('-').reverse().join('.')} gibt es bereits eine Tagesausnahme. Diese bleibt erhalten.`)
+    if (result.dayOverrides.some(day => day.date === date)) throw new PlanningValidationError('overrideRange', t('timetable.planning.overrideExists', { date: formatIsoDate(date) }))
     result.dayOverrides.push({ ...structuredClone(source), date })
   }
   return normalizePlanningSettings(result)
@@ -133,7 +136,7 @@ export class PlanningEditorSession {
       return true
     } catch (cause) {
       this.publish({ saving: false, fields: cause instanceof PlanningValidationError ? cause.fields : {},
-        error: cause instanceof Error ? cause.message : 'Speichern fehlgeschlagen. Deine Eingaben bleiben erhalten.' })
+        error: cause instanceof Error ? cause.message : t('timetable.planning.saveFailed') })
       return false
     }
   }

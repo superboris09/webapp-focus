@@ -1,6 +1,7 @@
 import type { StudyModule } from '../../modules/module.types.ts'
 import type { LearningBlock } from './types.ts'
 import { weekDays } from './calendar.ts'
+import { t } from '../../i18n/translate'
 
 export function blocksForWeek(blocks: readonly LearningBlock[], date: string): LearningBlock[] {
   const days = weekDays(date)
@@ -9,5 +10,5 @@ export function blocksForWeek(blocks: readonly LearningBlock[], date: string): L
 }
 
 export function blockModuleName(block: LearningBlock, modules: readonly StudyModule[]): string {
-  return modules.find(module => module.id === block.moduleId)?.name ?? 'Gelöschtes Modul'
+  return modules.find(module => module.id === block.moduleId)?.name ?? t('timetable.deletedModule')
 }

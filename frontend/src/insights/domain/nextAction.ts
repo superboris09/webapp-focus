@@ -1,3 +1,4 @@
+import { t } from '../../i18n/translate'
 import { mondayOf, daysBetween } from './dates'
 import { sumModuleHours, toExamInput, writeExamThisTerm } from './examRecommendation'
 import { INSIGHTS_CONFIG, type InsightsConfig } from './config'
@@ -22,9 +23,11 @@ function shortChapter(title: string) {
 }
 
 function actionMessage(module: StudyModule, daysLeft: number | null, chapter: Chapter | null) {
-  const next = chapter ? `Next: 1 short session on ${shortChapter(chapter.title)}.` : 'Next: 1 short session.'
-  if (daysLeft === null) return `${module.name}. ${next}`
-  return `${module.name} needs the most help right now. ${next}`
+  const next = chapter
+    ? t('performance.nextChapter', { chapter: shortChapter(chapter.title) })
+    : t('performance.nextSession')
+  if (daysLeft === null) return t('performance.actionPlain', { name: module.name, next })
+  return t('performance.actionHelp', { name: module.name, next })
 }
 
 function moduleWithMostFocus(snapshot: InsightsSnapshot, today: string): StudyModule | null {
@@ -59,7 +62,7 @@ export function pickNextAction(
         moduleId: null,
         chapterId: null,
         minutes: MINUTES,
-        message: 'No sessions yet this week. One short session gets this started.',
+        message: t('performance.noSessionsWeek'),
       }
     }
     const chapter = chapterFor(snapshot, module.id)

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import { demoModuleNavigation, timetableModuleNavigation } from './moduleNavigation.ts'
+
+beforeEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'de' })
+afterEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'en' })
 
 describe('Navigation der Modulbereiche', () => {
   it('behält die bisherigen Demo-Adressen bei', () => {

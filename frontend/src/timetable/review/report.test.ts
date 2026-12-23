@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { weeklyReport } from './report'
 import { recommendCarryover } from './recommend'
 import { buildGoalSnapshot } from './goals'
@@ -7,6 +7,10 @@ import { block, id, module } from '../planning/engine/fixtures'
 import { allocation, session } from '../sessions/fixtures'
 import { applySessionCommand } from '../sessions/commands'
 import { planWeek } from '../planning/engine/planWeek'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Historical weekly report', () => {
   it.each([[360, true, 0, 100], [240, false, 120, 67], [0, false, 360, 0]] as const)('reports %i confirmed minutes with an immutable original goal', (actual, achieved, open, percentage) => {

@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate'
 import { readTimetableFacts, type TimetableFacts } from '../insights/data/timetableFacts'
 
 export type StudyLinkValue = {
@@ -27,7 +28,7 @@ export function studyLinkOptions(facts: TimetableFacts = readTimetableFacts()): 
       .map((block) => ({
         id: block.id,
         moduleId: block.moduleId,
-        label: block.goal.trim() || 'Untitled task',
+        label: block.goal.trim() || t('timetable.studyLink.untitled'),
       })),
   }
 }
@@ -47,6 +48,6 @@ export function labelForLink(
   if (moduleName && task) return `${moduleName} · ${task.label}`
   if (moduleName) return moduleName
   if (task) return task.label
-  if (value.moduleId || value.taskId) return 'Deleted subject or task'
-  return 'General / No task linked'
+  if (value.moduleId || value.taskId) return t('timetable.studyLink.deleted')
+  return t('timetable.studyLink.general')
 }

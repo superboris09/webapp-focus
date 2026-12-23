@@ -1,3 +1,4 @@
+import { t } from '../i18n/translate'
 import { ownerForSave, sameOwner, visibleTo, type CopyOwner, type Viewer } from '../device/owner'
 import {
   QUEUE_STORAGE_KEY,
@@ -15,14 +16,9 @@ import {
 } from './deviceQueue'
 import { readGuestCheckIns, type CheckInStorage } from './guestStore'
 import {
-  ACCOUNT_KEPT_ON_DEVICE,
-  ACCOUNT_SAVE_FAILED,
-  ACCOUNT_STORAGE_LABEL,
-  DEVICE_SAVE_FAILED,
   GUEST_STORAGE_KEY,
-  GUEST_STORAGE_LABEL,
-  OFFLINE_STORAGE_LABEL,
   skipCheckIn,
+  storageLabel,
   type CheckIn,
   type Mode,
 } from './model'
@@ -41,13 +37,13 @@ export async function persistCheckIn(input: {
 }): Promise<SaveResult> {
   const owner = ownerForSave(input.mode, input.userId ?? null)
   if (!owner) {
-    return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
+    return { ok: false, items: [...input.items], held: input.checkIn, message: t('checkIn.deviceSaveFailed') }
   }
 
   if (input.mode !== 'student') {
     const known = knownBase(input.items, input.checkIn)
     const stored = storeCopy(input.storage, deviceKey(owner), newDeviceCopy(input.checkIn, owner, known, new Date().toISOString()))
-    if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: DEVICE_SAVE_FAILED }
+    if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: t('checkIn.deviceSaveFailed') }
     return {
       ok: true,
       items: upsertCheckIn(
@@ -55,7 +51,7 @@ export async function persistCheckIn(input: {
         input.checkIn,
       ),
       where: 'device',
-      message: input.mode === 'offline' ? OFFLINE_STORAGE_LABEL : GUEST_STORAGE_LABEL,
+      message: storageLabel(input.mode === 'offline' ? 'offline' : 'guest'),
     }
   }
 
@@ -66,7 +62,7 @@ export async function persistCheckIn(input: {
       ok: true,
       items: accountRow ? upsertCheckIn(input.items, accountRow) : [...input.items],
       where: 'account',
-      message: ACCOUNT_STORAGE_LABEL,
+      message: storageLabel('student'),
     }
   }
 
@@ -78,18 +74,18 @@ export async function persistCheckIn(input: {
       ok: true,
       items: upsertCheckIn(input.items, saved.checkIn),
       where: 'account',
-      message: ACCOUNT_STORAGE_LABEL,
+      message: storageLabel('student'),
     }
   }
 
   const known = knownBase(input.items, input.checkIn)
   const stored = storeCopy(input.storage, QUEUE_STORAGE_KEY, newDeviceCopy(input.checkIn, owner, known, new Date().toISOString()))
-  if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: ACCOUNT_SAVE_FAILED }
+  if (!stored) return { ok: false, items: [...input.items], held: input.checkIn, message: t('checkIn.accountSaveFailed') }
   return {
     ok: true,
     items: upsertCheckIn(input.items, input.checkIn),
     where: 'device',
-    message: ACCOUNT_KEPT_ON_DEVICE,
+    message: t('checkIn.accountKeptOnDevice'),
   }
 }
 

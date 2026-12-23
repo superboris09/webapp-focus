@@ -1,6 +1,7 @@
 import type { SessionCommand, SessionState, SessionValidationContext } from './types'
 import { normalizeStudySession, normalizeStudySessions, SessionValidationError } from './validation'
 import { isModuleId } from '../../modules/module.validation'
+import { t } from '../../i18n/translate'
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
@@ -8,7 +9,7 @@ function canonical(value: unknown): string {
   return JSON.stringify(value)
 }
 export class SessionRevisionConflictError extends Error {
-  constructor() { super('Die Session wurde zwischenzeitlich geändert. Bitte den aktuellen Stand prüfen.'); this.name = 'SessionRevisionConflictError' }
+  constructor() { super(t('timetable.sessions.sessionConflict')); this.name = 'SessionRevisionConflictError' }
 }
 
 /** Pure future persistence contract. No store, repository, clock reads, or generated identities. */
@@ -16,10 +17,10 @@ export function applySessionCommand(state: SessionState, command: SessionCommand
   const existingSessions = normalizeStudySessions(state.sessions, { planningInstant: context.planningInstant })
   if (new Set(state.receipts.map(receipt => receipt.commandId)).size !== state.receipts.length || state.receipts.some(receipt =>
     !isModuleId(receipt.commandId) || !isModuleId(receipt.sessionId) || !Number.isSafeInteger(receipt.revision) || receipt.revision < 1 || typeof receipt.fingerprint !== 'string' || !receipt.fingerprint)) {
-    throw new SessionValidationError('receipts', 'Ungültige oder doppelte Aktionsquittungen.')
+    throw new SessionValidationError('receipts', t('timetable.sessions.invalidReceipts'))
   }
   if (!isModuleId(command.commandId) || command.session.commandId !== command.commandId || !Number.isSafeInteger(command.expectedRevision) || command.expectedRevision < 0) {
-    throw new SessionValidationError('command', 'Ungültige Aktion oder Ausgangsrevision.')
+    throw new SessionValidationError('command', t('timetable.sessions.invalidCommand'))
   }
   const session = normalizeStudySession(command.session, { planningInstant: context.planningInstant })
   const fingerprint = canonical({ ...command, session })
@@ -31,12 +32,12 @@ export function applySessionCommand(state: SessionState, command: SessionCommand
   const previous = existingSessions.find(previous => previous.id === session.id)
   if (context.moduleIds && session.allocations.some(allocation => !context.moduleIds!.includes(allocation.moduleId)
     && !previous?.allocations.some(old => old.id === allocation.id && old.moduleId === allocation.moduleId))) {
-    throw new SessionValidationError('moduleId', 'Eine neue Modulreferenz ist nicht im übergebenen Katalog vorhanden.')
+    throw new SessionValidationError('moduleId', t('timetable.sessions.newModuleMissing'))
   }
   if ((previous?.revision ?? 0) !== command.expectedRevision || session.revision !== command.expectedRevision + 1) throw new SessionRevisionConflictError()
   if (previous && (previous.createdAt !== session.createdAt || previous.updatedAt > session.updatedAt
     || previous.kind !== session.kind || canonical(previous.planned) !== canonical(session.planned))) {
-    throw new SessionValidationError('session', 'Eine Korrektur muss Identität, Erstellungszeit und ursprünglichen Termin erhalten.')
+    throw new SessionValidationError('session', t('timetable.sessions.correctionIdentity'))
   }
   const sessions = normalizeStudySessions([...existingSessions.filter(previous => previous.id !== session.id), session], { planningInstant: context.planningInstant })
     .sort((a, b) => a.id.localeCompare(b.id))

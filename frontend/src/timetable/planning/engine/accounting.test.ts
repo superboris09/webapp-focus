@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { calculateLearningTime, type LearningTimeInput } from './accounting'
 import { allocation, block, id, now, session } from '../../sessions/fixtures'
 import { applySessionCommand } from '../../sessions/commands'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 function input(): LearningTimeInput {
   return { weekOf: '2026-11-09', planningInstant: now, timeZone: 'Europe/Berlin', blocks: [], sessions: [], weeklyTargets: [{ moduleId: id(1), minutes: 180 }] }

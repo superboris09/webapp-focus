@@ -1,7 +1,12 @@
+import { t } from '../i18n/translate'
 import { isModuleId, isRecord } from '../modules/module.validation'
 
-export const STATUSES = { open: 'Offen', enrolled: 'Belegt', exam: 'Prüfung geplant', passed: 'Bestanden', failed: 'Nicht bestanden' } as const
-export const CATEGORIES = { required: 'Pflichtmodul', elective: 'Wahlpflichtmodul', general: 'Studium Generale', project: 'Projekt', thesis: 'Thesis' } as const
+export const STATUSES = { open: 'open', enrolled: 'enrolled', exam: 'exam', passed: 'passed', failed: 'failed' } as const
+export const CATEGORIES = { required: 'required', elective: 'elective', general: 'general', project: 'project', thesis: 'thesis' } as const
+const STATUS_KEYS = { open: 'study.statusOpen', enrolled: 'study.statusEnrolled', exam: 'study.statusExam', passed: 'study.statusPassed', failed: 'study.statusFailed' } as const
+const CATEGORY_KEYS = { required: 'study.categoryRequired', elective: 'study.categoryElective', general: 'study.categoryGeneral', project: 'study.categoryProject', thesis: 'study.categoryThesis' } as const
+export function statusLabel(status: keyof typeof STATUSES) { return t(STATUS_KEYS[status]) }
+export function categoryLabel(category: keyof typeof CATEGORIES) { return t(CATEGORY_KEYS[category]) }
 export type StudyProfile = {
   university: string; program: string; regulations: string; regulationsConfirmed: boolean
   currentSemester: number; graduationSemester: number; averageGrade: number | null; totalCredits: number | null
@@ -20,24 +25,24 @@ export const emptyOrganizer = (): OrganizerDocument => ({ version: 2, revision: 
 }, modules: [] })
 
 function text(value: unknown, label: string, required = false): string {
-  if (typeof value !== 'string' || value.trim().length > 160 || (required && !value.trim())) throw new Error(`${label}: Bitte höchstens 160 Zeichen eingeben${required ? ' und einen Namen angeben' : ''}.`)
+  if (typeof value !== 'string' || value.trim().length > 160 || (required && !value.trim())) throw new Error(t(required ? 'study.errorTextRequired' : 'study.errorTextMax', { label }))
   return value.trim()
 }
 function semester(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 60) throw new Error('Fachsemester müssen ganze Zahlen zwischen 1 und 60 sein.')
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 60) throw new Error(t('study.errorSemester'))
   return value
 }
 function credits(value: unknown, max: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > max || Math.round(value * 10) / 10 !== value) throw new Error(`CP müssen größer 0 und höchstens ${max} sein, mit maximal einer Nachkommastelle.`)
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > max || Math.round(value * 10) / 10 !== value) throw new Error(t('study.errorCredits', { max }))
   return value
 }
 export function normalizeProfile(value: unknown): StudyProfile {
-  if (!isRecord(value) || typeof value.regulationsConfirmed !== 'boolean') throw new Error('Ungültiges Studienprofil.')
+  if (!isRecord(value) || typeof value.regulationsConfirmed !== 'boolean') throw new Error(t('study.errorProfile'))
   const currentSemester = semester(value.currentSemester), graduationSemester = semester(value.graduationSemester)
-  if (graduationSemester < currentSemester) throw new Error('Das Abschlusssemester darf nicht vor dem aktuellen Fachsemester liegen.')
-  if (value.averageGrade !== null && (typeof value.averageGrade !== 'number' || !Number.isFinite(value.averageGrade) || value.averageGrade <= 0 || value.averageGrade > 100)) throw new Error('Bitte einen positiven Notenschnitt bis 100 oder keinen Wert angeben. Die Notenskala wird nicht geprüft.')
-  return { university: text(value.university, 'Universität'), program: text(value.program, 'Studiengang'),
-    regulations: text(value.regulations, 'Prüfungsordnung'), regulationsConfirmed: value.regulationsConfirmed,
+  if (graduationSemester < currentSemester) throw new Error(t('study.errorGraduationBeforeCurrent'))
+  if (value.averageGrade !== null && (typeof value.averageGrade !== 'number' || !Number.isFinite(value.averageGrade) || value.averageGrade <= 0 || value.averageGrade > 100)) throw new Error(t('study.errorGrade'))
+  return { university: text(value.university, t('study.fieldUniversity')), program: text(value.program, t('study.fieldProgram')),
+    regulations: text(value.regulations, t('study.fieldRegulations')), regulationsConfirmed: value.regulationsConfirmed,
     currentSemester, graduationSemester, averageGrade: value.averageGrade as number | null,
     totalCredits: value.totalCredits === null ? null : credits(value.totalCredits, 1000) }
 }
@@ -45,37 +50,37 @@ export const moduleNameKey = (name: string) => name.normalize('NFKC').trim().rep
 export function normalizeOrganizerModule(value: unknown): OrganizerModule {
   if (!isRecord(value) || !isModuleId(value.id) || (value.focusModuleId !== null && !isModuleId(value.focusModuleId))
     || typeof value.category !== 'string' || typeof value.status !== 'string'
-    || !Object.hasOwn(CATEGORIES, value.category) || !Object.hasOwn(STATUSES, value.status)) throw new Error('Ungültiger Moduleintrag.')
+    || !Object.hasOwn(CATEGORIES, value.category) || !Object.hasOwn(STATUSES, value.status)) throw new Error(t('study.errorModule'))
   const planned = value.semester === null ? null : semester(value.semester)
-  if (value.status === 'passed' && planned !== null) throw new Error('Bestandene Module gehören nicht in die verbleibende Semesterplanung.')
-  return { id: value.id, focusModuleId: value.focusModuleId as string | null, name: text(value.name, 'Modulname', true),
+  if (value.status === 'passed' && planned !== null) throw new Error(t('study.errorPassedPlanning'))
+  return { id: value.id, focusModuleId: value.focusModuleId as string | null, name: text(value.name, t('study.fieldModuleName'), true),
     credits: credits(value.credits, 60), category: value.category as OrganizerModule['category'],
     status: value.status as OrganizerModule['status'], semester: planned,
     ...(Object.hasOwn(value, 'originalSemester') ? { originalSemester: value.originalSemester === null ? null : semester(value.originalSemester) } : {}),
-    ...(Object.hasOwn(value, 'catalogModuleId') ? { catalogModuleId: text(value.catalogModuleId, 'Katalogmodul-ID', true) } : {}) }
+    ...(Object.hasOwn(value, 'catalogModuleId') ? { catalogModuleId: text(value.catalogModuleId, t('study.fieldCatalogModuleId'), true) } : {}) }
 }
 export function parseOrganizer(value: unknown): OrganizerDocument {
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || !Number.isSafeInteger(value.revision) || (value.revision as number) < 0 || !Array.isArray(value.modules)) throw new Error('Unbekanntes oder beschädigtes Organizer-Speicherformat. Vorhandene Daten bleiben erhalten.')
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || !Number.isSafeInteger(value.revision) || (value.revision as number) < 0 || !Array.isArray(value.modules)) throw new Error(t('study.errorOrganizerFormat'))
   const profile = normalizeProfile(value.profile), modules = value.modules.map(normalizeOrganizerModule)
   for (const keys of [modules.map(m => m.id), modules.map(m => moduleNameKey(m.name)), modules.flatMap(m => m.focusModuleId ? [m.focusModuleId] : [])]) {
-    if (new Set(keys).size !== keys.length) throw new Error('Dieses Modul ist bereits im Organizer vorhanden. Bitte den bestehenden Eintrag bearbeiten; CP werden nicht doppelt erfasst.')
+    if (new Set(keys).size !== keys.length) throw new Error(t('study.errorDuplicate'))
   }
   let requirementGroups: RequirementGroup[] | undefined
   if (Object.hasOwn(value, 'requirementGroups')) {
-    if (!Array.isArray(value.requirementGroups)) throw new Error('Ungültige Anforderungsgruppen.')
+    if (!Array.isArray(value.requirementGroups)) throw new Error(t('study.errorRequirementGroups'))
     requirementGroups = value.requirementGroups.map(group => {
-      if (!isRecord(group)) throw new Error('Ungültige Anforderungsgruppe.')
+      if (!isRecord(group)) throw new Error(t('study.errorRequirementGroup'))
       const minCredits = credits(group.minCredits, 1000), maxCredits = credits(group.maxCredits, 1000)
-      if (minCredits > maxCredits) throw new Error('Ungültiger CP-Bereich.')
-      return { id: text(group.id, 'Gruppen-ID', true), name: text(group.name, 'Gruppenname', true), minCredits, maxCredits, catalogId: text(group.catalogId, 'Katalog-ID', true) }
+      if (minCredits > maxCredits) throw new Error(t('study.errorCreditRange'))
+      return { id: text(group.id, t('study.fieldGroupId'), true), name: text(group.name, t('study.fieldGroupName'), true), minCredits, maxCredits, catalogId: text(group.catalogId, t('study.fieldCatalogId'), true) }
     })
-    if (new Set(requirementGroups.map(g => g.id)).size !== requirementGroups.length) throw new Error('Doppelte Anforderungsgruppen.')
+    if (new Set(requirementGroups.map(g => g.id)).size !== requirementGroups.length) throw new Error(t('study.errorDuplicateGroups'))
   }
   const catalogKeys = modules.flatMap(m => m.catalogModuleId ? [m.catalogModuleId] : [])
-  if (new Set(catalogKeys).size !== catalogKeys.length) throw new Error('Doppelte Katalogmodule.')
+  if (new Set(catalogKeys).size !== catalogKeys.length) throw new Error(t('study.errorDuplicateCatalog'))
   return { version: value.version, revision: value.revision as number, profile, modules,
     ...(requirementGroups ? { requirementGroups } : {}),
-    ...(Object.hasOwn(value, 'confirmedCatalogId') ? { confirmedCatalogId: text(value.confirmedCatalogId, 'Katalog-ID', true) } : {}) }
+    ...(Object.hasOwn(value, 'confirmedCatalogId') ? { confirmedCatalogId: text(value.confirmedCatalogId, t('study.fieldCatalogId'), true) } : {}) }
 }
 /** Freeze the known original placement before status changes clear only the actual plan. */
 export function changeModuleStatus(module: OrganizerModule, status: OrganizerModule['status']): OrganizerModule {
@@ -111,9 +116,9 @@ export function proposeSemesters(document: OrganizerDocument): SemesterProposal 
   return { source: JSON.stringify(document), assignments }
 }
 export function acceptSemesterProposal(document: OrganizerDocument, proposal: SemesterProposal): OrganizerDocument {
-  if (JSON.stringify(document) !== proposal.source) throw new Error('Der Vorschlag ist veraltet. Bitte neu berechnen.')
+  if (JSON.stringify(document) !== proposal.source) throw new Error(t('study.errorProposalStale'))
   const expected = proposeSemesters(document)
-  if (JSON.stringify(expected) !== JSON.stringify(proposal)) throw new Error('Ungültiger Semestervorschlag.')
+  if (JSON.stringify(expected) !== JSON.stringify(proposal)) throw new Error(t('study.errorProposalInvalid'))
   return parseOrganizer({ ...document, modules: document.modules.map(m => ({ ...m,
     semester: proposal.assignments.find(a => a.id === m.id)?.semester ?? m.semester })) })
 }

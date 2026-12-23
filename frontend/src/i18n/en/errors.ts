@@ -1,0 +1,23 @@
+export const errors = {
+  signIn: 'Sign in to continue.',
+  rateLimitedLater: 'Too many attempts. Please try again later.',
+  rateLimited: {
+    one: 'Too many attempts. Please try again in {count} minute.',
+    other: 'Too many attempts. Please try again in {count} minutes.',
+  },
+  loginRejected: 'The username or password does not match an account.',
+  signupRejected: 'The account could not be created.',
+  checkFields: 'Check the highlighted fields.',
+  notFound: 'Not found.',
+  notesUnavailable: 'Notes are not available right now.',
+  requestRejected: 'That request was not accepted.',
+  nothingUploaded: 'Nothing was uploaded.',
+  topicName: 'Enter a topic name.',
+  topicNameLength: 'Keep the topic name under 80 characters.',
+  noteName: 'Enter a note name.',
+  noteNameLength: 'Keep the note name under 255 characters.',
+  chooseWeek: 'Choose one week.',
+  timezone: 'That timezone is not recognized.',
+  weekCurrent: 'week must be current.',
+  unreachable: 'The server could not be reached.',
+} as const

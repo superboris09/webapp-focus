@@ -17,6 +17,10 @@ import App from '../shell/App'
 import { documentTitle } from '../shell/documentTitle'
 import * as reducedMotion from '../public/usePrefersReducedMotion'
 import UpcomingExams from './UpcomingExams'
+import { resetLanguageForTests } from '../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const id = '00000000-0000-4000-8000-000000000001'
 let store: ModuleStore
@@ -163,8 +167,8 @@ describe('Einbindung in die Focus-Navigation', () => {
     expect(timetable).not.toContain('aria-disabled="true"')
     expect(notes).toBeDefined()
     expect(notes).not.toContain('aria-disabled="true"')
-    expect(html).toContain('Open Timetable')
-    expect(html).toContain('Open timer')
+    expect(html).toContain('Stundenplan öffnen')
+    expect(html).toContain('Timer öffnen')
   })
   it('markiert Timetable im Header auch auf Unterseiten als aktiv', () => {
     for (const path of ['/timetable', `/timetable/modules/${id}/edit`]) {
@@ -199,12 +203,12 @@ describe('Einbindung in die Focus-Navigation', () => {
 
   it('benennt Timetable-Unterseiten und erhält bestehende Seitentitel', () => {
     for (const path of ['/timetable', '/timetable/modules/new', `/timetable/modules/${id}/edit`]) {
-      expect(documentTitle(path)).toBe('Timetable · Focus')
+      expect(documentTitle(path)).toBe('Stundenplan · Focus')
     }
     expect(documentTitle('/demo/modules')).toBe('Module · Focus Demo')
     expect(documentTitle('/dashboard')).toBe('Dashboard · Focus')
     expect(documentTitle('/timer')).toBe('Timer · Focus')
-    expect(documentTitle('/timetable-falsch')).toBe('Page not found · Focus')
+    expect(documentTitle('/timetable-falsch')).toBe('Seite nicht gefunden · Focus')
   })
 })
 

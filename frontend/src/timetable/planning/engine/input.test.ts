@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { prepareInput, PlanningInputError } from './input'
 import { fixture } from './fixtures'
 import { planWeek } from './planWeek'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Strikte Planungseingaben ohne stille Ersatzwerte', () => {
   it('verlangt Profil und expliziten Zeitpunkt und lehnt beschädigte Daten ab', () => {

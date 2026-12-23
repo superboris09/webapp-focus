@@ -56,6 +56,7 @@
  */
 
 import { energyForSession as claimEnergy, type CheckIn } from '../check-in/model'
+import { t } from '../i18n/translate'
 import { currentWeekStart, dayIndexInWeek, instantInWeek, weekWindow, zonedParts, type WeekWindow } from './week'
 
 export const MAX_TEXT_LENGTH = 2000
@@ -70,10 +71,6 @@ export const TEXT_TOO_LONG = 'That note is a bit long. A few sentences are enoug
 export const TEXT_INVALID = 'That note could not be saved.'
 export const TASKS_INVALID = 'Choose one or two tasks.'
 export const BODY_INVALID = 'That reflection could not be saved. It is still on this page.'
-
-const QUIET_SENTENCE = 'A quiet week. That is allowed. You can still leave a short note for next week.'
-const DEVICE_QUIET_SENTENCE =
-  'A quiet week on this device. That is allowed. You can still leave a short note for next week.'
 
 const ENERGY_LABEL = { low: 'Low', okay: 'Okay', great: 'Great' } as const
 const MOOD_LABEL = {
@@ -342,9 +339,9 @@ export function buildWeekSummary(
     notesSaved,
     openTasks: open.length,
     checkIns: checkIns.length,
-    sameEnergyLabel: sameEnergy ? ENERGY_LABEL[checkIns[0]?.energy ?? 'okay'] : null,
+    sameEnergyLabel: sameEnergy ? energyDisplay(checkIns[0]?.energy ?? 'okay') : null,
     highestWhen: highest?.when ?? null,
-    highestLabel: highest?.label ?? null,
+    highestLabel: highest ? energyDisplay(highest.energy) : null,
     notesCreated: notesKnown ? createdNotes.length : 0,
     notesKnown,
   })
@@ -427,11 +424,46 @@ export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(safe / 3600)
   const minutes = Math.floor((safe % 3600) / 60)
   const seconds = safe % 60
-  if (hours > 0 && minutes > 0) return `${hours} hr ${minutes} min`
-  if (hours > 0) return hours === 1 ? '1 hr' : `${hours} hr`
-  if (minutes > 0 && seconds > 0 && hours === 0) return `${minutes} min ${seconds} sec`
-  if (minutes > 0) return minutes === 1 ? '1 min' : `${minutes} min`
-  return seconds === 1 ? '1 sec' : `${seconds} sec`
+  if (hours > 0 && minutes > 0) return t('reflection.durationHrMin', { hours, minutes })
+  if (hours > 0) return t('reflection.durationHr', { count: hours })
+  if (minutes > 0 && seconds > 0 && hours === 0) return t('reflection.durationMinSec', { minutes, seconds })
+  if (minutes > 0) return t('reflection.durationMin', { count: minutes })
+  return t('reflection.durationSec', { count: seconds })
+}
+
+export function dayLabel(label: string): string {
+  switch (label) {
+    case 'Monday':
+      return t('reflection.monday')
+    case 'Tuesday':
+      return t('reflection.tuesday')
+    case 'Wednesday':
+      return t('reflection.wednesday')
+    case 'Thursday':
+      return t('reflection.thursday')
+    case 'Friday':
+      return t('reflection.friday')
+    case 'Saturday':
+      return t('reflection.saturday')
+    case 'Sunday':
+      return t('reflection.sunday')
+    default:
+      return label
+  }
+}
+
+export function energyDisplay(energy: Energy): string {
+  if (energy === 'low') return t('reflection.energyLow')
+  if (energy === 'okay') return t('reflection.energyOkay')
+  return t('reflection.energyGreat')
+}
+
+export function moodDisplay(mood: Mood): string {
+  if (mood === 'calm') return t('reflection.moodCalm')
+  if (mood === 'steady') return t('reflection.moodSteady')
+  if (mood === 'restless') return t('reflection.moodRestless')
+  if (mood === 'tired') return t('reflection.moodTired')
+  return t('reflection.moodUnsure')
 }
 
 export function timeOfDay(hour: number): TimeOfDay {
@@ -516,8 +548,8 @@ function highestEnergy(
   }
   const dayName = !weekdayTie && bestWeekday !== null ? WEEKDAY_FULL[bestWeekday] ?? null : null
   let when = ''
-  if (bestTime && dayName) when = `on ${dayName} ${bestTime}`
-  else if (bestTime) when = `in the ${bestTime}`
+  if (bestTime && dayName) when = t('reflection.whenDayTime', { day: dayLabel(dayName), time: t(`reflection.${bestTime}`) })
+  else if (bestTime) when = t('reflection.whenTime', { time: t(`reflection.${bestTime}`) })
   return { energy, label: ENERGY_LABEL[energy], when }
 }
 
@@ -547,46 +579,63 @@ function buildSentence(input: {
     input.checkIns === 0
   const quiet = noActivity && input.notesCreated === 0 && input.notesKnown
   const deviceQuiet = noActivity && !input.notesKnown
-  if (quiet) return { sentence: QUIET_SENTENCE, quiet: true, lowWeek: false }
-  if (deviceQuiet) return { sentence: DEVICE_QUIET_SENTENCE, quiet: true, lowWeek: false }
+  if (quiet) return { sentence: t('reflection.quiet'), quiet: true, lowWeek: false }
+  if (deviceQuiet) return { sentence: t('reflection.quietDevice'), quiet: true, lowWeek: false }
   const parts: string[] = []
-  if (input.sessions <= 0) parts.push('Showing up counts.')
-  else if (input.sessions === 1) parts.push('You finished 1 focus session. Showing up counts.')
-  else parts.push(`You finished ${input.sessions} focus sessions.`)
-  if (input.totalSeconds > 0) parts.push(`Focus time was ${formatDuration(input.totalSeconds)}.`)
-  if (input.bestDayLabel) parts.push(`${input.bestDayLabel} had the most focus time.`)
+  if (input.sessions <= 0) parts.push(t('reflection.showingUp'))
+  else if (input.sessions === 1) parts.push(t('reflection.finishedOne'))
+  else parts.push(t('reflection.finishedMany', { count: input.sessions }))
+  if (input.totalSeconds > 0) parts.push(t('reflection.focusTimeWas', { duration: formatDuration(input.totalSeconds) }))
+  if (input.bestDayLabel) parts.push(t('reflection.bestDayMost', { day: dayLabel(input.bestDayLabel) }))
   const brain = brainClause(input.thoughts, input.tasksCreated, input.tasksCompleted, input.notesSaved)
   if (brain) parts.push(brain)
-  if (input.openTasks === 1) parts.push('1 open task can carry into next week.')
-  else if (input.openTasks > 1) parts.push(`${input.openTasks} open tasks can carry into next week.`)
+  if (input.openTasks > 0) parts.push(t('reflection.openTaskCarry', { count: input.openTasks }))
   if (input.checkIns > 0) {
-    if (input.sameEnergyLabel) parts.push(`Energy stayed ${input.sameEnergyLabel}.`)
-    else if (input.highestWhen) parts.push(`Energy was highest ${input.highestWhen}.`)
-    else if (input.highestLabel) parts.push(`Energy was highest at ${input.highestLabel}.`)
+    if (input.sameEnergyLabel) parts.push(t('reflection.energyStayed', { label: input.sameEnergyLabel }))
+    else if (input.highestWhen) parts.push(t('reflection.energyHighestWhen', { when: input.highestWhen }))
+    else if (input.highestLabel) parts.push(t('reflection.energyHighestAt', { label: input.highestLabel }))
   }
-  if (input.notesCreated === 1) parts.push('1 note was added.')
-  else if (input.notesCreated > 1) parts.push(`${input.notesCreated} notes were added.`)
+  if (input.notesCreated > 0) parts.push(t('reflection.notesAdded', { count: input.notesCreated }))
   return { sentence: parts.join(' '), quiet: false, lowWeek: input.sessions < 2 }
 }
 
 function brainClause(thoughts: number, tasksCreated: number, tasksCompleted: number, notesSaved: number): string | null {
   const parts: string[] = []
-  if (thoughts === 1) parts.push('1 thought')
-  else if (thoughts > 1) parts.push(`${thoughts} thoughts`)
-  if (tasksCreated === 1) parts.push('1 task created')
-  else if (tasksCreated > 1) parts.push(`${tasksCreated} tasks created`)
-  if (tasksCompleted === 1) parts.push('1 task completed')
-  else if (tasksCompleted > 1) parts.push(`${tasksCompleted} tasks completed`)
-  if (notesSaved === 1) parts.push('1 thought saved as a note')
-  else if (notesSaved > 1) parts.push(`${notesSaved} thoughts saved as notes`)
+  if (thoughts > 0) parts.push(t('reflection.thoughtCount', { count: thoughts }))
+  if (tasksCreated > 0) parts.push(t('reflection.taskCreated', { count: tasksCreated }))
+  if (tasksCompleted > 0) parts.push(t('reflection.taskCompleted', { count: tasksCompleted }))
+  if (notesSaved > 0) parts.push(t('reflection.thoughtSaved', { count: notesSaved }))
   if (parts.length === 0) return null
-  return `Brain dump: ${joinAnd(parts)}.`
+  return t('reflection.brainPrefix', { parts: joinAnd(parts) })
 }
 
 function joinAnd(parts: string[]): string {
   if (parts.length <= 1) return parts[0] ?? ''
-  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`
+  if (parts.length === 2) return t('reflection.joinTwo', { first: parts[0] ?? '', second: parts[1] ?? '' })
+  return t('reflection.joinMany', { rest: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] ?? '' })
+}
+
+export function displaySentence(summary: WeekSummary): string {
+  const sameEnergy =
+    summary.checkIn.total > 0 &&
+    (['low', 'okay', 'great'] as const).filter((energy) => summary.checkIn.distribution[energy] > 0).length === 1
+  const onlyEnergy = (['low', 'okay', 'great'] as const).find((energy) => summary.checkIn.distribution[energy] === summary.checkIn.total)
+  return buildSentence({
+    sessions: summary.focus.sessionsCompleted,
+    totalSeconds: summary.focus.totalSeconds,
+    bestDayLabel: summary.focus.bestDay?.label ?? null,
+    thoughts: summary.brainDump.thoughtsCaptured,
+    tasksCreated: summary.brainDump.tasksCreated,
+    tasksCompleted: summary.brainDump.tasksCompleted,
+    notesSaved: summary.brainDump.notesSaved,
+    openTasks: summary.brainDump.openTaskCount,
+    checkIns: summary.checkIn.total,
+    sameEnergyLabel: sameEnergy && onlyEnergy ? energyDisplay(onlyEnergy) : null,
+    highestWhen: summary.checkIn.highest?.when ?? null,
+    highestLabel: summary.checkIn.highest ? energyDisplay(summary.checkIn.highest.energy) : null,
+    notesCreated: summary.notes.available ? summary.notes.count : 0,
+    notesKnown: summary.notes.available,
+  }).sentence
 }
 
 function readOptionalText(

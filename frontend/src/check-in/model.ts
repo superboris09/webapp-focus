@@ -31,6 +31,8 @@
  * morning 5–11, afternoon 12–16, evening 17–20, night 21–4.
  */
 
+import { t } from '../i18n/translate'
+
 export const MAX_NOTE_LENGTH = 280
 export const GUEST_STORAGE_KEY = 'focus.check-in.guest'
 export const PROMPT_STORAGE_KEY = 'focus.check-in.prompt'
@@ -161,25 +163,16 @@ export type SuggestedClock = {
   total: number
 }
 
-const SUGGESTION_RULES: Record<Energy, { size: TaskSize; sizeLabel: string; minutes: number; summary: string }> = {
-  low: {
-    size: 'tiny',
-    sizeLabel: 'Tiny task',
-    minutes: 10,
-    summary: 'Low energy fits a tiny task and a short session of 10 minutes.',
-  },
-  okay: {
-    size: 'small',
-    sizeLabel: 'Small task',
-    minutes: 15,
-    summary: 'Okay energy fits a small task and a 15 minute session.',
-  },
-  great: {
-    size: 'bigger',
-    sizeLabel: 'Bigger task',
-    minutes: 25,
-    summary: 'Great energy fits a bigger task and a full Pomodoro of 25 minutes.',
-  },
+const SUGGESTION_RULES: Record<Energy, { size: TaskSize; minutes: number }> = {
+  low: { size: 'tiny', minutes: 10 },
+  okay: { size: 'small', minutes: 15 },
+  great: { size: 'bigger', minutes: 25 },
+}
+
+function suggestionCopy(energy: Energy): { sizeLabel: string; summary: string } {
+  if (energy === 'low') return { sizeLabel: t('checkIn.sizeTiny'), summary: t('checkIn.summaryLow') }
+  if (energy === 'okay') return { sizeLabel: t('checkIn.sizeSmall'), summary: t('checkIn.summaryOkay') }
+  return { sizeLabel: t('checkIn.sizeBigger'), summary: t('checkIn.summaryGreat') }
 }
 
 export function isEnergy(value: unknown): value is Energy {
@@ -191,17 +184,42 @@ export function isMood(value: unknown): value is Mood {
 }
 
 export function storageLabel(mode: Mode): string {
-  if (mode === 'student') return ACCOUNT_STORAGE_LABEL
-  if (mode === 'offline') return OFFLINE_STORAGE_LABEL
-  return GUEST_STORAGE_LABEL
+  if (mode === 'student') return t('checkIn.accountStorage')
+  if (mode === 'offline') return t('checkIn.offlineStorage')
+  return t('checkIn.guestStorage')
 }
 
 export function energyLabel(energy: Energy): string {
-  return ENERGIES.find((item) => item.id === energy)?.label ?? 'Energy'
+  if (energy === 'low') return t('checkIn.energyLow')
+  if (energy === 'okay') return t('checkIn.energyOkay')
+  if (energy === 'great') return t('checkIn.energyGreat')
+  return t('checkIn.energyFallback')
 }
 
 export function moodLabel(mood: Mood): string {
-  return MOODS.find((item) => item.id === mood)?.label ?? 'Mood'
+  if (mood === 'calm') return t('checkIn.moodCalm')
+  if (mood === 'steady') return t('checkIn.moodSteady')
+  if (mood === 'restless') return t('checkIn.moodRestless')
+  if (mood === 'tired') return t('checkIn.moodTired')
+  if (mood === 'unsure') return t('checkIn.moodUnsure')
+  return t('checkIn.moodFallback')
+}
+
+export function timeOfDayLabel(id: TimeOfDay): string {
+  if (id === 'morning') return t('checkIn.morning')
+  if (id === 'afternoon') return t('checkIn.afternoon')
+  if (id === 'evening') return t('checkIn.evening')
+  return t('checkIn.night')
+}
+
+export function weekdayLabel(id: number): string {
+  if (id === 1) return t('checkIn.monday')
+  if (id === 2) return t('checkIn.tuesday')
+  if (id === 3) return t('checkIn.wednesday')
+  if (id === 4) return t('checkIn.thursday')
+  if (id === 5) return t('checkIn.friday')
+  if (id === 6) return t('checkIn.saturday')
+  return t('checkIn.sunday')
 }
 
 export function emptyDraft(): CheckInDraft {
@@ -223,8 +241,8 @@ export function setNote(draft: CheckInDraft, note: string): CheckInDraft {
 export function parseNote(value: string): { ok: true; note: string | null } | { ok: false; message: string } {
   const note = value.trim()
   if (note.length === 0) return { ok: true, note: null }
-  if (note.includes('\0')) return { ok: false, message: NOTE_INVALID }
-  if ([...note].length > MAX_NOTE_LENGTH) return { ok: false, message: NOTE_TOO_LONG }
+  if (note.includes('\0')) return { ok: false, message: t('checkIn.noteInvalid') }
+  if ([...note].length > MAX_NOTE_LENGTH) return { ok: false, message: t('checkIn.noteTooLong') }
   return { ok: true, note }
 }
 
@@ -234,7 +252,7 @@ export function completeCheckIn(
   createdAt: string,
   id: string,
 ): { ok: true; checkIn: CheckIn } | { ok: false; message: string } {
-  if (!draft.energy) return { ok: false, message: ENERGY_REQUIRED }
+  if (!draft.energy) return { ok: false, message: t('checkIn.energyRequired') }
   const note = parseNote(draft.note)
   if (!note.ok) return note
   return {
@@ -284,12 +302,13 @@ export function matchingTasks(tasks: readonly OpenTask[], size: TaskSize): OpenT
 
 export function suggest(energy: Energy, tasks: readonly OpenTask[]): Suggestion {
   const rule = SUGGESTION_RULES[energy]
+  const copy = suggestionCopy(energy)
   return {
     energy,
     size: rule.size,
-    sizeLabel: rule.sizeLabel,
+    sizeLabel: copy.sizeLabel,
     minutes: rule.minutes,
-    summary: rule.summary,
+    summary: copy.summary,
     tasks: matchingTasks(tasks, rule.size),
   }
 }
@@ -300,9 +319,9 @@ export function timerHref(minutes: number): string {
 
 export function taskFitCopy(suggestion: Suggestion): string {
   if (suggestion.tasks.length === 0) {
-    return 'No open task of that size yet. You can still start the session, or add a task in Brain dump.'
+    return t('checkIn.noMatchingTask')
   }
-  return suggestion.tasks.length === 1 ? 'An open task that fits:' : 'Open tasks that fit:'
+  return suggestion.tasks.length === 1 ? t('checkIn.oneFittingTask') : t('checkIn.fittingTasks')
 }
 
 /** Minutes from the timer address. Only a whole number from 1 to 120 is accepted. */
@@ -361,14 +380,13 @@ export function shouldShowTimerPrompt(input: {
 export function insightsEmptyCopy(total: number): { title: string; detail: string } {
   if (total <= 0) {
     return {
-      title: 'Your pattern will show up here',
-      detail: 'A few check-ins are enough. There is no streak to keep, and nothing to catch up on.',
+      title: t('checkIn.emptyTitle'),
+      detail: t('checkIn.emptyDetail'),
     }
   }
-  const noun = total === 1 ? 'check-in is' : 'check-ins are'
   return {
-    title: 'A little early to see a pattern',
-    detail: `${total} ${noun} saved. After a few more, this page can show the times you tend to have energy. There is nothing you need to finish.`,
+    title: t('checkIn.earlyTitle'),
+    detail: t('checkIn.earlyDetail', { count: total }),
   }
 }
 
@@ -441,11 +459,9 @@ export function summarizeCheckIns(
 }
 
 export function sessionsCaption(source: 'server' | 'visit' | 'unavailable'): string {
-  if (source === 'server') {
-    return 'Work sessions from the last 30 days that started within 4 hours after a check-in.'
-  }
-  if (source === 'visit') return 'These counts use work timers finished on this visit.'
-  return 'Focus sessions could not be loaded, so those counts are left out.'
+  if (source === 'server') return t('checkIn.sessionsServer')
+  if (source === 'visit') return t('checkIn.sessionsVisit')
+  return t('checkIn.sessionsUnavailable')
 }
 
 /**

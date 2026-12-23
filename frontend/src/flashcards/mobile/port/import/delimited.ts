@@ -1,3 +1,5 @@
+import { t } from '../../../../i18n/translate'
+
 export type Delimiter = ',' | ';' | '\t'
 
 export type DelimitedRecord = {
@@ -37,7 +39,7 @@ export function readDelimitedTable(text: string, filename: string): { table: Del
   if (source.includes('\u0000')) {
     return {
       table: null,
-      error: 'Die Datei scheint UTF-16 zu sein. Bitte speichere sie als UTF-8 und wähle sie erneut.',
+      error: t('flashcards.delimited.utf16'),
     }
   }
 
@@ -49,7 +51,7 @@ export function readDelimitedTable(text: string, filename: string): { table: Del
   }
 
   if (parsed.records.length === 0) {
-    return { table: null, error: 'Die Datei enthält keine Karten.' }
+    return { table: null, error: t('flashcards.delimited.noCards') }
   }
 
   const width = Math.max(...parsed.records.map((record) => record.cells.length))
@@ -57,7 +59,7 @@ export function readDelimitedTable(text: string, filename: string): { table: Del
   if (width < 2) {
     return {
       table: null,
-      error: 'Die Datei braucht mindestens zwei Spalten, getrennt durch Komma, Semikolon oder Tabulator.',
+      error: t('flashcards.delimited.twoColumns'),
     }
   }
 
@@ -68,8 +70,8 @@ export function readDelimitedTable(text: string, filename: string): { table: Del
   const hasHeader = looksLikeHeader(padded[0]?.cells ?? [])
   const headerCells = hasHeader ? (padded[0]?.cells ?? []) : []
   const columns = hasHeader
-    ? headerCells.map((cell, index) => cell.trim() || `Spalte ${index + 1}`)
-    : Array.from({ length: width }, (_, index) => `Spalte ${index + 1}`)
+    ? headerCells.map((cell, index) => cell.trim() || t('flashcards.delimited.column', { index: index + 1 }))
+    : Array.from({ length: width }, (_, index) => t('flashcards.delimited.column', { index: index + 1 }))
 
   return {
     table: {
@@ -164,7 +166,7 @@ export function parseDelimited(
   }
 
   if (inQuotes) {
-    return { records, error: 'Ein Anführungszeichen in der Datei ist nicht geschlossen.' }
+    return { records, error: t('flashcards.delimited.unclosedQuote') }
   }
 
   if (field.length > 0 || cells.length > 0) {

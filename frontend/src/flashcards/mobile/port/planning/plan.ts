@@ -1,8 +1,26 @@
 import { State } from 'ts-fsrs'
 
+import { t } from '../../../../i18n/translate'
+import { formatIsoDate } from '../../../../i18n/format'
 import { localDayBounds } from '../../learning/day'
 import { NEW_CARDS_PER_DAY, REQUEST_RETENTION } from '../../learning/settings'
-import { calendarDaysBetween, countStudyDays, formatGermanDate } from './dates'
+import { calendarDaysBetween, countStudyDays } from './dates'
+
+function formatPlanDate(timestamp: number): string {
+  const date = new Date(timestamp)
+  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  return formatIsoDate(iso)
+}
+
+function attemptLabel(attempt: ExamAttempt): string {
+  return t(`flashcards.plan.attempt${attempt}`)
+}
+
+function difficultyLabel(difficulty: PersonalDifficulty): string {
+  if (difficulty === 'leicht') return t('flashcards.plan.difficultyEasy')
+  if (difficulty === 'schwer') return t('flashcards.plan.difficultyHard')
+  return t('flashcards.plan.difficultyMedium')
+}
 
 export const MAX_DAILY_NEW_CARDS = 999
 export const MAX_EXAM_NAME_LENGTH = 120
@@ -20,23 +38,26 @@ export const MINUTES_PER_DUE_REVIEW = 1
  */
 export const MASTERY_RETRIEVABILITY = REQUEST_RETENTION
 
-export const KNOWLEDGE_CAPTION =
-  'Geschätzter Wissensstand: Mittelwert der FSRS-Erinnerungswahrscheinlichkeit über alle Karten. Karten ohne Bewertung zählen als 0. Als beherrscht gilt eine Karte ab 90 %, dieselbe Ziel-Erinnerung wie im Lernalgorithmus. Das ist keine Garantie für die Prüfung.'
+export function knowledgeCaption(): string {
+  return t('flashcards.plan.knowledgeCaption')
+}
 
-export const PLAN_CAPTION =
-  'Das Tagesziel sagt, wie viele neue Karten an einem Lerntag eingeführt werden sollen. Das Tageslimit begrenzt, wie viele neue Karten die Lernsession anbietet. Fällige Wiederholungen zählen zu keinem von beiden und behalten ihren FSRS-Termin. Verpasste Lerntage liegen außerhalb des restlichen Zeitraums, deshalb wird das Ziel auf die verbleibenden ausgewählten Wochentage neu verteilt.'
+export function planCaption(): string {
+  return t('flashcards.plan.planCaption')
+}
 
-export const PRIORITY_CAPTION =
-  'Die Priorität fasst Zeitdruck, Prüfungsversuch, Credit Points, persönliche Schwierigkeit, Restaufwand und Einführungslücke zusammen. Credit Points beschreiben den Umfang, nicht die Schwierigkeit. Ein Drittversuch erhält mehr Gewicht, verdrängt andere Prüfungen aber nicht.'
+export function priorityCaption(): string {
+  return t('flashcards.plan.priorityCaption')
+}
 
 export const WEEKDAYS = [
-  { day: 1, label: 'Mo', name: 'Montag' },
-  { day: 2, label: 'Di', name: 'Dienstag' },
-  { day: 3, label: 'Mi', name: 'Mittwoch' },
-  { day: 4, label: 'Do', name: 'Donnerstag' },
-  { day: 5, label: 'Fr', name: 'Freitag' },
-  { day: 6, label: 'Sa', name: 'Samstag' },
-  { day: 0, label: 'So', name: 'Sonntag' },
+  { day: 1 },
+  { day: 2 },
+  { day: 3 },
+  { day: 4 },
+  { day: 5 },
+  { day: 6 },
+  { day: 0 },
 ] as const
 
 export const DEFAULT_WEEKDAYS = [1, 2, 3, 4, 5] as const
@@ -45,15 +66,15 @@ export type ExamAttempt = 1 | 2 | 3
 export type PersonalDifficulty = 'leicht' | 'mittel' | 'schwer'
 
 export const ATTEMPT_LABELS: Record<ExamAttempt, string> = {
-  1: 'Erster Versuch',
-  2: 'Zweiter Versuch',
-  3: 'Dritter Versuch',
+  get 1() { return attemptLabel(1) },
+  get 2() { return attemptLabel(2) },
+  get 3() { return attemptLabel(3) },
 }
 
 export const DIFFICULTY_LABELS: Record<PersonalDifficulty, string> = {
-  leicht: 'Leicht',
-  mittel: 'Mittel',
-  schwer: 'Schwer',
+  get leicht() { return difficultyLabel('leicht') },
+  get mittel() { return difficultyLabel('mittel') },
+  get schwer() { return difficultyLabel('schwer') },
 }
 
 /**
@@ -309,7 +330,7 @@ export function buildLearningPlan(input: {
     repetitionNote:
       total === 0
         ? null
-        : `Fällige Wiederholungen: ${dueCount}. Sie zählen nicht zum Limit neuer Karten. Ihre FSRS-Termine bleiben unverändert.`,
+        : t('flashcards.plan.repetitionNote', { dueCount }),
     notices,
   }
 }
@@ -370,7 +391,7 @@ export function formatPercent(ratio: number | null): string {
     return '—'
   }
 
-  return `${Math.round(ratio * 100)} %`
+  return t('flashcards.plan.percent', { value: Math.round(ratio * 100) })
 }
 
 function priorityFactors(settings: DeckSettings, plan: LearningPlan, now: Date): PriorityFactor[] {
@@ -385,57 +406,57 @@ function priorityFactors(settings: DeckSettings, plan: LearningPlan, now: Date):
   return [
     {
       key: 'urgency',
-      label: 'Zeitdruck',
+      label: t('flashcards.plan.factorUrgency'),
       score: clamp01(urgency),
       weight: PRIORITY_WEIGHTS.urgency,
       detail: urgencyDetail(days),
     },
     {
       key: 'attempt',
-      label: 'Prüfungsversuch',
+      label: t('flashcards.plan.factorAttempt'),
       score: attempt,
       weight: PRIORITY_WEIGHTS.attempt,
-      detail: `${ATTEMPT_LABELS[settings.examAttempt ?? 1]}. Der dritte Versuch wiegt am stärksten, bleibt aber ein Teilfaktor.`,
+      detail: t('flashcards.plan.attemptDetail', { attempt: attemptLabel(settings.examAttempt ?? 1) }),
     },
     {
       key: 'credits',
-      label: 'Credit Points',
+      label: t('flashcards.plan.factorCredits'),
       score: credits,
       weight: PRIORITY_WEIGHTS.credits,
-      detail: `${settings.creditPoints} CP beschreiben den Umfang, nicht die persönliche Schwierigkeit.`,
+      detail: t('flashcards.plan.creditsDetail', { credits: settings.creditPoints ?? 0 }),
     },
     {
       key: 'difficulty',
-      label: 'Persönliche Schwierigkeit',
+      label: t('flashcards.plan.factorDifficulty'),
       score: difficulty,
       weight: PRIORITY_WEIGHTS.difficulty,
-      detail: DIFFICULTY_LABELS[settings.personalDifficulty ?? 'mittel'],
+      detail: difficultyLabel(settings.personalDifficulty ?? 'mittel'),
     },
     {
       key: 'workload',
-      label: 'Restaufwand',
+      label: t('flashcards.plan.factorWorkload'),
       score: clamp01(workload),
       weight: PRIORITY_WEIGHTS.workload,
-      detail: `${plan.newCount} neue Karten und ${plan.dueCount} fällige Wiederholungen.`,
+      detail: t('flashcards.plan.workloadDetail', { newCount: plan.newCount, dueCount: plan.dueCount }),
     },
     {
       key: 'progress',
-      label: 'Einführungslücke',
+      label: t('flashcards.plan.factorProgress'),
       score: clamp01(progress),
       weight: PRIORITY_WEIGHTS.progress,
       detail:
         plan.total === 0
-          ? 'Der Stapel enthält noch keine Karten.'
-          : `${plan.introduced} von ${plan.total} Karten sind eingeführt.`,
+          ? t('flashcards.plan.noCards')
+          : t('flashcards.plan.introducedDetail', { introduced: plan.introduced, total: plan.total }),
     },
   ]
 }
 
 function prioritySummary(settings: DeckSettings, plan: LearningPlan, now: Date): string {
   const days = calendarDaysBetween(now, settings.examAt ?? now.getTime())
-  const when = days < 0 ? `seit ${Math.abs(days)} Tagen vorbei` : days === 0 ? 'heute' : `noch ${days} Tage`
+  const when = days < 0 ? t('flashcards.plan.overdueDays', { days: Math.abs(days) }) : days === 0 ? t('flashcards.plan.today') : t('flashcards.plan.daysLeft', { days })
 
-  return `${ATTEMPT_LABELS[settings.examAttempt ?? 1]} · ${when} · ${settings.creditPoints} CP · ${DIFFICULTY_LABELS[settings.personalDifficulty ?? 'mittel']} · ${plan.newCount} neue Karten`
+  return t('flashcards.plan.summary', { attempt: attemptLabel(settings.examAttempt ?? 1), when, credits: settings.creditPoints ?? 0, difficulty: difficultyLabel(settings.personalDifficulty ?? 'mittel'), newCount: plan.newCount })
 }
 
 function resolveTarget(settings: DeckSettings): {
@@ -540,46 +561,44 @@ function buildNotices(input: {
   if (input.settings.uniEnabled && !canRankExam(input.settings)) {
     notices.push({
       code: 'incomplete',
-      message: 'Der Uni-Plan ist unvollständig. Priorität und Tagesziel brauchen die Prüfungsangaben.',
+      message: t('flashcards.plan.incomplete'),
     })
   }
 
   if (input.target.reason === 'exam_before_wish') {
     notices.push({
       code: 'wish_after_exam',
-      message:
-        'Das Wunschdatum liegt nach dem Prüfungstermin. Für das Tagesziel zählt deshalb der Prüfungstermin. Die FSRS-Termine bleiben unverändert.',
+      message: t('flashcards.plan.wishAfterExam'),
     })
   }
 
   if (input.deadlineStatus === 'overdue' && input.newCount > 0) {
     notices.push({
       code: 'overdue',
-      message: `Der Zieltermin ist überschritten. Es bleiben ${input.newCount} neue Karten. Das empfohlene Tagesziel entspricht dieser Restmenge und verschiebt keine Wiederholungen.`,
+      message: t('flashcards.plan.overdue', { newCount: input.newCount }),
     })
   }
 
   if (input.deadlineStatus === 'no_study_day' && input.newCount > 0) {
     notices.push({
       code: 'no_study_day',
-      message:
-        'Bis zum Zieldatum liegt kein ausgewählter Lerntag mehr. Das empfohlene Tagesziel ist die gesamte Restmenge neuer Karten.',
+      message: t('flashcards.plan.noStudyDay'),
     })
   }
 
   if (input.limitCoversGoal === false) {
-    const goalName = input.goalOverridden ? 'Das manuelle Tagesziel' : 'Das empfohlene Tagesziel'
+    const goalName = input.goalOverridden ? t('flashcards.plan.manualGoal') : t('flashcards.plan.recommendedGoal')
     const goal = input.activeDailyGoal ?? input.recommendedNewPerDay ?? 0
     notices.push({
       code: 'limit_short',
-      message: `${goalName} von ${goal} neuen Karten liegt über dem gespeicherten Tageslimit von ${input.settings.newCardsPerDay}. Das Limit wird dadurch nicht angehoben. Zusätzliche Karten kannst du nur für den aktuellen Tag freigeben.`,
+      message: t('flashcards.plan.limitShort', { goalName, goal, limit: input.settings.newCardsPerDay }),
     })
   }
 
   if (input.budget.realistic === false && input.budget.requiredMinutes !== null) {
     notices.push({
       code: 'budget_short',
-      message: `Das Pensum braucht schätzungsweise ${input.budget.requiredMinutes} Minuten (${MINUTES_PER_NEW_CARD} Minuten je neue Karte, ${MINUTES_PER_DUE_REVIEW} Minute je fällige Wiederholung). Das Zeitbudget ist ${input.settings.minutesPerStudyDay} Minuten, es fehlen etwa ${input.budget.shortfallMinutes}. Das ist eine Planungshilfe und keine Aussage über die Erinnerungsleistung.`,
+      message: t('flashcards.plan.budgetShort', { required: input.budget.requiredMinutes, perNew: MINUTES_PER_NEW_CARD, perDue: MINUTES_PER_DUE_REVIEW, budget: input.settings.minutesPerStudyDay ?? 0, shortfall: input.budget.shortfallMinutes }),
     })
   }
 
@@ -597,14 +616,14 @@ function recommendationDetail(
   }
 
   if (newCount === 0) {
-    return 'Es sind keine neuen Karten mehr übrig. Das empfohlene Tagesziel ist 0.'
+    return t('flashcards.plan.noNewLeft')
   }
 
   if (studyDays <= 0) {
-    return `Es bleiben ${newCount} neue Karten und kein Lerntag im Zielzeitraum. Das empfohlene Tagesziel ist deshalb ${newCount}.`
+    return t('flashcards.plan.noStudyDaysLeft', { newCount })
   }
 
-  return `${recommended} neue Karten pro Lerntag: ${newCount} noch neue Karten geteilt durch ${studyDays} verbleibende Lerntage bis ${formatGermanDate(targetAt)}, aufgerundet.`
+  return t('flashcards.plan.recommendedDetail', { recommended, newCount, studyDays, date: formatPlanDate(targetAt) })
 }
 
 function overrideDetail(override: number | null, recommended: number | null): string | null {
@@ -612,9 +631,9 @@ function overrideDetail(override: number | null, recommended: number | null): st
     return null
   }
 
-  const recommendation = recommended === null ? 'keine automatische Empfehlung' : `Empfehlung ${recommended}`
+  const recommendation = recommended === null ? t('flashcards.plan.noAutoRecommendation') : t('flashcards.plan.recommendationValue', { recommended })
 
-  return `Manuelles Tagesziel: ${override}. ${recommendation}. Das Tageslimit bleibt davon getrennt.`
+  return t('flashcards.plan.overrideDetail', { override, recommendation })
 }
 
 function scheduleLabel(
@@ -626,41 +645,41 @@ function scheduleLabel(
     return null
   }
 
-  const date = formatGermanDate(target.targetAt)
+  const date = formatPlanDate(target.targetAt)
   const reason =
     target.reason === 'exam_before_wish'
-      ? 'Prüfungstermin, weil er vor dem Wunschdatum liegt'
+      ? t('flashcards.plan.reasonExamBeforeWish')
       : target.reason === 'exam'
-        ? 'Prüfungstermin'
-        : 'Wunschdatum'
+        ? t('flashcards.plan.reasonExam')
+        : t('flashcards.plan.reasonWish')
 
   if (status === 'overdue') {
-    return `Zieltermin ${date} ist überschritten (${reason}).`
+    return t('flashcards.plan.scheduleOverdue', { date, reason })
   }
 
   if (status === 'no_study_day') {
-    return `Kein ausgewählter Lerntag bis ${date} (${reason}).`
+    return t('flashcards.plan.scheduleNoStudyDay', { date, reason })
   }
 
-  const dayWord = studyDays === 1 ? '1 Lerntag' : `${studyDays} Lerntage`
+  const dayWord = studyDays === 1 ? t('flashcards.plan.oneStudyDay') : t('flashcards.plan.studyDays', { count: studyDays })
 
-  return `Noch ${dayWord} bis ${date} (${reason}).`
+  return t('flashcards.plan.scheduleOk', { days: dayWord, date, reason })
 }
 
 function urgencyDetail(days: number): string {
   if (days < 0) {
-    return `Prüfung seit ${Math.abs(days)} Tagen vorbei.`
+    return t('flashcards.plan.examOverdue', { days: Math.abs(days) })
   }
 
   if (days === 0) {
-    return 'Prüfung heute.'
+    return t('flashcards.plan.examToday')
   }
 
   if (days === 1) {
-    return 'Noch 1 Tag bis zur Prüfung.'
+    return t('flashcards.plan.examTomorrow')
   }
 
-  return `Noch ${days} Tage bis zur Prüfung.`
+  return t('flashcards.plan.examDays', { days })
 }
 
 function average(values: number[]): number {

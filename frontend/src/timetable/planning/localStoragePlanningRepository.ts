@@ -2,6 +2,7 @@ import { isRecord, isTimestamp } from '../../modules/module.validation.ts'
 import { PlanningRevisionConflictError, PlanningStorageError, type PlanningRepository } from './repository.ts'
 import { emptyPlanningSettings, type PlanningDocument, type PlanningSettings } from './types.ts'
 import { normalizePlanningSettings } from './validation.ts'
+import { t } from '../../i18n/translate'
 
 export const PLANNING_STORAGE_KEY = 'focus.demo.planningSettings'
 export const PLANNING_STORAGE_VERSION = 1
@@ -23,10 +24,10 @@ export class LocalStoragePlanningRepository implements PlanningRepository {
       if (raw === null) return { revision: 0, updatedAt: null, settings: emptyPlanningSettings() }
       const data: unknown = JSON.parse(raw)
       if (!isRecord(data) || data.version !== PLANNING_STORAGE_VERSION || !Number.isSafeInteger(data.revision)
-        || (data.revision as number) < 1 || !isTimestamp(data.updatedAt)) throw new Error('Unbekanntes Speicherformat oder ungültige Metadaten.')
+        || (data.revision as number) < 1 || !isTimestamp(data.updatedAt)) throw new Error(t('timetable.planning.unknownStorage'))
       return { revision: data.revision as number, updatedAt: data.updatedAt, settings: normalizePlanningSettings(data.settings) }
     } catch (cause) {
-      throw new PlanningStorageError('Planungsgrundlagen konnten nicht gelesen werden. Vorhandene Daten werden nicht überschrieben.', cause)
+      throw new PlanningStorageError(t('timetable.planning.readFailed'), cause)
     }
   }
 
@@ -36,9 +37,9 @@ export class LocalStoragePlanningRepository implements PlanningRepository {
     const normalized = normalizePlanningSettings(settings)
     const current = this.read()
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== current.revision) throw new PlanningRevisionConflictError()
-    if (current.revision === Number.MAX_SAFE_INTEGER) throw new PlanningStorageError('Die maximale Speicherrevision wurde erreicht.', null)
+    if (current.revision === Number.MAX_SAFE_INTEGER) throw new PlanningStorageError(t('timetable.planning.maxRevision'), null)
     const timestamp = (this.options.now ?? (() => new Date().toISOString()))()
-    if (!isTimestamp(timestamp)) throw new PlanningStorageError('Ungültiger Speicherzeitstempel.', null)
+    if (!isTimestamp(timestamp)) throw new PlanningStorageError(t('timetable.planning.invalidStamp'), null)
     const document: PlanningDocument = {
       revision: current.revision + 1,
       updatedAt: current.updatedAt && current.updatedAt > timestamp ? current.updatedAt : timestamp,
@@ -47,7 +48,7 @@ export class LocalStoragePlanningRepository implements PlanningRepository {
     try {
       this.storage().setItem(PLANNING_STORAGE_KEY, JSON.stringify({ version: PLANNING_STORAGE_VERSION, ...document }))
     } catch (cause) {
-      throw new PlanningStorageError('Planungsgrundlagen konnten nicht gespeichert werden. Bitte erneut versuchen.', cause)
+      throw new PlanningStorageError(t('timetable.planning.saveStorageFailed'), cause)
     }
     return document
   }

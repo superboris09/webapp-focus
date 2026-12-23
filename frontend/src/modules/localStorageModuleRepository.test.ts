@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import { LocalStorageModuleRepository, MODULE_STORAGE_KEY, ModuleStorageError, type ModuleStorage } from './localStorageModuleRepository.ts'
 import { ModuleNotFoundError } from './module.repository.ts'
 import { ModuleValidationError } from './module.validation.ts'
 import type { ModuleInput } from './module.types.ts'
+
+beforeEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'de' })
+afterEach(() => { (globalThis as { __focusLanguage?: 'de' | 'en' }).__focusLanguage = 'en' })
 
 const input: ModuleInput = { name: 'Mathematik', examDate: '2027-02-28', creditPoints: 5, examAttempt: 1, difficulty: 'hard' }
 const firstId = '00000000-0000-4000-8000-000000000001'

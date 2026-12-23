@@ -1,6 +1,9 @@
+import { formatNumber } from '../../i18n/format'
+import { getLanguage, localeFor } from '../../i18n/language'
+import { t } from '../../i18n/translate'
 import { INSIGHTS_CONFIG, type InsightsConfig } from './config'
 import { countSessions } from './sessions'
-import { addDays, daysBetween, eachDate, mondayOf, shortDate, weekdayIndex, weekdayName } from './dates'
+import { addDays, daysBetween, eachDate, mondayOf, parseISODate, shortDate, weekdayIndex, weekdayName } from './dates'
 import { projectHours, sumModuleHours, toExamInput, writeExamThisTerm } from './examRecommendation'
 import type { HourProjection, InsightsSnapshot, ModuleStatus } from './types'
 import {
@@ -187,8 +190,20 @@ function lightWeekSentence(snapshot: InsightsSnapshot, today: string) {
     }
     week = addDays(week, 7)
   }
-  if (!found) return 'A lighter week is fine.'
-  return `The week of ${shortDate(lightestWeek)} was light: ${formatDuration(lightestMinutes)}. A lighter week is fine.`
+  if (!found) return t('performance.lighterWeekFine')
+  return t('performance.lightWeek', { date: displayShortDate(lightestWeek), time: formatDuration(lightestMinutes) })
+}
+
+function displayWeekday(iso: string) {
+  if (getLanguage() === 'en') return weekdayName(iso)
+  const { year, month, day } = parseISODate(iso)
+  return new Intl.DateTimeFormat(localeFor(), { weekday: 'short' }).format(new Date(year, month - 1, day))
+}
+
+function displayShortDate(iso: string) {
+  if (getLanguage() === 'en') return shortDate(iso)
+  const { year, month, day } = parseISODate(iso)
+  return new Intl.DateTimeFormat(localeFor(), { day: 'numeric', month: 'short' }).format(new Date(year, month - 1, day))
 }
 
 export function studyPoints(snapshot: InsightsSnapshot, today: string, period: Period): SeriesPoint[] {
@@ -221,7 +236,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
     const previous = read(addDays(today, -1), addDays(today, -1))
     return [
       {
-        label: 'Today',
+        label: t('performance.todayLabel'),
         finished: current.finished,
         endedEarly: current.endedEarly,
         previousFinished: previous.finished,
@@ -236,7 +251,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
       const current = date > today ? { finished: 0, endedEarly: 0 } : read(date, date)
       const previous = read(addDays(date, -7), addDays(date, -7))
       return {
-        label: weekdayName(date),
+        label: displayWeekday(date),
         finished: current.finished,
         endedEarly: current.endedEarly,
         previousFinished: previous.finished,
@@ -253,7 +268,7 @@ export function sessionStacks(snapshot: InsightsSnapshot, today: string, period:
     const to = addDays(week, 6) > today ? today : addDays(week, 6)
     const current = read(from, to)
     points.push({
-      label: shortDate(week),
+      label: displayShortDate(week),
       finished: current.finished,
       endedEarly: current.endedEarly,
       previousFinished: null,
@@ -281,7 +296,7 @@ function timePoints(
     const goal = metric === 'hours' ? goalMinutes(snapshot, week) / 60 / 7 : null
     return [
       {
-        label: 'Today',
+        label: t('performance.todayLabel'),
         actual: read(today, today),
         goal,
         previous: read(yesterday, yesterday),
@@ -293,7 +308,7 @@ function timePoints(
     const week = mondayOf(today)
     const goalDay = metric === 'hours' ? goalMinutes(snapshot, week) / 60 / 7 : null
     return eachDate(week, addDays(week, 6)).map((date) => ({
-      label: weekdayName(date),
+      label: displayWeekday(date),
       actual: date > today ? null : read(date, date),
       goal: goalDay,
       previous: read(addDays(date, -7), addDays(date, -7)),
@@ -308,7 +323,7 @@ function timePoints(
     const to = addDays(week, 6) > today ? today : addDays(week, 6)
     const goal = metric === 'hours' ? goalMinutes(snapshot, week) / 60 : null
     points.push({
-      label: shortDate(week),
+      label: displayShortDate(week),
       actual: read(from, to),
       goal: goal && goal > 0 ? goal : null,
       previous: null,
@@ -372,9 +387,9 @@ export function chapterSlices(snapshot: InsightsSnapshot): SlicePoint[] {
     else notStarted += 1
   }
   return [
-    { label: 'Done', value: done },
-    { label: 'In progress', value: inProgress },
-    { label: 'Not started', value: notStarted },
+    { label: t('performance.chapterDone'), value: done },
+    { label: t('performance.chapterInProgress'), value: inProgress },
+    { label: t('performance.chapterNotStarted'), value: notStarted },
   ].filter((slice) => slice.value > 0)
 }
 
@@ -407,7 +422,7 @@ function bucketRanges(snapshot: InsightsSnapshot, today: string, period: Period)
   if (period === 'day') {
     return [
       {
-        label: 'Today',
+        label: t('performance.todayLabel'),
         start: today,
         end: today,
         previousStart: addDays(today, -1),
@@ -420,7 +435,7 @@ function bucketRanges(snapshot: InsightsSnapshot, today: string, period: Period)
     return eachDate(week, addDays(week, 6))
       .filter((date) => date <= today)
       .map((date) => ({
-        label: weekdayName(date),
+        label: displayWeekday(date),
         start: date,
         end: date,
         previousStart: addDays(date, -7),
@@ -432,7 +447,7 @@ function bucketRanges(snapshot: InsightsSnapshot, today: string, period: Period)
   const last = mondayOf(today)
   while (week <= last) {
     ranges.push({
-      label: shortDate(week),
+      label: displayShortDate(week),
       start: week < snapshot.term.start ? snapshot.term.start : week,
       end: addDays(week, 6) > today ? today : addDays(week, 6),
       previousStart: null,
@@ -496,10 +511,10 @@ export function weeklyNeedModel(
   const first = rows[0]
   return {
     headline: first && Number.isFinite(first.perWeek) ? formatHoursValue(first.perWeek) : '0',
-    unit: 'h / week',
+    unit: t('performance.hoursPerWeek'),
     sentence: first
-      ? `${first.sentence} Soonest exam first. The chart lists every module.`
-      : 'No exam is scheduled this term.',
+      ? t('performance.soonestExam', { sentence: first.sentence })
+      : t('performance.noExam'),
     rows,
   }
 }
@@ -522,7 +537,7 @@ export function examModels(
         moduleId: module.id,
         name: module.name,
         date: module.exam!.date,
-        dateLabel: shortDate(module.exam!.date),
+        dateLabel: displayShortDate(module.exam!.date),
         recommendation: writeExamThisTerm(input, cfg),
         projection: projectHours(input, snapshot.dailyStudy, cfg),
       }
@@ -559,7 +574,7 @@ export function readinessRows(
       const hoursRequired = required.get(date) ?? null
       return {
         date,
-        label: shortDate(date),
+        label: displayShortDate(date),
         actual: hoursActual === null ? null : readinessOf(hoursActual, requiredHours),
         projected: hoursProjected === null ? null : readinessOf(hoursProjected, requiredHours),
         bandLow: hoursBandLow === null ? null : readinessOf(hoursBandLow, requiredHours),
@@ -618,7 +633,7 @@ function isNumber(value: number | undefined): value is number {
 }
 
 function formatCountValue(value: number) {
-  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(Math.round(value))
+  return formatNumber(Math.round(value), { maximumFractionDigits: 0 })
 }
 
 export interface PeriodRange {
@@ -667,20 +682,20 @@ export function healthSeries(
     return asHours ? raw / 60 : raw
   }
   if (period === 'day') {
-    return [{ label: 'Today', actual: read(today), goal: null, previous: read(addDays(today, -1)) }]
+    return [{ label: t('performance.todayLabel'), actual: read(today), goal: null, previous: read(addDays(today, -1)) }]
   }
   if (period === 'week') {
     const week = mondayOf(today)
     return eachDate(week, addDays(week, 6))
       .filter((date) => date <= today)
       .map((date) => ({
-        label: weekdayName(date),
+        label: displayWeekday(date),
         actual: read(date),
         goal: null,
         previous: read(addDays(date, -7)),
       }))
   }
-  return days.map((day) => ({ label: shortDate(day.date), actual: read(day.date), goal: null, previous: null }))
+  return days.map((day) => ({ label: displayShortDate(day.date), actual: read(day.date), goal: null, previous: null }))
 }
 
 export function focusShare(snapshot: InsightsSnapshot, today: string, period: Period): SlicePoint[] {
@@ -713,8 +728,8 @@ export function focusShare(snapshot: InsightsSnapshot, today: string, period: Pe
     if (snapshot.modules.some((module) => module.id === moduleId)) continue
     deleted += value
   }
-  if (deleted > 0) slices.push({ label: 'Deleted module', value: deleted })
-  if (pomodoro > 0) slices.push({ label: 'Pomodoro', value: pomodoro })
-  if (notes > 0) slices.push({ label: 'Notes', value: notes })
+  if (deleted > 0) slices.push({ label: t('performance.deletedModule'), value: deleted })
+  if (pomodoro > 0) slices.push({ label: t('performance.pomodoro'), value: pomodoro })
+  if (notes > 0) slices.push({ label: t('performance.notes'), value: notes })
   return slices
 }

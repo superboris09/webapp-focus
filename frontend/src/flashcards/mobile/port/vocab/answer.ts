@@ -1,4 +1,5 @@
 import { parseCardHtml } from '../../html'
+import { t } from '../../../../i18n/translate'
 
 export type VocabGrade = 'correct' | 'close' | 'incorrect'
 
@@ -7,10 +8,14 @@ export type VocabCheck =
   | { status: 'ungradable' }
   | { status: 'graded'; grade: VocabGrade }
 
+export function vocabGradeLabel(grade: VocabGrade): string {
+  return t(`flashcards.vocab.${grade}`)
+}
+
 export const VOCAB_GRADE_LABEL: Record<VocabGrade, string> = {
-  correct: 'Richtig!',
-  close: 'Fast richtig – prüfe die Schreibweise',
-  incorrect: 'Nicht richtig',
+  get correct() { return vocabGradeLabel('correct') },
+  get close() { return vocabGradeLabel('close') },
+  get incorrect() { return vocabGradeLabel('incorrect') },
 }
 
 const TURKISH_LETTER = /[ğĞşŞıİçÇ]/u

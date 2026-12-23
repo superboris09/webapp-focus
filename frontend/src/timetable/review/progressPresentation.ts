@@ -1,6 +1,7 @@
 import { weekStart } from '../learning-blocks/calendar'
 import { weeklyReport } from './report'
 import type { WeeklyReportInput } from './types'
+import { t } from '../../i18n/translate'
 
 /** Read-only presentation adapter. All inclusion/time-zone rules remain in weeklyReport. */
 export function allMissingFeedback(input: WeeklyReportInput, selected: ReturnType<typeof weeklyReport>) {
@@ -8,7 +9,7 @@ export function allMissingFeedback(input: WeeklyReportInput, selected: ReturnTyp
   const rows = new Map<string, typeof selected.missingBlocks[number] & { timeZone: string; moduleName: string }>()
   for (const week of weeks) {
     const report = week === selected.weekStart ? selected : weeklyReport({ ...input, weekOf: week })
-    for (const block of report.missingBlocks) rows.set(block.id, { ...block, timeZone: report.timeZone, moduleName: report.modules.find(module => module.moduleId === block.moduleId)?.name ?? 'Gelöschtes Modul' })
+    for (const block of report.missingBlocks) rows.set(block.id, { ...block, timeZone: report.timeZone, moduleName: report.modules.find(module => module.moduleId === block.moduleId)?.name ?? t('timetable.deletedModule') })
   }
   return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id))
 }

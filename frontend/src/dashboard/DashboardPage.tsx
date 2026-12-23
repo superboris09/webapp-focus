@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { fetchWeek } from '../reflection/client'
 import { loadReflectionNudge, type NudgeDecision } from '../reflection/nudge'
 import { writeDismissedWeek } from '../reflection/guestStore'
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import '../reflection/reflection.css'
@@ -15,12 +16,14 @@ import {
   FEATURE_MENU,
   INITIAL_FEATURE_ID,
   featureAction,
+  featureLabel,
   applyFeatureInput,
   heroPan,
   type FeatureResult,
 } from './dashboardHub'
 
 export default function DashboardPage() {
+  const { t } = useI18n()
   const reduced = usePrefersReducedMotion()
   const navigate = useNavigate()
   const [focusId, setFocusId] = useState(INITIAL_FEATURE_ID)
@@ -87,10 +90,11 @@ export default function DashboardPage() {
   }, [focusId])
 
   const announceSoon = (id: string) => {
-    const label = FEATURE_MENU.find((item) => item.id === id)?.label ?? 'This feature'
+    const item = FEATURE_MENU.find((entry) => entry.id === id)
+    const label = item ? featureLabel(item.id, item.label) : t('dashboard.thisFeature')
     setNotice('')
     if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
-    noticeTimer.current = window.setTimeout(() => setNotice(`${label} is coming soon.`), 40)
+    noticeTimer.current = window.setTimeout(() => setNotice(t('dashboard.comingSoonNotice', { label })), 40)
   }
 
   const run = (result: FeatureResult) => {
@@ -120,7 +124,7 @@ export default function DashboardPage() {
       <SiteHeader />
       <main className="dashboard">
         <p id="feature-menu-help" className="sr-only">
-          Use the up and down arrow keys to move. Enter opens the selected feature. Locked features are coming later.
+          {t('dashboard.help')}
         </p>
         <div className="select-stage">
           <PuppyCompanion
@@ -131,12 +135,12 @@ export default function DashboardPage() {
             eyeRef={eyeRef}
           />
           <div className="select-lockup">
-            <p className="select-kicker">A paper hour</p>
-            <h1 className="select-title">Focus</h1>
-            <p className="select-subtitle">Stay with one quiet hour.</p>
+            <p className="select-kicker">{t('dashboard.kicker')}</p>
+            <h1 className="select-title">{t('dashboard.title')}</h1>
+            <p className="select-subtitle">{t('dashboard.subtitle')}</p>
             {nudge?.show ? (
               <div className="reflection-nudge">
-                <p>This week’s reflection is still open. It takes about two minutes.</p>
+                <p>{t('dashboard.reflectionOpen')}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -144,11 +148,11 @@ export default function DashboardPage() {
                       const owner = ownerForSave(presence.mode, presence.userId)
                       const wrote = owner ? writeDismissedWeek(localStorage, nudge.weekStart, owner) : { ok: false as const }
                       setNudge({ ...nudge, show: false })
-                      if (!wrote.ok) setNudgeNote('This browser could not remember that. It may show again after a reload.')
+                      if (!wrote.ok) setNudgeNote(t('dashboard.nudgeStorage'))
                     })
                   }}
                 >
-                  Not now
+                  {t('dashboard.notNow')}
                 </button>
               </div>
             ) : null}
@@ -156,7 +160,7 @@ export default function DashboardPage() {
             <div
               className="select-menu"
               role="listbox"
-              aria-label="Features"
+              aria-label={t('dashboard.features')}
               aria-describedby="feature-menu-help"
               aria-orientation="vertical"
               onKeyDown={onKeyDown}
@@ -201,14 +205,14 @@ export default function DashboardPage() {
                       onClick={() => run(applyFeatureInput(item.id, { type: 'key', key: 'Enter' }))}
                     >
                       <span className="select-mark" aria-hidden="true" />
-                      <span className="select-label">{item.label}</span>
+                      <span className="select-label">{featureLabel(item.id, item.label)}</span>
                       <CursorStar focused={focused} reduced={reduced} />
-                      {item.available ? <span className="sr-only">. {featureAction(item)}</span> : null}
-                      {locked ? <span className="sr-only">, coming later</span> : null}
-                      {item.id === 'reflection' && nudge?.show ? <span className="select-badge">This week</span> : null}
+                      {item.available ? <span className="sr-only">. {featureAction({ ...item, label: featureLabel(item.id, item.label) })}</span> : null}
+                      {locked ? <span className="sr-only">{t('dashboard.comingLater')}</span> : null}
+                      {item.id === 'reflection' && nudge?.show ? <span className="select-badge">{t('dashboard.thisWeek')}</span> : null}
                       {soonId === item.id ? (
                         <span className="select-soon" aria-hidden="true">
-                          soon
+                          {t('dashboard.soon')}
                         </span>
                       ) : null}
                     </motion.button>
@@ -217,7 +221,7 @@ export default function DashboardPage() {
               })}
             </div>
             <p className="select-prompt">
-              <span>[Enter]</span> Select
+              <span>[Enter]</span> {t('dashboard.select')}
             </p>
           </div>
         </div>

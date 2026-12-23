@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { useI18n } from '../i18n'
 import { documentThumbUrl } from './notesClient'
 import { cardPercent, type NoteDocument, type SelectMode, type ShareLink } from './notesModel'
 import ShareMenu from './ShareMenu'
@@ -31,6 +32,7 @@ export default function MacPreviewCard({
   onNeedSignIn,
   onDragStart,
 }: Props) {
+  const { t } = useI18n()
   const [thumbFailed, setThumbFailed] = useState(false)
   const [shareLink, setShareLink] = useState<ShareLink | null>(null)
   const percent = cardPercent(document.progress)
@@ -81,7 +83,7 @@ export default function MacPreviewCard({
               type="checkbox"
               checked={selected}
               onChange={() => onSelect('toggle')}
-              aria-label={`Select ${document.name}`}
+              aria-label={t('notes.selectNote', { name: document.name })}
             />
           </label>
         ) : null}
@@ -91,7 +93,7 @@ export default function MacPreviewCard({
           aria-valuenow={percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`Reading progress for ${document.name}`}
+          aria-label={t('notes.readingProgress', { name: document.name })}
         >
           <span style={{ width: `${percent}%` }} />
         </div>
@@ -103,13 +105,13 @@ export default function MacPreviewCard({
         data-share-toggle=""
         aria-expanded={shareOpen}
         aria-haspopup="menu"
-        aria-label={`Share ${document.name}`}
+        aria-label={t('notes.shareNote', { name: document.name })}
         onClick={(event) => {
           event.stopPropagation()
           onToggleShare()
         }}
       >
-        Share
+        {t('notes.share')}
       </button>
       {shareOpen ? (
         <ShareMenu
@@ -148,11 +150,11 @@ export default function MacPreviewCard({
               onError={() => setThumbFailed(true)}
             />
           ) : preparing ? (
-            <p>Preparing preview…</p>
+            <p>{t('notes.preparing')}</p>
           ) : (
             <div className="mac-fallback">
               <span aria-hidden="true">{extension}</span>
-              {document.status === 'preview_failed' ? <small>Preview unavailable</small> : null}
+              {document.status === 'preview_failed' ? <small>{t('notes.previewUnavailable')}</small> : null}
             </div>
           )}
         </div>

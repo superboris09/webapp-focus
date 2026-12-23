@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useI18n } from '../i18n'
 import { EMPTY_STUDY_LINK, studyLinkOptions, tasksForModule, type StudyLinkValue } from './options'
 import './studyLink.css'
 
@@ -10,20 +11,21 @@ type Props = {
   legend?: string
 }
 
-export default function StudyLinkPicker({ id, value, onChange, disabled, legend = 'Subject and task' }: Props) {
+export default function StudyLinkPicker({ id, value, onChange, disabled, legend }: Props) {
+  const { t } = useI18n()
   const options = useMemo(() => studyLinkOptions(), [])
   const tasks = tasksForModule(options.tasks, value.moduleId)
   const empty = options.modules.length === 0 && options.tasks.length === 0
 
   return (
     <fieldset className="study-link" disabled={disabled}>
-      <legend>{legend}</legend>
+      <legend>{legend ?? t('timetable.studyLink.legend')}</legend>
       {empty ? (
-        <p className="study-link-empty">General / No task linked. Add a subject in the timetable to connect this.</p>
+        <p className="study-link-empty">{t('timetable.studyLink.empty')}</p>
       ) : (
         <div className="study-link-fields">
           <label htmlFor={`${id}-module`}>
-            Subject
+            {t('timetable.studyLink.subject')}
             <select
               id={`${id}-module`}
               value={value.moduleId ?? ''}
@@ -35,7 +37,7 @@ export default function StudyLinkPicker({ id, value, onChange, disabled, legend 
                 onChange({ moduleId, taskId: stillFits ? value.taskId : null })
               }}
             >
-              <option value="">General / No task linked</option>
+              <option value="">{t('timetable.studyLink.general')}</option>
               {options.modules.map((module) => (
                 <option key={module.id} value={module.id}>
                   {module.name}
@@ -44,7 +46,7 @@ export default function StudyLinkPicker({ id, value, onChange, disabled, legend 
             </select>
           </label>
           <label htmlFor={`${id}-task`}>
-            Task
+            {t('timetable.studyLink.task')}
             <select
               id={`${id}-task`}
               value={value.taskId ?? ''}
@@ -57,7 +59,7 @@ export default function StudyLinkPicker({ id, value, onChange, disabled, legend 
                 })
               }}
             >
-              <option value="">No task linked</option>
+              <option value="">{t('timetable.studyLink.noTask')}</option>
               {tasks.map((task) => (
                 <option key={task.id} value={task.id}>
                   {task.label}

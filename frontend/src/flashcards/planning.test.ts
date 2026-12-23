@@ -6,16 +6,18 @@ import { backupFixture } from './testFixtures'
 import { planningDecks } from './integration'
 import { deckHref, deckTarget, enterStudy } from './navigation'
 import { liveSchedules } from './learning'
+import { resetLanguageForTests } from '../i18n/language'
 
 const now = new Date(2027, 0, 15, 12).getTime()
 describe('Read-only planning integration and safe study navigation', () => {
   let factory: IDBFactory, repo: FlashcardsRepository
   beforeEach(() => {
+    resetLanguageForTests('de')
     factory = new IDBFactory(); repo = new FlashcardsRepository(factory, undefined, () => Date.now())
     vi.spyOn(Date, 'now').mockReturnValue(now)
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() }))
   })
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+  afterEach(() => { resetLanguageForTests('en'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
   async function setup() {
     const backup = backupFixture()
     backup.schedules[1].dueAt = now - 1000
@@ -135,6 +137,8 @@ describe('Read-only planning integration and safe study navigation', () => {
 })
 
 describe('Deck link validation', () => {
+  beforeEach(() => { resetLanguageForTests('de') })
+  afterEach(() => { resetLanguageForTests('en') })
   it('round-trips an encoded composite identity and all actions', () => {
     for (const action of ['review', 'new', 'mixed', 'resume', null] as const) {
       expect(deckTarget(deckHref({ importId: 'source:/+#', deckId: 7 }, action).split('?')[1])).toEqual({ importId: 'source:/+#', deckId: 7, action })

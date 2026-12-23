@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useI18n } from '../i18n'
 import { acceptAttribute, type NoteTopic } from './notesModel'
 
 type Props = {
@@ -26,6 +27,7 @@ export default function NotesToolbar({
   onNeedSignIn,
   signedIn,
 }: Props) {
+  const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
 
   const chooseFiles = () => {
@@ -46,7 +48,7 @@ export default function NotesToolbar({
           type="file"
           multiple
           accept={acceptAttribute()}
-          aria-label="Upload notes"
+          aria-label={t('notes.uploadNotes')}
           onChange={(event) => {
             const files = event.target.files ? [...event.target.files] : []
             event.target.value = ''
@@ -54,25 +56,25 @@ export default function NotesToolbar({
           }}
         />
         <button type="button" className="button button-solid" onClick={chooseFiles}>
-          Upload
+          {t('notes.upload')}
         </button>
         <button type="button" className="button" aria-pressed={selecting} onClick={onToggleSelect}>
-          {selecting ? 'Cancel' : 'Select'}
+          {selecting ? t('notes.cancel') : t('notes.select')}
         </button>
         <button
           type="button"
           className="button"
           onClick={onDelete}
           disabled={selectedCount === 0}
-          aria-label="Delete selected notes"
+          aria-label={t('notes.deleteSelected')}
         >
-          Delete
+          {t('notes.delete')}
         </button>
         <label className="notes-move">
-          <span className="sr-only">Move selected notes</span>
+          <span className="sr-only">{t('notes.moveSelected')}</span>
           <select
             value=""
-            aria-label="Move selected notes to a topic"
+            aria-label={t('notes.moveSelectedTo')}
             disabled={selectedCount === 0}
             onChange={(event) => {
               const value = event.target.value
@@ -85,8 +87,8 @@ export default function NotesToolbar({
               onMove(value === 'uncategorized' ? null : value)
             }}
           >
-            <option value="">Move to…</option>
-            <option value="uncategorized">Uncategorized</option>
+            <option value="">{t('notes.moveTo')}</option>
+            <option value="uncategorized">{t('notes.uncategorized')}</option>
             {topics.map((topic) => (
               <option key={topic.id} value={topic.id}>
                 {topic.name}

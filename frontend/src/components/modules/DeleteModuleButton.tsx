@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import type { StudyModule } from '../../modules/module.types'
 import { useModules } from '../../modules/useModules'
 import { deleteModuleWithConfirmation } from '../../modules/module.deletion'
@@ -7,6 +8,7 @@ export default function DeleteModuleButton({ module, onDeleted }: {
   module: Pick<StudyModule, 'id' | 'name'>
   onDeleted?: () => void
 }) {
+  const { t } = useI18n()
   const { remove, isLoading, isSaving } = useModules()
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -23,7 +25,7 @@ export default function DeleteModuleButton({ module, onDeleted }: {
       }, message => window.confirm(message))
       if (await operation) onDeleted?.()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Das Modul konnte nicht gelöscht werden. Bitte erneut versuchen.')
+      setError(cause instanceof Error ? cause.message : t('modules.deleteFailed'))
     } finally {
       pending.current = false
       setDeleting(false)
@@ -31,10 +33,10 @@ export default function DeleteModuleButton({ module, onDeleted }: {
   }
 
   return <div className="module-delete">
-    <button type="button" className="module-delete-button" aria-label={`Modul ${module.name} löschen`}
+    <button type="button" className="module-delete-button" aria-label={t('modules.deleteAria', { name: module.name })}
       disabled={deleting || isLoading || isSaving} onClick={() => { void handleDelete() }}>
-      {deleting ? 'Wird gelöscht …' : 'Löschen'}
+      {deleting ? t('modules.deleting') : t('modules.delete')}
     </button>
-    {error && <p className="module-field-error" role="alert">{error} Das Modul wurde nicht als gelöscht bestätigt.</p>}
+    {error && <p className="module-field-error" role="alert">{error} {t('modules.deleteNotConfirmed')}</p>}
   </div>
 }

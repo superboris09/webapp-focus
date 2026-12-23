@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { fixture, module, block } from './engine/fixtures'
 import { copyLearningDays } from './LearningDaysCopy'
 import WeeklyProfileForm from './WeeklyProfileForm'
@@ -11,6 +11,10 @@ import ModuleForm from '../../components/modules/ModuleForm'
 import { createSessionDraft, changeSessionOutcome, buildSessionCommand } from '../sessions/editor'
 import { session, now, id } from '../sessions/fixtures'
 import { blockWithDuration } from '../learning-blocks/formDraft'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Formulare vereinfachen und bekannte Daten bewahren', () => {
   it('setzt die Endzeit mit einer Dauerwahl ohne den Lerntag oder andere Angaben zu verändern', () => {

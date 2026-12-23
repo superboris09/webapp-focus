@@ -2,14 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'react-router-dom'
 import { readPresence, viewerFor } from '../device'
 import { useFocusTimer } from '../focus/FocusTimerProvider'
+import { useI18n } from '../i18n'
+import { t } from '../i18n/translate'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import { bringInSettings, importGuestSettings, loadSettingsForImport, persistSettings, settingsWaitingToImport } from './actions'
 import { fetchSettings, saveSettings } from './client'
 import { clearGuestSettings, readExtendRequest, readGuestSettings, readOwnedSettings, readPublishedRun, writeExtendRequest, writePublishedRun, CLAIM_STORAGE_KEY, EXTEND_STORAGE_KEY, RUN_STORAGE_KEY } from './guestStore'
 import {
-  ACCOUNT_STORAGE_LABEL,
   DEFAULT_SETTINGS,
-  GUEST_STORAGE_LABEL,
   storageLabel,
   withLead,
   type LeadMinute,
@@ -48,11 +48,12 @@ export function useTransitionUi(): TransitionUi {
 }
 
 export function TransitionProvider({ children }: { children: ReactNode }) {
+  const { language } = useI18n()
   const timer = useFocusTimer()
   const reduced = usePrefersReducedMotion()
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [mode, setMode] = useState<'student' | 'guest' | 'offline'>('guest')
-  const [label, setLabel] = useState(GUEST_STORAGE_LABEL)
+  const [label, setLabel] = useState(() => storageLabel('guest'))
   const [ready, setReady] = useState(false)
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState('')
@@ -143,13 +144,17 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
     setSettings(result.settings)
     setLabel(result.label)
     setNotice(result.ok ? '' : result.label)
-    if (modeRef.current === 'student' && result.label !== ACCOUNT_STORAGE_LABEL) setMode('offline')
+    if (modeRef.current === 'student' && result.label !== storageLabel('student')) setMode('offline')
   }, [])
+
+  useEffect(() => {
+    setLabel(storageLabel(mode))
+  }, [language, mode])
 
   const onLead = (lead: LeadMinute, on: boolean) => {
     const next = withLead(settings, lead, on)
     if (!next) {
-      setNotice('Keep at least one heads-up time.')
+      setNotice(t('transition.keepLead'))
       return
     }
     setNotice('')
@@ -169,16 +174,12 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       return
     }
     if (!shouldAskNotificationPermission({ userTurnedOn: true, permission })) {
-      setNotice(
-        permission === 'unsupported'
-          ? 'This browser cannot show a background notification.'
-          : 'Notifications are blocked in the browser. The note on the page still works.',
-      )
+      setNotice(permission === 'unsupported' ? t('transition.cannotNotify') : t('transition.blocked'))
       return
     }
     const asked = await askNotificationPermission()
     if (asked !== 'granted') {
-      setNotice('No background notification unless you allow it. The note on the page still works.')
+      setNotice(t('transition.allowNotify'))
       return
     }
     setNotice('')
@@ -349,7 +350,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
                   void (async () => {
                     const remote = await loadSettingsForImport(fetchSettings)
                     if (!remote.ok) {
-                      setNotice('Those settings could not be brought in. They are still saved only on this device.')
+                      setNotice(t('transition.importFailed'))
                       setSettingsWaiting(true)
                       return
                     }

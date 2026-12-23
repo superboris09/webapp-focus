@@ -2,6 +2,7 @@ import type { PlanningRepository } from './repository.ts'
 import { PlanningRevisionConflictError } from './repository.ts'
 import type { PlanningDocument, PlanningSettings } from './types.ts'
 import { normalizePlanningSettings, PlanningValidationError } from './validation.ts'
+import { t } from '../../i18n/translate'
 
 function moduleReferences(settings: PlanningSettings): Set<string> {
   return new Set([...settings.moduleDemands.map(demand => demand.moduleId),
@@ -34,7 +35,7 @@ export class PlanningService {
       commitments: settings.commitments.filter(commitment => previousCommitments.get(commitment.id) !== commitment.moduleId),
     })
     for (const moduleId of newReferences) {
-      if (!await this.moduleExists(moduleId)) throw new PlanningValidationError('moduleId', 'Das ausgewählte Modul existiert nicht mehr.')
+      if (!await this.moduleExists(moduleId)) throw new PlanningValidationError('moduleId', t('timetable.blocks.moduleGone'))
     }
     return this.repository.save(settings, expectedRevision)
   }

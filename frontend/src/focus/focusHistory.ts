@@ -1,3 +1,5 @@
+import { formatDate, formatTime } from '../i18n/format'
+import { t } from '../i18n/translate'
 import {
   listFocusSessions,
   type HistoryRange,
@@ -98,44 +100,42 @@ export function formatSpan(totalSeconds: number) {
   const hours = Math.floor(safe / 3600)
   const minutes = Math.floor((safe % 3600) / 60)
   const seconds = safe % 60
-  if (hours > 0 && minutes > 0) return `${hours} hr ${minutes} min`
-  if (hours > 0) return hours === 1 ? '1 hr' : `${hours} hr`
-  if (minutes > 0 && seconds > 0) return `${minutes} min ${seconds} sec`
-  if (minutes > 0) return minutes === 1 ? '1 min' : `${minutes} min`
-  return seconds === 1 ? '1 sec' : `${seconds} sec`
+  if (hours > 0 && minutes > 0) return t('timer.spanHrMin', { hours, minutes })
+  if (hours > 0) return t('timer.spanHr', { count: hours })
+  if (minutes > 0 && seconds > 0) return t('timer.spanMinSec', { minutes, seconds })
+  if (minutes > 0) return t('timer.spanMin', { count: minutes })
+  return t('timer.spanSec', { count: seconds })
 }
 
 export function summarizeSessions(sessions: ListedFocusSession[]) {
-  if (sessions.length === 0) return 'No sessions yet'
+  if (sessions.length === 0) return t('timer.noSessions')
   const total = sessions.reduce((sum, session) => sum + sessionSpan(session), 0)
-  const noun = sessions.length === 1 ? 'session' : 'sessions'
-  return `${sessions.length} ${noun} · ${formatSpan(total)}`
+  return t('timer.sessionCount', { count: sessions.length, span: formatSpan(total) })
 }
 
 export function formatWhen(startedAt: string, stoppedAt: string | null) {
   const start = new Date(startedAt)
-  if (Number.isNaN(start.getTime())) return 'Time unavailable'
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-  const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
-  const startText = `${day.format(start)}, ${time.format(start)}`
+  if (Number.isNaN(start.getTime())) return t('timer.timeUnavailable')
+  const startText = `${formatDate(start, { month: 'short', day: 'numeric' })}, ${formatTime(start)}`
   if (!stoppedAt) return startText
   const stop = new Date(stoppedAt)
   if (Number.isNaN(stop.getTime())) return startText
-  if (start.toDateString() === stop.toDateString()) return `${startText}–${time.format(stop)}`
-  return `${startText} – ${day.format(stop)}, ${time.format(stop)}`
+  if (start.toDateString() === stop.toDateString()) return `${startText}–${formatTime(stop)}`
+  return `${startText} – ${formatDate(stop, { month: 'short', day: 'numeric' })}, ${formatTime(stop)}`
 }
 
 export function historyNote(view: FocusHistoryView) {
   if (view.pending || view.source === 'server') return ''
-  const span = view.range === 'week' ? 'past week' : 'past month'
+  const span = view.range === 'week' ? t('timer.spanPastWeek') : t('timer.spanPastMonth')
   if (view.sessions.length === 0) {
-    const reason = view.reason === 'unavailable' ? 'did not answer' : 'was empty'
-    return `The ${span} list ${reason}. Timers you finish on this page show up here.`
+    return view.reason === 'unavailable'
+      ? t('timer.historyUnavailableEmpty', { span })
+      : t('timer.historyEmpty', { span })
   }
   if (view.reason === 'unavailable') {
-    return `Timers from this visit. The ${span} list did not answer.`
+    return t('timer.historyVisitUnavailable', { span })
   }
-  return `Timers from this visit. The ${span} list was empty.`
+  return t('timer.historyVisitEmpty', { span })
 }
 
 export function localHistory(range: HistoryRange, now = Date.now()): FocusHistoryView {

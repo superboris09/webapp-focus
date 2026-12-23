@@ -1,9 +1,8 @@
 import { isEnergy, isMood } from '../check-in/model'
+import { t } from '../i18n/translate'
 import { type ReflectionView, type WeekSummary } from './domain'
-import { LOAD_FAILED, SAVE_FAILED } from './present'
 
 const TIMEOUT_MS = 20_000
-const UNREACHABLE = 'The server could not be reached. Your writing is still on this page.'
 
 export async function fetchWeek(
   weekStart: string,
@@ -11,9 +10,9 @@ export async function fetchWeek(
 ): Promise<{ ok: true; summary: WeekSummary } | { ok: false; status: number; message: string }> {
   const params = new URLSearchParams({ weekStart, timeZone })
   const result = await request(`/api/weekly-reflection?${params.toString()}`, { method: 'GET' })
-  if (!result.ok) return { ok: false, status: result.status, message: result.message || LOAD_FAILED }
+  if (!result.ok) return { ok: false, status: result.status, message: result.message || t('reflection.loadFailed') }
   const summary = parseSummary(result.body)
-  if (!summary) return { ok: false, status: result.status, message: LOAD_FAILED }
+  if (!summary) return { ok: false, status: result.status, message: t('reflection.loadFailed') }
   return { ok: true, summary }
 }
 
@@ -28,9 +27,9 @@ export async function saveReflection(body: {
   updatedAt?: string
 }): Promise<{ ok: true; reflection: ReflectionView & { kept: boolean } } | { ok: false; status: number; message: string }> {
   const result = await request('/api/weekly-reflection', { method: 'PUT', json: body })
-  if (!result.ok) return { ok: false, status: result.status, message: result.message || SAVE_FAILED }
+  if (!result.ok) return { ok: false, status: result.status, message: result.message || t('reflection.saveFailed') }
   const reflection = parseReflection(result.body)
-  if (!reflection) return { ok: false, status: 0, message: SAVE_FAILED }
+  if (!reflection) return { ok: false, status: 0, message: t('reflection.saveFailed') }
   return { ok: true, reflection }
 }
 
@@ -82,14 +81,14 @@ async function request(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    return { ok: false, status: 0, message: UNREACHABLE }
+    return { ok: false, status: 0, message: t('reflection.unreachable') }
   }
   const body = await readJson(response)
   if (response.ok) return { ok: true, status: response.status, body }
   return {
     ok: false,
     status: response.status,
-    message: messageOf(body) || (response.status === 401 ? 'Sign in to continue.' : UNREACHABLE),
+    message: messageOf(body) || (response.status === 401 ? t('errors.signIn') : t('reflection.unreachable')),
   }
 }
 

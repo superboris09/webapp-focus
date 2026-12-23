@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import { FEATURE_IMAGES } from './featureImages'
-import { GUIDE_KICKER, GUIDE_LEAD, GUIDE_SOON_TITLE, GUIDE_TITLE, describeFeatures } from './featureCopy'
+import { describeFeatures } from './featureCopy'
 import { loadParallax, parallaxAllowed, readParallaxSignals } from './parallaxGate'
 
 export default function FeatureGuide() {
+  const { t } = useI18n()
   const features = describeFeatures()
   const ready = features.filter((feature) => !feature.comingSoon)
   const later = features.filter((feature) => feature.comingSoon)
@@ -12,9 +14,9 @@ export default function FeatureGuide() {
   return (
     <section className="guide" aria-labelledby="guide-title">
       <div className="guide-inner">
-        <p className="kicker">{GUIDE_KICKER}</p>
-        <h2 id="guide-title">{GUIDE_TITLE}</h2>
-        <p className="guide-lead">{GUIDE_LEAD}</p>
+        <p className="kicker">{t('home.guideKicker')}</p>
+        <h2 id="guide-title">{t('home.guideTitle')}</h2>
+        <p className="guide-lead">{t('home.guideLead')}</p>
         <div className="guide-list">
           {ready.map((feature) => (
             <article key={feature.id} className="guide-block">
@@ -23,7 +25,7 @@ export default function FeatureGuide() {
                 <p>{feature.summary}</p>
                 {feature.href ? (
                   <Link className="button" to={feature.href}>
-                    Open {feature.label}
+                    {t('home.openFeature', { label: feature.label })}
                   </Link>
                 ) : null}
               </div>
@@ -32,7 +34,7 @@ export default function FeatureGuide() {
           ))}
         </div>
         <div className="guide-soon">
-          <h2 id="guide-soon-title">{GUIDE_SOON_TITLE}</h2>
+          <h2 id="guide-soon-title">{t('home.guideSoon')}</h2>
           <ul>
             {later.map((feature) => (
               <li key={feature.id}>

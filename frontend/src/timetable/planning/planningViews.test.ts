@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { ModuleContext } from '../../modules/ModuleProvider'
 import { LocalStorageModuleRepository } from '../../modules/localStorageModuleRepository'
 import { ModuleService } from '../../modules/module.service'
@@ -18,6 +18,10 @@ import ModuleLearningDemandForm from './ModuleLearningDemandForm'
 import { suggestedProfile } from './editor'
 import { emptyPlanningSettings } from './types'
 import { memoryStorage, moduleId, settings, timestamp } from './testFixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup() {
   const memory = memoryStorage()
@@ -116,7 +120,7 @@ describe('Planungseinstellungen im Focus-Design', () => {
     const { render } = await setup()
     const html = render(createElement(ModuleLearningDemandForm, { draft: settings(), change: () => undefined, modules: [] }))
     expect(html).toContain('href="/timetable/modules/new"')
-    expect(html).toContain('Sie bleiben unverändert erhalten')
+    expect(html).toContain('Er bleibt unverändert erhalten')
     const empty = render(createElement(ModuleLearningDemandForm, { draft: emptyPlanningSettings(), change: () => undefined, modules: [] }))
     expect(empty).not.toContain('Lernbedarfseinträge gehören')
   })

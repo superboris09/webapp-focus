@@ -1,3 +1,5 @@
+import { t } from '../i18n/translate'
+
 export const PRESETS = [15, 30, 45, 60] as const
 
 export type DurationErrors = {
@@ -27,13 +29,13 @@ export function resolveDuration(hours: string, minutes: string, seconds: string)
   const parsedSeconds = parseWhole(seconds)
   const errors: DurationErrors = {}
 
-  if (parsedHours === null || parsedHours < 0) errors.hours = 'Hours must be a whole number, 0 or more.'
-  else if (parsedHours > 99) errors.hours = 'Hours must be from 0 to 99.'
+  if (parsedHours === null || parsedHours < 0) errors.hours = t('timer.hoursWhole')
+  else if (parsedHours > 99) errors.hours = t('timer.hoursRange')
   if (parsedMinutes === null || parsedMinutes < 0 || parsedMinutes > 59) {
-    errors.minutes = 'Minutes must be a whole number from 0 to 59.'
+    errors.minutes = t('timer.minutesRange')
   }
   if (parsedSeconds === null || parsedSeconds < 0 || parsedSeconds > 59) {
-    errors.seconds = 'Seconds must be a whole number from 0 to 59.'
+    errors.seconds = t('timer.secondsRange')
   }
 
   const total =
@@ -41,7 +43,7 @@ export function resolveDuration(hours: string, minutes: string, seconds: string)
       ? parsedHours * 3600 + parsedMinutes * 60 + parsedSeconds
       : null
 
-  if (total === 0) errors.form = 'Set a duration greater than 0.'
+  if (total === 0) errors.form = t('timer.durationGreater')
 
   return {
     hours: parsedHours,
@@ -72,8 +74,8 @@ export function describeRemaining(totalSeconds: number) {
   const minutes = Math.floor((safe % 3600) / 60)
   const seconds = safe % 60
   const parts: string[] = []
-  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`)
-  if (hours > 0 || minutes > 0) parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`)
-  parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`)
-  return `${parts.join(', ')} remaining`
+  if (hours > 0) parts.push(t('timer.hour', { count: hours }))
+  if (hours > 0 || minutes > 0) parts.push(t('timer.minute', { count: minutes }))
+  parts.push(t('timer.second', { count: seconds }))
+  return t('timer.remaining', { span: parts.join(', ') })
 }

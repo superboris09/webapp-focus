@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { CalendarScrollPositions } from './scrollPosition'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Stabile Kalender-Scrollposition', () => {
   it('beginnt eine erstmals geöffnete Woche bei 08:00 Uhr', () => {

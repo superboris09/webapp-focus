@@ -17,11 +17,12 @@ import { decodeBase64 } from './mobile/base64'
 import { storageNameFor } from './mobile/images'
 import { applyStudyCommand } from './learning'
 import { summarize } from './repository'
+import { resetLanguageForTests } from '../i18n/language'
 
 describe('Mobile port: editing, planning, import, practice and backups', () => {
   let factory: IDBFactory, repo: FlashcardsRepository
-  beforeEach(() => { factory = new IDBFactory(); repo = new FlashcardsRepository(factory); vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() })) })
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+  beforeEach(() => { resetLanguageForTests('de'); factory = new IDBFactory(); repo = new FlashcardsRepository(factory); vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() })) })
+  afterEach(() => { resetLanguageForTests('en'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
   async function setup() { const preview = await inspectBackup('original.json', JSON.stringify(backupFixture())); await repo.importBackup(preview, preview.fingerprint); return { preview, state: await repo.readLearning(preview.fingerprint, 1) } }
   type Input<T> = T extends unknown ? Omit<T, 'expectedRevision'|'actionId'> : never
   async function manage(state: Awaited<ReturnType<typeof repo.readLearning>>, command: Input<CatalogCommand>) {

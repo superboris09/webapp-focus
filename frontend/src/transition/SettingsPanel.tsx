@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n'
 import { LEAD_MINUTES, sortLeads, type LeadMinute, type Settings } from './model'
 
 export function SettingsPanel({
@@ -22,6 +23,7 @@ export function SettingsPanel({
   onBackground: (on: boolean) => void
   onImport?: () => void
 }) {
+  const { t } = useI18n()
   const frame = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -42,12 +44,12 @@ export function SettingsPanel({
       tabIndex={-1}
     >
       <div className="transition-panel-head">
-        <h2 id="transition-settings-title">Heads-up</h2>
-        <button type="button" className="transition-close" aria-label="Close heads-up settings" onClick={onClose}>
+        <h2 id="transition-settings-title">{t('transition.title')}</h2>
+        <button type="button" className="transition-close" aria-label={t('transition.closeSettings')} onClick={onClose}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
-      <p className="transition-panel-copy">A quiet note before a focus session or a break ends. It can show on any page.</p>
+      <p className="transition-panel-copy">{t('transition.copy')}</p>
       <button
         type="button"
         className="theme-switch"
@@ -58,10 +60,10 @@ export function SettingsPanel({
         <span className="theme-switch-track" aria-hidden="true">
           <span className="theme-switch-thumb" />
         </span>
-        Warnings
+        {t('transition.warnings')}
       </button>
       <fieldset className="transition-leads">
-        <legend>How early</legend>
+        <legend>{t('transition.howEarly')}</legend>
         <div className="transition-lead-row">
           {sortLeads([...LEAD_MINUTES]).map((lead) => {
             const on = settings.leadMinutes.includes(lead)
@@ -73,7 +75,7 @@ export function SettingsPanel({
                 aria-pressed={on}
                 onClick={() => onLead(lead, !on)}
               >
-                {lead} min
+                {t('transition.leadMin', { count: lead })}
               </button>
             )
           })}
@@ -89,7 +91,7 @@ export function SettingsPanel({
         <span className="theme-switch-track" aria-hidden="true">
           <span className="theme-switch-thumb" />
         </span>
-        Soft sound
+        {t('transition.softSound')}
       </button>
       <button
         type="button"
@@ -101,14 +103,14 @@ export function SettingsPanel({
         <span className="theme-switch-track" aria-hidden="true">
           <span className="theme-switch-thumb" />
         </span>
-        Background notification
+        {t('transition.background')}
       </button>
-      <p className="transition-panel-note">Asked only when you turn this on. Nothing is requested when a page opens.</p>
+      <p className="transition-panel-note">{t('transition.permissionNote')}</p>
       {onImport ? (
         <div className="transition-panel-note">
-          <p>There are heads-up settings saved only on this device.</p>
+          <p>{t('transition.importLead')}</p>
           <button type="button" className="button button-solid" onClick={onImport}>
-            Bring them into my account
+            {t('transition.importAction')}
           </button>
         </div>
       ) : null}

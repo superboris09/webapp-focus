@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/translate'
 import { State } from 'ts-fsrs'
 
 import type { ReviewRating } from './reviews'
@@ -151,47 +152,47 @@ export function visibleStudyStep(
 export function studyStepLabel(step: StudyStep): string {
   switch (step) {
     case 'introduce':
-      return 'Neue Karte kennenlernen'
+      return t('flashcards.session.introduce')
     case 'new-recall':
-      return 'Neue Karte selbst abfragen'
+      return t('flashcards.session.newRecall')
     case 'learning':
-      return 'Kurze Wiederholung'
+      return t('flashcards.session.learning')
     case 'review':
-      return 'Fällige Wiederholung'
+      return t('flashcards.session.review')
     case 'practice':
-      return 'Übung ohne Bewertung'
+      return t('flashcards.session.practice')
   }
 }
 
 export function introductionCopy(presentation: StudyPresentation): string {
   switch (presentation) {
     case 'vocabulary':
-      return 'Sieh dir Frage und Bedeutung an. Danach fragst du dich selbst ab. Diese Ansicht schreibt noch keine Bewertung.'
+      return t('flashcards.session.introVocabulary')
     case 'understanding':
-      return 'Lies Frage und Musterlösung. Danach formulierst du die Antwort selbst. Diese Ansicht schreibt noch keine Bewertung.'
+      return t('flashcards.session.introUnderstanding')
     case 'plain':
-      return 'Sieh dir Vorder- und Rückseite an. Danach fragst du dich selbst ab. Diese Ansicht schreibt noch keine Bewertung.'
+      return t('flashcards.session.introPlain')
   }
 }
 
 export function practiceCopy(): string {
-  return 'Diese Übung schreibt keine Bewertung und ändert den FSRS-Termin nicht.'
+  return t('flashcards.session.practiceCopy')
 }
 
 export function describeNextReview(dueAt: number, now: number, count: number): string {
   const when = formatReviewMoment(dueAt, now)
   const relative = relativeDelay(Math.max(0, dueAt - now))
-  const follow = count > 1 ? ' Danach folgen weitere fällige Karten.' : ''
+  const follow = count > 1 ? t('flashcards.session.moreDue') : ''
 
-  return `Gerade ist keine Karte fällig. Die nächste Wiederholung ist am ${when} fällig, ${relative}.${follow} Das Lernen geht dann automatisch weiter.`
+  return t('flashcards.session.nextReview', { when, relative, follow })
 }
 
 export function describeLaterReview(dueAt: number, now: number): string {
   if (dueAt <= now) {
-    return 'Ein überschrittener Fälligkeitstermin bleibt fällig, bis die Wiederholung abgeschlossen ist. Das Lernen ist nicht abgeschlossen.'
+    return t('flashcards.session.overdueStays')
   }
 
-  return `Für den Moment ist nichts fällig. Das Lernen ist nicht abgeschlossen: Die nächste Wiederholung ist am ${formatLocalDue(dueAt)} gespeichert.`
+  return t('flashcards.session.laterReview', { when: formatLocalDue(dueAt) })
 }
 
 export function availableNewCards(input: {
@@ -300,8 +301,8 @@ export function describeNewCardChoice(input: {
       enabled: true,
       detail:
         count === 1
-          ? '1 neue Karte kann heute noch gelernt werden.'
-          : `${count} neue Karten können heute noch gelernt werden.`,
+          ? t('flashcards.session.oneNewToday')
+          : t('flashcards.session.newToday', { count }),
     }
   }
 
@@ -309,7 +310,7 @@ export function describeNewCardChoice(input: {
     return {
       count: 0,
       enabled: false,
-      detail: 'In diesem Stapel sind keine neuen Karten mehr übrig.',
+      detail: t('flashcards.session.noNewLeft'),
     }
   }
 
@@ -317,14 +318,14 @@ export function describeNewCardChoice(input: {
     return {
       count: 0,
       enabled: false,
-      detail: 'Das Tageslimit für neue Karten ist 0. Heute können keine neuen Karten gelernt werden.',
+      detail: t('flashcards.session.limitZero'),
     }
   }
 
   return {
     count: 0,
     enabled: false,
-    detail: `Das Tageslimit von ${input.newCardLimit} ist erreicht. Weitere neue Karten bleiben für einen späteren Tag liegen. Wiederholungen zählen nicht dazu.`,
+    detail: t('flashcards.session.limitReached', { limit: input.newCardLimit }),
   }
 }
 
@@ -337,13 +338,13 @@ export function describeReviewChoice(input: {
     return {
       count: input.dueCount,
       enabled: true,
-      detail: input.dueCount === 1 ? '1 Karte ist jetzt fällig.' : `${input.dueCount} Karten sind jetzt fällig.`,
+      detail: input.dueCount === 1 ? t('flashcards.session.oneDueNow') : t('flashcards.session.dueNow', { count: input.dueCount }),
     }
   }
 
   const upcoming = describeUpcomingReview(input.nextFutureDueAt, input.now)
   const voluntary =
-    'Keine Wiederholungen fällig. Das Üben alter Lerntage ist freiwillig und ändert den Lernstand nicht.'
+    t('flashcards.history.voluntaryNote')
 
   return {
     count: 0,
@@ -373,7 +374,7 @@ export function describeUpcomingReview(dueAt: number | null, now: number): strin
     return null
   }
 
-  return `Nächste zukünftige Wiederholung: ${formatLocalDue(dueAt)}`
+  return t('flashcards.session.upcoming', { when: formatLocalDue(dueAt) })
 }
 
 export function describeSessionOutlook(input: {
@@ -384,22 +385,22 @@ export function describeSessionOutlook(input: {
 }): string {
   const due =
     input.dueNow === 0
-      ? 'Heute ist keine Wiederholung fällig.'
+      ? t('flashcards.session.noReviewsDue')
       : input.dueNow === 1
-        ? '1 Wiederholung ist heute fällig.'
-        : `${input.dueNow} Wiederholungen sind heute fällig.`
+        ? t('flashcards.session.oneReviewDue')
+        : t('flashcards.session.reviewsDue', { count: input.dueNow })
   const fresh =
     input.newAvailable === 0
-      ? 'Heute können keine weiteren neuen Karten gelernt werden.'
+      ? t('flashcards.session.noNewToday')
       : input.newAvailable === 1
-        ? '1 neue Karte kann heute noch gelernt werden.'
-        : `${input.newAvailable} neue Karten können heute noch gelernt werden.`
+        ? t('flashcards.session.oneNewToday')
+        : t('flashcards.session.newToday', { count: input.newAvailable })
   const upcoming =
     input.nextFutureDueAt !== null && input.nextFutureDueAt > input.now
-      ? `Die nächste zukünftige Wiederholung ist am ${formatLocalDue(input.nextFutureDueAt)}. Das Lernen geht dann weiter.`
+      ? t('flashcards.session.nextFuture', { when: formatLocalDue(input.nextFutureDueAt) })
       : input.nextFutureDueAt !== null
-        ? 'Ein überschrittener Fälligkeitstermin bleibt fällig, bis die Wiederholung abgeschlossen ist.'
-        : 'Es ist keine zukünftige Wiederholung gespeichert.'
+        ? t('flashcards.session.overdueStays')
+        : t('flashcards.session.noFuture')
 
   return `${due} ${fresh} ${upcoming}`
 }
@@ -407,12 +408,12 @@ export function describeSessionOutlook(input: {
 export function describePausedRepeats(dueAt: number | null, now = Date.now()): string {
   const schedule =
     dueAt === null
-      ? 'Der gespeicherte FSRS-Termin bleibt erhalten.'
+      ? t('flashcards.session.pausedScheduleKept')
       : dueAt <= now
-        ? 'Der gespeicherte FSRS-Termin ist bereits fällig und bleibt erhalten, bis die Wiederholung abgeschlossen ist.'
-        : `Der gespeicherte FSRS-Termin bleibt erhalten und ist am ${formatLocalDue(dueAt)} fällig.`
+        ? t('flashcards.session.pausedScheduleDue')
+        : t('flashcards.session.pausedScheduleLater', { when: formatLocalDue(dueAt) })
 
-  return `Du hast einzelne Karten in dieser Sitzung schon mehrfach mit Vergessen oder Schwer bewertet. Damit keine Endlosschleife entsteht, legt diese Sitzung sie nicht automatisch noch einmal vor. ${schedule} Mit „Nochmals üben“ kannst du sie ohne neue Bewertung abfragen.`
+  return t('flashcards.session.pausedRepeats', { schedule })
 }
 
 export function newCardLimitNote(input: {
@@ -425,11 +426,11 @@ export function newCardLimitNote(input: {
   }
 
   if (input.newCardLimit === 0) {
-    return 'Das Tageslimit für neue Karten ist 0. Heute werden nur fällige Wiederholungen gezeigt.'
+    return t('flashcards.session.limitZeroReviewsOnly')
   }
 
   if (input.introducedToday >= input.newCardLimit) {
-    return `Das Tageslimit von ${input.newCardLimit} gilt nur für neue Karten. Weitere neue Karten bleiben für einen späteren Tag liegen. Wiederholungen sind davon nicht begrenzt.`
+    return t('flashcards.session.limitReachedNote', { limit: input.newCardLimit })
   }
 
   return null
@@ -447,7 +448,7 @@ export function emptyStudyMessage(
   now = Date.now()
 ): string {
   if (!info || info.cardCount === 0) {
-    return 'In diesem Stapel sind noch keine Karten.'
+    return t('flashcards.session.emptyDeck')
   }
 
   const parts = [
@@ -477,16 +478,16 @@ function formatReviewMoment(dueAt: number, now: number): string {
 
 function relativeDelay(delayMs: number): string {
   if (delayMs < 60_000) {
-    return 'in weniger als einer Minute'
+    return t('flashcards.session.lessThanMinute')
   }
 
   if (delayMs < 60 * 60_000) {
     const minutes = Math.round(delayMs / 60_000)
-    return minutes === 1 ? 'in 1 Minute' : `in ${minutes} Minuten`
+    return minutes === 1 ? t('flashcards.session.inOneMinute') : t('flashcards.session.inMinutes', { count: minutes })
   }
 
   const hours = Math.round(delayMs / (60 * 60_000))
-  return hours === 1 ? 'in 1 Stunde' : `in ${hours} Stunden`
+  return hours === 1 ? t('flashcards.session.inOneHour') : t('flashcards.session.inHours', { count: hours })
 }
 
 function isOwnLearningStep(card: { dueAt: number; state?: number }, now: number): boolean {

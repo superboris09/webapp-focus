@@ -1,0 +1,30 @@
+import type { WidenMessages } from '../types'
+import type { dashboard as EnDashboard } from '../en/dashboard'
+
+export const dashboard: WidenMessages<typeof EnDashboard> = {
+  help: 'Mit den Pfeiltasten nach oben und unten bewegen. Enter öffnet die gewählte Funktion. Gesperrte Funktionen kommen später.',
+  kicker: 'Eine papierene Stunde',
+  title: 'Focus',
+  subtitle: 'Bleib bei einer ruhigen Stunde.',
+  features: 'Funktionen',
+  comingLater: ', kommt später',
+  soon: 'bald',
+  comingSoonNotice: '{label} kommt bald.',
+  thisFeature: 'Diese Funktion',
+  select: 'Auswählen',
+  reflectionOpen: 'Der Rückblick dieser Woche ist noch offen. Er dauert etwa zwei Minuten.',
+  notNow: 'Nicht jetzt',
+  thisWeek: 'Diese Woche',
+  nudgeStorage: 'Dieser Browser konnte das nicht merken. Nach einem Neuladen kann der Hinweis wieder erscheinen.',
+  pomodoro: 'Pomodoro',
+  timetable: 'Stundenplan',
+  performance: 'Leistung',
+  notes: 'Notizen',
+  brainDump: 'Brain-Dump',
+  checkIn: 'Check-in',
+  reflection: 'Wochenrückblick',
+  quiz: 'Quiz',
+  chat: 'Chat',
+  openTimer: 'Timer öffnen',
+  openFeature: '{label} öffnen',
+}

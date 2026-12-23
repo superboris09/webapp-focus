@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useI18n } from '../../i18n'
 import { useModules } from '../../modules/useModules'
 import type { LearningBlock } from './types'
 import { displayDate } from './calendar'
@@ -14,6 +15,7 @@ import PlanningFlashcards from '../../flashcards/PlanningFlashcards'
 export default function LearningBlockDetails({ block, onEdit, onClose, timeZone = browserTimeZone(), planningInstant }: {
   block: LearningBlock; onEdit: () => void; onClose: () => void; timeZone?: string; planningInstant?: string
 }) {
+  const { t, formatDateTime } = useI18n()
   const { modules } = useModules()
   const { remove, isLoading, isSaving } = useLearningBlocks()
   const activity = useSessionActivities()
@@ -24,54 +26,54 @@ export default function LearningBlockDetails({ block, onEdit, onClose, timeZone 
   const feedbackButton = useRef<HTMLButtonElement>(null)
   let status: string
   try { status = statusLabels[sessionStatus(block, activity.document?.sessions ?? [], now, timeZone)] }
-  catch { status = 'Zeitangaben prüfen' }
+  catch { status = t('timetable.checkTimes') }
   const [error, setError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const pending = useRef(false)
   useEffect(() => { heading.current?.focus() }, [block.id])
   const module = modules.find(module => module.id === block.moduleId)
-  const name = module?.name ?? 'Gelöschtes Modul'
+  const name = module?.name ?? t('timetable.deletedModule')
   async function deleteBlock() {
     if (pending.current || isLoading || isSaving) return
     pending.current = true
     try {
       if (await deleteLearningBlockWithConfirmation(block, name, async id => { setError(''); await remove(id) }, message => window.confirm(message))) onClose()
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Löschen fehlgeschlagen. Bitte erneut versuchen.') }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t('timetable.blocks.deleteFailed')) }
     finally { pending.current = false }
   }
   async function toggleProtection() {
     if (pending.current || isLoading || isSaving || !activity.document) return
     pending.current = true; setError('')
     try { await activity.store.setBlockProtection(block.id, !activity.document.lockedBlockIds?.includes(block.id), activity.document.revision) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Schutz konnte nicht gespeichert werden.') }
+    catch (cause) { setError(cause instanceof Error ? cause.message : t('timetable.blocks.protectFailed')) }
     finally { pending.current = false }
   }
   return <section className="learning-block-panel" aria-labelledby="block-details-title">
-    <h3 id="block-details-title" ref={heading} tabIndex={-1}>Lernblock: {name}</h3>
-    <p>{displayDate(block.date)} · {block.startTime}–{block.endTime} Uhr</p>
-    <p className="session-status">Status: {status}</p>
-    <p><strong>Lernziel:</strong> {block.goal || 'Kein Lernziel eingetragen.'}</p>
+    <h3 id="block-details-title" ref={heading} tabIndex={-1}>{t('timetable.blocks.detailsTitle', { name })}</h3>
+    <p>{t('timetable.blocks.timeRange', { date: displayDate(block.date), start: block.startTime, end: block.endTime })}</p>
+    <p className="session-status">{t('timetable.blocks.status', { status })}</p>
+    <p><strong>{t('timetable.blocks.goal')}</strong> {block.goal || t('timetable.blocks.noGoal')}</p>
     <PlanningFlashcards moduleId={block.moduleId} timeZone={timeZone} />
-    {!module && <p>Der Lernblock bleibt erhalten, auch wenn sein Modul gelöscht wurde.</p>}
+    {!module && <p>{t('timetable.blocks.keptWithoutModule')}</p>}
     {effective && !feedback && <SessionSummary session={effective} modules={modules} />}
     {success && <p role="status">{success}</p>}
     {!feedback && <button type="button" ref={feedbackButton} disabled={isLoading || isSaving || !activity.hasLoaded}
-      onClick={() => { setFeedback(true); setSuccess('') }}>{effective ? 'Rückmeldung korrigieren' : 'Rückmeldung erfassen'}</button>}
+      onClick={() => { setFeedback(true); setSuccess('') }}>{effective ? t('timetable.blocks.correctFeedback') : t('timetable.blocks.recordFeedback')}</button>}
     {feedback && <SessionForm block={block} existing={effective} timeZone={timeZone} onSaved={() => {
-      setFeedback(false); setSuccess('Rückmeldung gespeichert.'); requestAnimationFrame(() => feedbackButton.current?.focus())
+      setFeedback(false); setSuccess(t('timetable.blocks.saved')); requestAnimationFrame(() => feedbackButton.current?.focus())
     }} onCancel={() => { setFeedback(false); requestAnimationFrame(() => feedbackButton.current?.focus()) }} />}
     {error && <p role="alert" className="module-error">{error}</p>}
     <div className="module-actions">
-      <button type="button" className="planning-secondary" disabled={isLoading || isSaving || feedback} onClick={onEdit}>Bearbeiten</button>
-      <button type="button" disabled={isSaving} onClick={onClose}>Schließen</button>
+      <button type="button" className="planning-secondary" disabled={isLoading || isSaving || feedback} onClick={onEdit}>{t('timetable.blocks.editAction')}</button>
+      <button type="button" disabled={isSaving} onClick={onClose}>{t('timetable.blocks.close')}</button>
     </div>
-    <details><summary>Weitere Optionen und Herkunft</summary>
-      <p><strong>Herkunft:</strong> {block.source === 'planner' ? 'Aus einem bestätigten Wochenplan übernommen.' : 'Manuell erstellt.'}</p>
-      {block.source === 'planner' && <><p>Übernommen am {new Date(block.acceptedAt).toLocaleString('de-DE')}. Die Herkunft bleibt auch nach einer Bearbeitung erhalten.</p>
+    <details><summary>{t('timetable.blocks.more')}</summary>
+      <p><strong>{t('timetable.blocks.origin')}</strong> {block.source === 'planner' ? t('timetable.blocks.fromPlan') : t('timetable.blocks.manual')}</p>
+      {block.source === 'planner' && <><p>{t('timetable.blocks.acceptedAt', { when: formatDateTime(block.acceptedAt) })}</p>
         <button type="button" aria-pressed={activity.document?.lockedBlockIds?.includes(block.id) ?? false}
-          disabled={isLoading || isSaving || feedback} onClick={() => { void toggleProtection() }}>{activity.document?.lockedBlockIds?.includes(block.id) ? 'Vor Umplanung geschützt – Schutz aufheben' : 'Vor Umplanung schützen'}</button></>}
-      <button type="button" className="module-delete-button" disabled={isLoading || isSaving || feedback} onClick={() => { void deleteBlock() }}>Lernblock löschen</button>
+          disabled={isLoading || isSaving || feedback} onClick={() => { void toggleProtection() }}>{activity.document?.lockedBlockIds?.includes(block.id) ? t('timetable.blocks.unprotect') : t('timetable.blocks.protect')}</button></>}
+      <button type="button" className="module-delete-button" disabled={isLoading || isSaving || feedback} onClick={() => { void deleteBlock() }}>{t('timetable.blocks.delete')}</button>
     </details>
   </section>
 }

@@ -1,10 +1,11 @@
+import { mt as t } from './moduleText.ts'
 import type { ModuleInput, StudyModule } from './module.types.ts'
 
 export class ModuleValidationError extends Error {
   readonly fields: Record<string, string>
 
   constructor(fields: Record<string, string>) {
-    super('Bitte prüfe die Modulangaben.')
+    super(t('modules.checkDetails'))
     this.name = 'ModuleValidationError'
     this.fields = fields
   }
@@ -26,20 +27,20 @@ export function normalizeModuleInput(value: unknown): ModuleInput {
   const fields: Record<string, string> = {}
   const name = typeof input.name === 'string' ? input.name.trim() : ''
   const examDate = typeof input.examDate === 'string' ? input.examDate.trim() : input.examDate
-  if (!name || name.length > 120) fields.name = 'Der Modulname muss 1 bis 120 Zeichen enthalten.'
+  if (!name || name.length > 120) fields.name = t('modules.nameLength')
   if (examDate !== null && examDate !== '' && (typeof examDate !== 'string' || !isCalendarDate(examDate))) {
-    fields.examDate = 'Bitte ein gültiges Datum im Format JJJJ-MM-TT angeben.'
+    fields.examDate = t('modules.examDateInvalid')
   }
   if (typeof input.creditPoints !== 'number' || !Number.isFinite(input.creditPoints)
     || input.creditPoints <= 0 || input.creditPoints > 60
     || Math.round(input.creditPoints * 10) / 10 !== input.creditPoints) {
-    fields.creditPoints = 'Credit Points müssen größer 0 und höchstens 60 sein, mit maximal einer Nachkommastelle.'
+    fields.creditPoints = t('modules.creditPoints')
   }
   if (typeof input.examAttempt !== 'number' || !Number.isSafeInteger(input.examAttempt) || input.examAttempt < 1) {
-    fields.examAttempt = 'Der Prüfungsversuch muss eine positive ganze Zahl sein.'
+    fields.examAttempt = t('modules.examAttempt')
   }
   if (!['easy', 'medium', 'hard'].includes(input.difficulty as string)) {
-    fields.difficulty = 'Bitte Leicht, Mittel oder Schwer auswählen.'
+    fields.difficulty = t('modules.difficultyRequired')
   }
   if (Object.keys(fields).length) throw new ModuleValidationError(fields)
   return {
@@ -66,11 +67,11 @@ export function parseStoredModule(value: unknown): StudyModule {
   if (!isRecord(value) || !isModuleId(value.id)
     || !isTimestamp(value.createdAt) || !isTimestamp(value.updatedAt)
     || value.updatedAt < value.createdAt) {
-    throw new ModuleValidationError({ storage: 'Ungültige Modul-Metadaten.' })
+    throw new ModuleValidationError({ storage: t('modules.invalidMetadata') })
   }
   const input = normalizeModuleInput(value)
   if (input.name !== value.name || input.examDate !== value.examDate) {
-    throw new ModuleValidationError({ storage: 'Gespeicherte Modulwerte sind nicht normalisiert.' })
+    throw new ModuleValidationError({ storage: t('modules.storedNotNormalized') })
   }
   return { ...input, id: value.id, createdAt: value.createdAt, updatedAt: value.updatedAt }
 }

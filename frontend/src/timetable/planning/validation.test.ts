@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { emptyPlanningSettings } from './types'
 import { normalizeAbsence, normalizeCommitmentException, normalizeDayOverride, normalizeFixedCommitment,
   normalizeModuleLearningDemand, normalizePlanningSettings, normalizeTimeWindow, normalizeWeeklyProfile, PlanningValidationError } from './validation'
 import { absenceId, commitment, exceptionId, moduleId, profile, settings, timestamp, window } from './testFixtures'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Wochenprofil und harte/ weiche Lernzeitfenster', () => {
   it('erhält mehrere erlaubte Fenster, Präferenzen, Limits und Zeitzone ohne Mutation', () => {

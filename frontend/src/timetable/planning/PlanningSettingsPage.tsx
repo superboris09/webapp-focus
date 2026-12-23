@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../../i18n'
+import { t as translate } from '../../i18n/translate'
 import { useModules } from '../../modules/useModules'
 import type { DeepReadonly, PlanningDocument } from './types'
 import { usePlanningSettings } from './WeeklyPlanningProvider'
@@ -10,9 +12,9 @@ import CommitmentEditor from './CommitmentEditor'
 import ModuleLearningDemandForm from './ModuleLearningDemandForm'
 import './planning.css'
 
-const areaLabels: Record<PlanningArea, string> = { availability: 'Lernzeiten', commitments: 'Verpflichtungen', demands: 'Lernziele' }
-const areaQuestions: Record<PlanningArea, string> = { availability: 'Wann kann ich lernen?', commitments: 'Wann habe ich feste Termine?', demands: 'Wie viel möchte ich lernen?' }
-const discardMessage = 'Du hast ungespeicherte Änderungen. Möchtest du sie verwerfen?'
+function areaLabels(): Record<PlanningArea, string> { return { availability: translate('timetable.planning.availability'), commitments: translate('timetable.planning.commitments'), demands: translate('timetable.planning.demands') } }
+function areaQuestions(): Record<PlanningArea, string> { return { availability: translate('timetable.planning.whenLearn'), commitments: translate('timetable.planning.whenFixed'), demands: translate('timetable.planning.howMuch') } }
+function discardMessage() { return translate('timetable.planning.discard') }
 
 /** Browser unload and ordinary in-app links. Browser-history SPA navigation has no blocker in BrowserRouter. */
 function useUnsavedWarning(active: boolean) {
@@ -23,7 +25,7 @@ function useUnsavedWarning(active: boolean) {
       if (!(event.target instanceof Element)) return
       const anchor = event.target.closest('a[href]')
       if (!anchor || anchor.getAttribute('href')?.startsWith('#') || anchor.getAttribute('target') === '_blank' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
-      if (!window.confirm(discardMessage)) { event.preventDefault(); event.stopPropagation() }
+      if (!window.confirm(discardMessage())) { event.preventDefault(); event.stopPropagation() }
     }
     window.addEventListener('beforeunload', unload)
     document.addEventListener('click', link, true)
@@ -32,6 +34,8 @@ function useUnsavedWarning(active: boolean) {
 }
 
 function PlanningEditor({ document: current }: { document: DeepReadonly<PlanningDocument> }) {
+  const { t } = useI18n()
+  const labels = areaLabels(), questions = areaQuestions()
   const { store, isLoading, isSaving, error } = usePlanningSettings()
   const { modules, hasLoaded: modulesLoaded, isLoading: modulesLoading, error: moduleError } = useModules()
   const [session] = useState(() => new PlanningEditorSession(current, Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin'))
@@ -66,7 +70,7 @@ function PlanningEditor({ document: current }: { document: DeepReadonly<Planning
   }
 
   async function reload() {
-    if (busy || (state.dirty && !window.confirm(discardMessage))) return
+    if (busy || (state.dirty && !window.confirm(discardMessage()))) return
     try {
       await store.reload()
       const loaded = store.getSnapshot().document
@@ -75,57 +79,58 @@ function PlanningEditor({ document: current }: { document: DeepReadonly<Planning
   }
 
   return <section className="planning-settings" aria-labelledby="planning-title">
-    <header><p className="kicker">Deine Planung vorbereiten</p><h1 id="planning-title">Persönliche Planungseinstellungen</h1>
-      <p>Ändere nur den Bereich, den du gerade brauchst.</p>
-      <p className="planning-local">Nur lokal in diesem Browser gespeichert. Deine Änderungen gelten für künftige Planungsvorschläge.</p>
+    <header><p className="kicker">{t('timetable.planning.kicker')}</p><h1 id="planning-title">{t('timetable.planning.title')}</h1>
+      <p>{t('timetable.planning.changeOne')}</p>
+      <p className="planning-local">{t('timetable.planning.local')}</p>
     </header>
-    <nav className="planning-area-nav" aria-label="Einstellungsbereiche">{(Object.keys(areaLabels) as PlanningArea[]).map(area =>
+    <nav className="planning-area-nav" aria-label={t('timetable.planning.areas')}>{(Object.keys(labels) as PlanningArea[]).map(area =>
       <button key={area} type="button" aria-pressed={state.area === area} disabled={busy} onClick={() => {
-        if (area !== state.area && session.reset(current, area, () => window.confirm(discardMessage))) requestAnimationFrame(() => heading.current?.focus())
-      }}>{areaQuestions[area]}</button>)}</nav>
+        if (area !== state.area && session.reset(current, area, () => window.confirm(discardMessage()))) requestAnimationFrame(() => heading.current?.focus())
+      }}>{questions[area]}</button>)}</nav>
     <div className="planning-feedback" aria-live="polite">
-      {busy && <p role="status">{isLoading ? 'Planungseinstellungen werden geladen …' : 'Planungseinstellungen werden gespeichert …'}</p>}
-      {state.saved && <p role="status">{areaLabels[state.area]} gespeichert.</p>}
-      {state.dirty && <p>Ungespeicherte Änderungen in diesem Bereich.</p>}
+      {busy && <p role="status">{isLoading ? t('timetable.planning.loading') : t('timetable.planning.saving')}</p>}
+      {state.saved && <p role="status">{t('timetable.planning.savedArea', { area: labels[state.area] })}</p>}
+      {state.dirty && <p>{t('timetable.planning.dirty')}</p>}
     </div>
-    {stale && <p role="alert" className="module-error">Ein neuerer Stand wurde geladen. Deine Eingaben bleiben erhalten. Lade die Einstellungen nach deiner Prüfung bewusst neu.</p>}
+    {stale && <p role="alert" className="module-error">{t('timetable.planning.stale')}</p>}
     {(state.error || error) && <div ref={summary} tabIndex={-1} role="alert" className="module-error">
-      <strong>{state.error ? 'Nicht gespeichert.' : 'Planungsoperation fehlgeschlagen.'}</strong><p>{state.error || error?.message}</p><p>Deine Eingaben bleiben erhalten.</p>
+      <strong>{state.error ? t('timetable.planning.notSaved') : t('timetable.planning.failed')}</strong><p>{state.error || error?.message}</p><p>{t('timetable.planning.inputsKept')}</p>
       {Object.entries(state.fields).map(([path, message]) => <p key={path}><a href={`#${inputId(path)}`} onClick={event => {
         event.preventDefault()
         const input = window.document.getElementById(inputId(path))
         input?.focus(); input?.scrollIntoView({ block: 'center' })
       }}>{message}</a></p>)}
     </div>}
-    {(!modulesLoaded || modulesLoading || moduleError) && <p role="alert">Bitte die Module zuerst erfolgreich laden, bevor du Einstellungen speicherst.</p>}
-    <h2 tabIndex={-1} ref={heading} className="planning-sr-only">{areaLabels[state.area]} bearbeiten</h2>
+    {(!modulesLoaded || modulesLoading || moduleError) && <p role="alert">{t('timetable.planning.loadModulesFirst')}</p>}
+    <h2 tabIndex={-1} ref={heading} className="planning-sr-only">{t('timetable.planning.editArea', { area: labels[state.area] })}</h2>
     <PlanningErrors.Provider value={state.fields}>
       <form noValidate onSubmit={save} className="module-form planning-form">
-        <fieldset className="planning-form-body" disabled={busy}><legend className="planning-sr-only">{areaLabels[state.area]}</legend>
+        <fieldset className="planning-form-body" disabled={busy}><legend className="planning-sr-only">{labels[state.area]}</legend>
           {state.area === 'availability' && <WeeklyProfileForm draft={state.draft} change={session.change} />}
           {state.area === 'commitments' && <CommitmentEditor draft={state.draft} change={session.change} modules={modules} />}
           {state.area === 'demands' && <ModuleLearningDemandForm draft={state.draft} change={session.change} modules={modules} />}
           <div className="planning-save-actions">
-            <button type="submit" disabled={stale || !modulesLoaded || modulesLoading || !!moduleError}>{state.saving ? 'Wird gespeichert …' : `${areaLabels[state.area]} speichern`}</button>
-            <button type="button" className="planning-secondary" onClick={() => session.reset(current, state.area, () => window.confirm(discardMessage))}>Änderungen verwerfen</button>
+            <button type="submit" disabled={stale || !modulesLoaded || modulesLoading || !!moduleError}>{state.saving ? t('timetable.blocks.saving') : t('timetable.planning.saveArea', { area: labels[state.area] })}</button>
+            <button type="button" className="planning-secondary" onClick={() => session.reset(current, state.area, () => window.confirm(discardMessage()))}>{t('timetable.planning.discardChanges')}</button>
           </div>
         </fieldset>
       </form>
     </PlanningErrors.Provider>
     <div className="module-actions">
-      <button type="button" className="planning-secondary" disabled={busy} onClick={() => { void reload() }}>Gespeicherten Stand neu laden</button>
-      <Link to="/timetable/calendar">Zurück zum Wochenkalender</Link>
+      <button type="button" className="planning-secondary" disabled={busy} onClick={() => { void reload() }}>{t('timetable.planning.reloadSaved')}</button>
+      <Link to="/timetable/calendar">{t('timetable.planning.backToCalendar')}</Link>
     </div>
   </section>
 }
 
 export default function PlanningSettingsPage() {
+  const { t } = useI18n()
   const { document, hasLoaded, isLoading, error, store } = usePlanningSettings()
   if (!document || !hasLoaded) return <section className="planning-settings" aria-labelledby="planning-loading-title">
-    <h1 id="planning-loading-title">Persönliche Planungseinstellungen</h1>
-    {error ? <div className="module-error" role="alert"><p>{error.message}</p><p>Vorhandene Daten werden nicht zurückgesetzt.</p>
-      <button type="button" disabled={isLoading} onClick={() => { void store.reload().catch(() => undefined) }}>Planungseinstellungen erneut laden</button></div>
-      : <p role="status">Planungseinstellungen werden geladen …</p>}
+    <h1 id="planning-loading-title">{t('timetable.planning.title')}</h1>
+    {error ? <div className="module-error" role="alert"><p>{error.message}</p><p>{t('timetable.planning.dataKept')}</p>
+      <button type="button" disabled={isLoading} onClick={() => { void store.reload().catch(() => undefined) }}>{t('timetable.planning.reloadAgain')}</button></div>
+      : <p role="status">{t('timetable.planning.loading')}</p>}
   </section>
   return <PlanningEditor document={document} />
 }

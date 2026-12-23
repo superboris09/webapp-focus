@@ -7,6 +7,7 @@ import { settleStudyRating } from './mobile/learning/follow-up'
 import { nextSessionFocusIds, planScopedStudySession, rememberStudyRating, type StudyScope } from './mobile/learning/session'
 import type { ReviewRating } from './mobile/learning/reviews'
 import { activeCards, activeSettings } from './catalog'
+import { t } from '../i18n/translate'
 
 export type StudySchedule = MobileBackup['schedules'][number]
 export type LocalReview = BackupReview & { actionId: string; visitId: string }
@@ -40,7 +41,7 @@ export type StudyCommand = { expectedRevision: number } & (
 export function seedLearning(importId: string, backup: MobileBackup, deckId: number): LearningDeck {
   const deck = backup.decks.find(row => row.id === deckId)
   const settings = backup.settings.find(row => row.deckId === deckId)
-  if (!deck || !settings) throw new Error('Der Stapel oder seine Einstellungen fehlen.')
+  if (!deck || !settings) throw new Error(t('flashcards.errors.missingDeckOrSettings'))
   const cards = backup.cards.filter(row => row.deckId === deckId), ids = new Set(cards.map(row => row.id))
   return {
     importId, deckId, revision: 0,
@@ -66,7 +67,7 @@ export function learningQueue(state: LearningDeck, now: number) {
   const schedules = new Map(liveSchedules(state).map(row => [row.cardId, row]))
   const cards = activeCards(state).map(card => {
     const schedule = schedules.get(card.id)
-    if (!schedule) throw new Error(`Für Karte ${card.id} fehlt der gespeicherte FSRS-Zustand.`)
+    if (!schedule) throw new Error(t('flashcards.errors.missingFsrs', { id: card.id }))
     return { id: card.id, createdAt: card.createdAt, state: schedule.state, dueAt: schedule.dueAt, introducedAt: schedule.introducedAt }
   })
   return { ...buildStudyQueue(cards, now, bounds.start, bounds.end, limit), limit,
@@ -103,9 +104,9 @@ function reconcile(state: LearningDeck, now: number): LearningDeck {
     phase: same ? state.visit.phase : state.visit.sourceFlow && plan.cards[0]?.queueKind === 'new' ? 'introduce' : 'question' } }
 }
 
-const stale = () => new Error('Die Sitzung wurde inzwischen geändert, möglicherweise in einem anderen Tab. Bitte den aktuellen Stand laden; es wurde keine weitere Bewertung gespeichert.')
+const stale = () => new Error(t('flashcards.errors.staleSession'))
 function nextId(value: number) {
-  if (!Number.isSafeInteger(value + 1) || value < 0) throw new Error('Der ID-Bereich ist ausgeschöpft. Es wurde nichts gespeichert.')
+  if (!Number.isSafeInteger(value + 1) || value < 0) throw new Error(t('flashcards.errors.idExhaustedSaved'))
   return value + 1
 }
 
@@ -113,8 +114,8 @@ function nextId(value: number) {
 export function applyStudyCommand(current: LearningDeck, command: StudyCommand, now: number, counters: LearningCounters): {
   state: LearningDeck; counters: LearningCounters
 } {
-  if (!Number.isSafeInteger(now) || now < 0) throw new Error('Die Systemzeit ist ungültig.')
-  if (current.deleted) throw new Error('Dieser Stapel ist entfernt. Bitte zuerst wiederherstellen.')
+  if (!Number.isSafeInteger(now) || now < 0) throw new Error(t('flashcards.errors.invalidTime'))
+  if (current.deleted) throw new Error(t('flashcards.errors.deckRemovedRestore'))
   if (command.kind === 'rate') {
     const prior = current.reviews.find(row => row.actionId === command.actionId)
     if (prior) {
@@ -125,8 +126,8 @@ export function applyStudyCommand(current: LearningDeck, command: StudyCommand, 
   if (command.expectedRevision !== current.revision) throw stale()
   let state = current
   if (command.kind === 'start') {
-    if (!command.visitId || !['mixed', 'new', 'review'].includes(command.scope)) throw new Error('Ungültige Lernsession.')
-    if (current.visit) throw new Error('Es gibt bereits eine unterbrochene oder laufende Sitzung. Bitte fortsetzen oder beenden.')
+    if (!command.visitId || !['mixed', 'new', 'review'].includes(command.scope)) throw new Error(t('flashcards.errors.invalidSession'))
+    if (current.visit) throw new Error(t('flashcards.errors.sessionExists'))
     state = reconcile({ ...current, visit: { id: command.visitId, startedAt: now, scope: command.scope, sessionId: null,
       status: 'active', currentCardId: null, phase: 'question', sourceFlow: command.sourceFlow, answer: '', failures: [], seenIds: [], focusIds: [] } }, now)
   } else {
@@ -145,7 +146,7 @@ export function applyStudyCommand(current: LearningDeck, command: StudyCommand, 
       else if (command.kind === 'rate') {
         if (visit.phase !== 'revealed' || command.cardId !== visit.currentCardId || !command.actionId || ![1, 2, 3, 4].includes(command.rating)) throw stale()
         const previous = liveSchedules(current).find(row => row.cardId === command.cardId)!
-        if (previous.lastReviewAt !== null && previous.lastReviewAt > now) throw new Error('Die letzte Bewertung liegt in der Zukunft. Bitte die Systemzeit prüfen. Der Lernstand bleibt erhalten.')
+        if (previous.lastReviewAt !== null && previous.lastReviewAt > now) throw new Error(t('flashcards.errors.futureRating'))
         const settled = settleStudyRating({ snapshot: previous, followUpPending: previous.followUpPending === true || previous.followUpPending === 1,
           introducedAt: previous.introducedAt, wasNew: previous.state === 0, rating: command.rating, now: new Date(now) })
         const updated: StudySchedule = { ...previous, ...settled.snapshot,
@@ -155,7 +156,7 @@ export function applyStudyCommand(current: LearningDeck, command: StudyCommand, 
             const value = updated[key as 'stability' | 'difficulty' | 'elapsedDays' | 'scheduledDays']
             return Number.isFinite(value) && value >= 0
           }) || !['learningSteps', 'reps', 'lapses'].every(key => Number.isSafeInteger(updated[key as 'reps' | 'lapses' | 'learningSteps']) && updated[key as 'reps' | 'lapses' | 'learningSteps'] >= 0)) {
-          throw new Error('Der Scheduler hat keinen gültigen Lernzustand geliefert. Die Bewertung wurde nicht gespeichert; der bisherige Lernstand bleibt erhalten.')
+          throw new Error(t('flashcards.errors.invalidScheduler'))
         }
         const reviewId = nextId(counters.reviewId)
         const sessionId = visit.sessionId ?? nextId(counters.sessionId)

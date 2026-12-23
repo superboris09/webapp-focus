@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { createPreview, editPreviewBlock, readPlanningSources } from './preview'
 import { previewFixture } from './previewFixtures'
 import { acceptPreview, type AcceptanceDataReader } from './acceptance'
@@ -8,6 +8,10 @@ import { LearningBlockService } from '../learning-blocks/service'
 import { LearningBlockStore } from '../learning-blocks/store'
 import { MODULE_STORAGE_KEY } from '../../modules/localStorageModuleRepository'
 import { PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 async function setup(existing = false) {
   const context = await previewFixture(false, existing)

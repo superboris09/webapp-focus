@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
+import { mapUserFacingMessage, useI18n } from '../i18n'
 import { createShareLink, revokeShareLinks } from './notesClient'
 import {
-  DISCORD_COPIED,
   gmailShareUrl,
   shareExpiryLabel,
   telegramShareUrl,
@@ -29,6 +29,7 @@ export default function ShareMenu({
   onClose,
   onUnauthenticated,
 }: Props) {
+  const { t } = useI18n()
   const menuId = useId()
   const ref = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -79,7 +80,7 @@ export default function ShareMenu({
       setBusy(false)
       if (!result.ok) {
         if (result.kind === 'unauthenticated') onUnauthenticatedRef.current()
-        setError(result.kind === 'not_found' ? 'This note could not be shared.' : result.message)
+        setError(result.kind === 'not_found' ? t('notes.shareFailed') : result.message)
         return null
       }
       linkRef.current = result.data
@@ -114,9 +115,9 @@ export default function ShareMenu({
     if (!current) return
     try {
       await navigator.clipboard.writeText(current.url)
-      setNotice(DISCORD_COPIED)
+      setNotice(t('notes.discordCopied'))
     } catch {
-      setNotice('Could not copy the link.')
+      setNotice(t('notes.copyFailed'))
     }
   }
 
@@ -127,7 +128,7 @@ export default function ShareMenu({
       await navigator.share({ title: name, url: current.url })
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      setNotice('Could not open the share sheet.')
+      setNotice(t('notes.shareSheetFailed'))
     }
   }
 
@@ -143,7 +144,7 @@ export default function ShareMenu({
     }
     linkRef.current = null
     onLink(null)
-    setNotice('Link revoked.')
+    setNotice(t('notes.linkRevoked'))
   }
 
   return (
@@ -152,13 +153,13 @@ export default function ShareMenu({
       id={menuId}
       className="share-menu"
       role="menu"
-      aria-label={`Share ${name}`}
+      aria-label={t('notes.shareNote', { name })}
       initial={reduced ? false : { opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={reduced ? { duration: 0 } : { duration: 0.16 }}
     >
-      {busy && !link ? <p className="share-status">Creating a link…</p> : null}
-      {error ? <p className="share-status" role="alert">{error}</p> : null}
+      {busy && !link ? <p className="share-status">{t('notes.creatingLink')}</p> : null}
+      {error ? <p className="share-status" role="alert">{mapUserFacingMessage(error)}</p> : null}
       {expiry ? <p className="share-expiry">{expiry}</p> : null}
       <button type="button" role="menuitem" onClick={() => openTarget((url) => whatsAppShareUrl(url, name))} disabled={busy && !link}>
         WhatsApp
@@ -174,12 +175,12 @@ export default function ShareMenu({
       </button>
       {canNativeShare ? (
         <button type="button" role="menuitem" onClick={() => void nativeShare()} disabled={busy && !link}>
-          Share…
+          {t('notes.shareMore')}
         </button>
       ) : null}
       {link ? (
         <button type="button" role="menuitem" onClick={() => void revoke()} disabled={busy}>
-          Revoke link
+          {t('notes.revokeLink')}
         </button>
       ) : null}
       {notice ? (

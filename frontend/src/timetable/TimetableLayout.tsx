@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n'
 import SiteHeader from '../shell/SiteHeader'
 import ModuleDataStatus, { ModuleReloadButton } from '../components/modules/ModuleDataStatus'
 import { WeeklyPlanningProvider, usePlanningSettings } from './planning/WeeklyPlanningProvider'
@@ -9,15 +10,17 @@ import './timetable.css'
 import FeedbackMessage from './ui/FeedbackMessage'
 
 export function LearningDataErrors() {
+  const { t } = useI18n()
   const activity = useLearningBlocks(), planning = usePlanningSettings()
-  return <>{[{ name: 'Lerndaten', state: activity, reload: activity.reload }, { name: 'Planungseinstellungen', state: planning, reload: () => planning.store.reload() }].filter(source => source.state.error).map(({ name, state, reload }) =>
-    <FeedbackMessage key={name} kind="error" title={`${name} konnten nicht aktualisiert werden`}>
-      <p>{state.error!.message} Vorhandene Daten werden nicht zurückgesetzt.</p>
-      <button type="button" disabled={state.isLoading || state.isSaving} onClick={() => { void reload().catch(() => undefined) }}>{name} neu laden</button>
+  return <>{[{ name: t('timetable.learningData'), state: activity, reload: activity.reload }, { name: t('timetable.planningSettings'), state: planning, reload: () => planning.store.reload() }].filter(source => source.state.error).map(({ name, state, reload }) =>
+    <FeedbackMessage key={name} kind="error" title={t('timetable.sourceReloadFailed', { name })}>
+      <p>{t('timetable.sourceKept', { message: state.error!.message })}</p>
+      <button type="button" disabled={state.isLoading || state.isSaving} onClick={() => { void reload().catch(() => undefined) }}>{t('timetable.reloadNamed', { name })}</button>
     </FeedbackMessage>)}</>
 }
 
 export default function TimetableLayout() {
+  const { t } = useI18n()
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
   useEffect(() => {
@@ -25,27 +28,25 @@ export default function TimetableLayout() {
     previousPath.current = pathname
   }, [pathname])
   return <WeeklyPlanningProvider><LearningBlockProvider><WeeklyPlanPreviewProvider><div className="learning-shell">
-    <a className="focus-skip-link" href="#learning-content">Zum Lernbereich springen</a>
+    <a className="focus-skip-link" href="#learning-content">{t('timetable.skip')}</a>
     <SiteHeader />
     <main className="timetable-page module-area">
       <div className="timetable-heading">
-        <h1 className="focus-sr-only">Dein Studium im Blick.</h1>
-        <nav className="timetable-nav" aria-label="Lernbereiche">
-          <NavLink to="/timetable" end>Heute</NavLink>
-          <NavLink to="/timetable/calendar">Kalender</NavLink>
-          <NavLink to="/timetable/progress">Fortschritt</NavLink>
-          <NavLink to="/timetable/modules">Module</NavLink>
+        <h1 className="focus-sr-only">{t('timetable.heading')}</h1>
+        <nav className="timetable-nav" aria-label={t('timetable.areas')}>
+          <NavLink to="/timetable" end>{t('timetable.today')}</NavLink>
+          <NavLink to="/timetable/calendar">{t('timetable.calendar')}</NavLink>
+          <NavLink to="/timetable/progress">{t('timetable.progress')}</NavLink>
+          <NavLink to="/timetable/modules">{t('timetable.modules')}</NavLink>
         </nav>
         <div className="timetable-secondary">
-          <Link to="/dashboard">Zum Dashboard</Link>
-          <Link to="/timetable/settings">Planungseinstellungen</Link>
-          <details className="timetable-info"><summary>Info und Daten</summary>
-            <strong>Vorläufig lokal gespeichert</strong>
-            <p>Deine Daten bleiben nur in diesem Browser und sind keinem Benutzerkonto zugeordnet.
-              Es gibt keine Synchronisierung. Beim Löschen der Browserdaten gehen sie verloren.
-              Timetable und Demo-Testbereich verwenden dieselben Module.</p>
+          <Link to="/dashboard">{t('timetable.toDashboard')}</Link>
+          <Link to="/timetable/settings">{t('timetable.settings')}</Link>
+          <details className="timetable-info"><summary>{t('timetable.infoAndData')}</summary>
+            <strong>{t('timetable.storedLocally')}</strong>
+            <p>{t('timetable.localOnly')}</p>
             <ModuleReloadButton />
-            <Link to="/demo/modules">Demo-Testbereich öffnen</Link>
+            <Link to="/demo/modules">{t('timetable.openDemo')}</Link>
           </details>
         </div>
       </div>

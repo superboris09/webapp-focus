@@ -7,15 +7,16 @@ import { normalizeBlock, parseBlock } from '../../learning-blocks/validation'
 import type { LearningBlock } from '../../learning-blocks/types'
 import type { AdaptiveChange, AdaptiveInput, AdaptivePlan } from './types'
 import { weekDays } from '../../learning-blocks/calendar'
+import { t } from '../../../i18n/translate'
 
 const length = (block: { startTime: string; endTime: string }) => toMinutes(block.endTime) - toMinutes(block.startTime)
 export function adaptiveOpenGoals(input: AdaptiveInput, changes: readonly AdaptiveChange[]) {
   const days = weekDays(input.weekOf)
   return [...(input.sessions ?? []).flatMap(session => session.kind === 'planned' && days.includes(session.planned.date)
     && session.outcome !== 'completed' && session.planned.goal ? [{ moduleId: session.planned.moduleId, goal: session.planned.goal,
-      reason: session.outcome === 'partial' ? 'Das Lernziel wurde nur teilweise geschafft.' : session.outcome === 'changed' ? 'Es wurde ein anderes Modul gelernt.' : 'Die Lerneinheit ist ausgefallen.' }] : []),
+      reason: session.outcome === 'partial' ? t('timetable.adaptive.partialGoal') : session.outcome === 'changed' ? t('timetable.adaptive.changedGoal') : t('timetable.adaptive.skippedGoal') }] : []),
   ...changes.flatMap(change => change.kind === 'remove' && change.before.goal ? [{ moduleId: change.before.moduleId, goal: change.before.goal,
-    reason: 'Der Termin entfällt; die fachliche Zielerreichung wurde dadurch nicht bestätigt.' }] : [])]
+    reason: t('timetable.adaptive.removedGoal') }] : [])]
 }
 export function movableBlock(input: AdaptiveInput, block: LearningBlock): boolean {
   const prepared = prepareInput(input)
@@ -27,11 +28,11 @@ export function movableBlock(input: AdaptiveInput, block: LearningBlock): boolea
 /** Shared final-state validator, used for generated, edited and accepted adaptive proposals. */
 export function validateAdaptiveChanges(input: AdaptiveInput, changes: readonly AdaptiveChange[]) {
   const affected = changes.flatMap(change => change.kind === 'add' ? [] : [change.before.id])
-  if (new Set(affected).size !== affected.length) throw new Error('Ein Lernblock darf nur einmal verändert werden.')
+  if (new Set(affected).size !== affected.length) throw new Error(t('timetable.adaptive.onceOnly'))
   for (const change of changes) {
     if (change.kind !== 'add') {
       const current = input.existingBlocks.find(block => block.id === change.before.id)
-      if (!current || JSON.stringify(parseBlock(current)) !== JSON.stringify(parseBlock(change.before)) || !movableBlock(input, current as LearningBlock)) throw new Error('Ein geschützter, vergangener oder bereits rückgemeldeter Lernblock darf nicht verändert werden.')
+      if (!current || JSON.stringify(parseBlock(current)) !== JSON.stringify(parseBlock(change.before)) || !movableBlock(input, current as LearningBlock)) throw new Error(t('timetable.adaptive.protected'))
     }
     if (change.kind !== 'remove') normalizeBlock(change.after)
   }
@@ -66,9 +67,9 @@ export function planAdaptiveWeek(input: AdaptiveInput): AdaptivePlan {
     const start = prepared.clock.instantRange(block.date, block.startTime, block.endTime).start
     if (start <= Date.parse(input.planningInstant) || prepared.sessions?.some(session => session.kind === 'planned' && session.planned.blockId === block.id)) continue
     if (candidateIds.has(block.id)) {
-      removed.set(block.id, { block, reason: 'Der bisherige Termin passt nicht mehr zu Verfügbarkeit oder Zeitlimits.', replace: true })
+      removed.set(block.id, { block, reason: t('timetable.adaptive.noLongerFits'), replace: true })
       remaining = remaining.filter(other => other.id !== block.id)
-    } else protectedConflicts.push(`Der geschützte Lernblock am ${block.date} um ${block.startTime} widerspricht den aktuellen Einstellungen. Bitte prüfe ihn manuell.`)
+    } else protectedConflicts.push(t('timetable.adaptive.protectedConflict', { date: block.date, start: block.startTime }))
   }
   // Respect actual time and reduced targets. Prefer a single shortening to moving a whole day.
   for (const block of candidates.filter(block => !removed.has(block.id))) {
@@ -77,13 +78,13 @@ export function planAdaptiveWeek(input: AdaptiveInput): AdaptivePlan {
     const surplus = Math.max(0, (summary.actualMinutes ?? 0) + (summary.futureReservedMinutes ?? 0) - summary.requestedMinutes,
       summary.remainingTotalMinutes === null || summary.remainingTotalMinutes === undefined ? 0 : (summary.futureReservedMinutes ?? 0) - summary.remainingTotalMinutes)
     if (surplus >= length(block)) {
-      removed.set(block.id, { block, reason: 'Die verbleibenden Lernzeiten und die tatsächliche Leistung decken das Zeitlernziel bereits ab.', replace: false })
+      removed.set(block.id, { block, reason: t('timetable.adaptive.alreadyCovered'), replace: false })
       remaining = remaining.filter(other => other.id !== block.id)
     } else {
       const reduction = Math.min(Math.floor(surplus), length(block) - prepared.profile.minimumBlockMinutes)
       if (reduction <= 0) continue
       const after = { ...normalizeBlock(block), endTime: toTime(toMinutes(block.endTime) - reduction), proposalId: `adjust/${block.id}` }
-      shortened.set(block.id, { kind: 'move', before: block, after, reason: 'Bereits geleistete Lernzeit oder ein kleineres Wochenziel erlauben einen kürzeren Termin.' })
+      shortened.set(block.id, { kind: 'move', before: block, after, reason: t('timetable.adaptive.shorter') })
       remaining = remaining.map(other => other.id === block.id ? { ...other, ...after } : other)
     }
   }
@@ -96,7 +97,7 @@ export function planAdaptiveWeek(input: AdaptiveInput): AdaptivePlan {
     const trial = planWeek({ ...input, existingBlocks: trialBlocks })
     if (trial.unplannedMinutes < plan.unplannedMinutes) {
       remaining = trialBlocks; plan = trial
-      removed.set(block.id, { block, reason: 'Eine andere Verteilung deckt mehr offenen Lernbedarf ab.', replace: true })
+      removed.set(block.id, { block, reason: t('timetable.adaptive.betterSpread'), replace: true })
     }
   }
   const changes: AdaptiveChange[] = [...shortened.values()]
@@ -108,7 +109,7 @@ export function planAdaptiveWeek(input: AdaptiveInput): AdaptivePlan {
     if (match) {
       changes.push({ kind: 'move', before: match.block, after, reason: match.reason })
       pool.splice(pool.indexOf(match), 1)
-    } else changes.push({ kind: 'add', after, reason: 'Freie Lernzeit wird für den noch offenen Zeitbedarf genutzt.' })
+    } else changes.push({ kind: 'add', after, reason: t('timetable.adaptive.useFree') })
   }
   for (const item of pool) {
     changes.push({ kind: 'remove', before: item.block, reason: item.reason })
@@ -124,7 +125,7 @@ export function planAdaptiveWeek(input: AdaptiveInput): AdaptivePlan {
 
 export function editAdaptiveChange(plan: AdaptivePlan, proposalId: string, value: unknown): AdaptivePlan {
   const after = normalizeBlock(value)
-  if (!plan.changes.some(change => change.kind !== 'remove' && change.after.proposalId === proposalId)) throw new Error('Dieser Vorschlag wurde nicht gefunden.')
+  if (!plan.changes.some(change => change.kind !== 'remove' && change.after.proposalId === proposalId)) throw new Error(t('timetable.adaptive.proposalMissing'))
   const changes = plan.changes.map(change => change.kind !== 'remove' && change.after.proposalId === proposalId ? { ...change, after: { ...after, proposalId } } : change)
   return { ...plan, changes, openGoals: adaptiveOpenGoals(plan.input, changes), plan: validateAdaptiveChanges(plan.input, changes) }
 }

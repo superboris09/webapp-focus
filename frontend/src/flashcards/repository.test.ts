@@ -3,15 +3,17 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { FlashcardsRepository, checkImport, summarize } from './repository'
 import { inspectBackup } from './preview'
 import { backupFixture } from './testFixtures'
+import { resetLanguageForTests } from '../i18n/language'
 
 describe('Isolated transactional flashcard import', () => {
   let factory: IDBFactory
   let repo: FlashcardsRepository
   beforeEach(() => {
+    resetLanguageForTests('de')
     factory = new IDBFactory(); repo = new FlashcardsRepository(factory)
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() }))
   })
-  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+  afterEach(() => { resetLanguageForTests('en'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
   const preview = () => inspectBackup('test.json', JSON.stringify(backupFixture(), null, 2))
 
   it('preview does not import; commits every table and original source exactly, readable after reload', async () => {

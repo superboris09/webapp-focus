@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import TimerPrompt from '../check-in/TimerPrompt'
 import { suggestedClock } from '../check-in/model'
+import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { useTransitionUi } from '../transition/TransitionLayer'
@@ -21,14 +22,14 @@ import './timer.css'
 import '../check-in/checkIn.css'
 
 const SAVE_COPY: Record<SaveState, string> = {
-  idle: 'Ready. Starting saves a session when the server answers.',
-  saving: 'Counting down. Asking the server to save this session.',
-  'running-saved': 'Counting down. This session is saved.',
-  'running-local': 'Counting down on this page. This session was not saved.',
-  'stopped-saved': 'Stopped. This session was saved.',
-  'stopped-local': 'Stopped on this page. This session was not saved.',
-  'finished-saved': 'Time is up. This session was saved.',
-  'finished-local': 'Time is up. This session was not saved.',
+  idle: 'timer.saveIdle',
+  saving: 'timer.saveSaving',
+  'running-saved': 'timer.saveRunningSaved',
+  'running-local': 'timer.saveRunningLocal',
+  'stopped-saved': 'timer.saveStoppedSaved',
+  'stopped-local': 'timer.saveStoppedLocal',
+  'finished-saved': 'timer.saveFinishedSaved',
+  'finished-local': 'timer.saveFinishedLocal',
 }
 
 function unsaved(save: SaveState) {
@@ -36,6 +37,7 @@ function unsaved(save: SaveState) {
 }
 
 export default function TimerPage() {
+  const { t } = useI18n()
   const timer = useFocusTimer()
   const { openSettings } = useTransitionUi()
   const [suggestedMinutes] = useState(() => {
@@ -51,7 +53,7 @@ export default function TimerPage() {
   const message = firstDurationError(draft)
   const running = timer.phase === 'running'
   const canChoose = canChooseSessionMode(timer.phase)
-  const modeName = timer.mode === 'work' ? 'Work' : 'Pause'
+  const modeName = timer.mode === 'work' ? t('timer.work') : t('timer.pause')
 
   useEffect(() => {
     timer.applyVisitMinutes(new URLSearchParams(window.location.search).get('minutes'))
@@ -97,7 +99,7 @@ export default function TimerPage() {
           <div
             className="timer-mode"
             role="group"
-            aria-label="Work or break"
+            aria-label={t('timer.workOrBreak')}
             aria-describedby={canChoose ? undefined : 'timer-mode-lock'}
           >
             <button
@@ -106,16 +108,16 @@ export default function TimerPage() {
               disabled={!canChoose}
               onClick={() => timer.chooseMode('work')}
             >
-              Work
+              {t('timer.work')}
             </button>
             <button
               type="button"
               aria-pressed={timer.mode === 'pause'}
-              aria-label="Pause, a break"
+              aria-label={t('timer.pauseAria')}
               disabled={!canChoose}
               onClick={() => timer.chooseMode('pause')}
             >
-              Pause
+              {t('timer.pause')}
             </button>
           </div>
           <div className="transition-toolbar">
@@ -124,22 +126,22 @@ export default function TimerPage() {
               className="theme-switch timer-switch"
               role="switch"
               aria-checked={showAnalog}
-              aria-label="Analog clock"
+              aria-label={t('timer.analogClock')}
               onClick={() => setAnalog((value) => !value)}
             >
               <span className="theme-switch-track" aria-hidden="true">
                 <span className="theme-switch-thumb" />
               </span>
-              {showAnalog ? 'Analog' : 'Digital'}
+              {showAnalog ? t('timer.analog') : t('timer.digital')}
             </button>
             <button type="button" className="button" onClick={openSettings}>
-              Heads-up
+              {t('timer.headsUp')}
             </button>
           </div>
         </div>
         {canChoose ? null : (
           <p id="timer-mode-lock" className="sr-only">
-            Mode stays with this run until the timer is finished.
+            {t('timer.modeLock')}
           </p>
         )}
 
@@ -166,11 +168,11 @@ export default function TimerPage() {
           </div>
 
           <div className="timer-dock">
-            <p className="timer-of">Set for {formatClock(timer.duration)}</p>
-            {running ? <p className="timer-hint">Stop to change the length.</p> : null}
+            <p className="timer-of">{t('timer.setFor', { clock: formatClock(timer.duration) })}</p>
+            {running ? <p className="timer-hint">{t('timer.stopToChange')}</p> : null}
             <fieldset className="timer-fieldset" disabled={running}>
-              <legend className="sr-only">Session length</legend>
-              <div className="timer-presets" role="group" aria-label="Duration presets">
+              <legend className="sr-only">{t('timer.sessionLength')}</legend>
+              <div className="timer-presets" role="group" aria-label={t('timer.durationPresets')}>
                 {PRESETS.map((preset) => (
                   <button
                     key={preset}
@@ -179,13 +181,13 @@ export default function TimerPage() {
                     aria-pressed={draft.seconds === 0 && draft.total === preset * 60}
                     onClick={() => timer.choosePreset(preset)}
                   >
-                    {preset} min
+                    {t('timer.presetMin', { count: preset })}
                   </button>
                 ))}
               </div>
               <div className="timer-entry">
                 <label>
-                  <span>hrs</span>
+                  <span>{t('timer.hoursShort')}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -200,7 +202,7 @@ export default function TimerPage() {
                   />
                 </label>
                 <label>
-                  <span>min</span>
+                  <span>{t('timer.minutesShort')}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -215,7 +217,7 @@ export default function TimerPage() {
                   />
                 </label>
                 <label>
-                  <span>seconds</span>
+                  <span>{t('timer.seconds')}</span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -242,7 +244,7 @@ export default function TimerPage() {
               value={timer.studyLink}
               onChange={timer.setStudyLink}
               disabled={running}
-              legend="Link this session"
+              legend={t('timer.linkSession')}
             />
             <div className="timer-actions">
               <button
@@ -251,14 +253,14 @@ export default function TimerPage() {
                 disabled={running || draft.total == null}
                 onClick={timer.start}
               >
-                Start
+                {t('timer.start')}
               </button>
               <button type="button" className={running ? 'button button-solid' : 'button'} disabled={!running} onClick={timer.stop}>
-                Stop
+                {t('timer.stop')}
               </button>
             </div>
             <p className="timer-status" role="status" data-tone={unsaved(timer.save) ? 'warn' : undefined}>
-              {SAVE_COPY[timer.save]}
+              {t(SAVE_COPY[timer.save])}
             </p>
           </div>
         </div>

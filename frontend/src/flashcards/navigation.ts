@@ -1,6 +1,7 @@
 import type { FlashcardsRepository } from './repository'
 import { learningStats, type LearningDeck } from './learning'
 import type { StudyScope } from './mobile/learning/session'
+import { t } from '../i18n/translate'
 
 export type StudyAction = StudyScope | 'resume'
 export type DeckTarget = { importId: string; deckId: number; action: StudyAction | null }
@@ -8,10 +9,10 @@ export type DeckTarget = { importId: string; deckId: number; action: StudyAction
 export function deckTarget(search: string): DeckTarget | null {
   const params = new URLSearchParams(search)
   if (!['import', 'deck', 'study'].some(key => params.has(key))) return null
-  if (['import', 'deck', 'study'].some(key => params.getAll(key).length > 1)) throw new Error('Der Stapellink ist ungültig. Bitte wähle den Stapel erneut aus.')
+  if (['import', 'deck', 'study'].some(key => params.getAll(key).length > 1)) throw new Error(t('flashcards.errors.invalidDeckLink'))
   const importId = params.get('import'), deck = params.get('deck'), action = params.get('study')
   if (!importId || importId.length > 200 || !deck || !/^[1-9]\d*$/.test(deck) || !Number.isSafeInteger(Number(deck))
-    || action !== null && !['review', 'new', 'mixed', 'resume'].includes(action)) throw new Error('Der Stapellink ist ungültig. Bitte wähle den Stapel erneut aus.')
+    || action !== null && !['review', 'new', 'mixed', 'resume'].includes(action)) throw new Error(t('flashcards.errors.invalidDeckLink'))
   return { importId, deckId: Number(deck), action: action as StudyAction | null }
 }
 
@@ -24,7 +25,7 @@ export function deckHref(deck: { importId: string; deckId: number }, action: Stu
 /** Existing study commands remain the sole write path. An empty/stale resume never starts a visit. */
 export async function enterStudy(repository: FlashcardsRepository, state: LearningDeck, action: StudyAction) {
   const latest = await repository.readLearning(state.importId, state.deckId)
-  if (latest.deleted) throw new Error('Dieser Stapel wurde entfernt. Bitte wähle einen verfügbaren Stapel.')
+  if (latest.deleted) throw new Error(t('flashcards.errors.deckRemoved'))
   const stats = learningStats(latest, Date.now())
   if (!latest.visit && (action === 'resume' || action === 'review' && !stats.dueNow || action === 'new' && !stats.newAvailable
     || action === 'mixed' && !stats.dueNow && !stats.newAvailable)) return latest

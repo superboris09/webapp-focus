@@ -4,6 +4,7 @@ import { planWeek } from '../planning/engine/planWeek'
 import { weekStart } from '../learning-blocks/calendar'
 import { dateInZone } from '../sessions/time'
 import type { CarryoverReceipt } from './types'
+import { t } from '../../i18n/translate'
 
 /** Each accepted addition is a week-specific overlay, never a mutation of personal settings. */
 export function carryoverAdditions(receipts: readonly CarryoverReceipt[] | undefined, weekOf: string) {
@@ -28,7 +29,7 @@ export function buildGoalSnapshot(input: PlanningInput, document: LearningActivi
 
 export function appendGoalSnapshot(document: LearningActivityDocument, snapshot?: WeeklyGoalSnapshot): WeeklyGoalSnapshot[] {
   if (!snapshot || document.weeklyGoalSnapshots.some(current => current.weekStart === snapshot.weekStart)) return document.weeklyGoalSnapshots
-  if (snapshot.sourceActivityRevision !== document.revision) throw new Error('Die Zielreferenz ist veraltet.')
-  if (snapshot.weekStart < weekStart(dateInZone(snapshot.createdAt, snapshot.timeZone))) throw new Error('Vergangene Wochen erhalten keine nachträgliche Zielreferenz.')
+  if (snapshot.sourceActivityRevision !== document.revision) throw new Error(t('timetable.review.staleGoal'))
+  if (snapshot.weekStart < weekStart(dateInZone(snapshot.createdAt, snapshot.timeZone))) throw new Error(t('timetable.review.noPastReference'))
   return [...document.weeklyGoalSnapshots, snapshot]
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { createPreview, discardPreview, editPreviewBlock, previewForWeek, previewHasExpired, previewIsStale,
   readPlanningSources, removePreviewBlock, selectedWeek } from './preview'
 import { previewFixture } from './previewFixtures'
@@ -8,6 +8,10 @@ import { MODULE_STORAGE_KEY } from '../../modules/localStorageModuleRepository'
 import { PLANNING_STORAGE_KEY } from './localStoragePlanningRepository'
 import { LearningBlockValidationError } from '../learning-blocks/validation'
 import { summarizePlan } from './engine/summarizePlan'
+import { resetLanguageForTests } from '../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 describe('Flüchtiger Wochenvorschlag aus gemeinsamen Stores', () => {
   it('erzeugt einen abgelösten Snapshot mit Revision und stabilen Vorschlags-IDs ohne Repository-Schreiboperation', async () => {

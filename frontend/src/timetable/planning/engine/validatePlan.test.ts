@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { validatePlan } from './validatePlan'
 import { planWeek } from './planWeek'
 import type { ProposedBlock } from './types'
 import { block, fixture, id, module } from './fixtures'
+import { resetLanguageForTests } from '../../../i18n/language'
+
+beforeEach(() => resetLanguageForTests('de'))
+afterEach(() => resetLanguageForTests('en'))
 
 const proposal = (patch: Partial<ProposedBlock> = {}): ProposedBlock => ({ proposalId: 'proposal-1', moduleId: id(1), date: '2026-11-09', startTime: '09:00', endTime: '10:00', ...patch })
 

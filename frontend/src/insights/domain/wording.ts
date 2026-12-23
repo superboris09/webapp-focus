@@ -1,3 +1,6 @@
+import { formatNumber } from '../../i18n/format'
+import { getLanguage } from '../../i18n/language'
+import { t } from '../../i18n/translate'
 import type { ModuleStatus, Verdict } from './types'
 import { VERDICT_LABEL } from './examRecommendation'
 
@@ -11,30 +14,47 @@ export function assertCalm(text: string) {
   return text
 }
 
+function localeCount(value: number, digits = 0) {
+  return formatNumber(value, { maximumFractionDigits: digits, minimumFractionDigits: digits })
+}
+
+function trimNumber(value: number) {
+  const rounded = Math.round(value * 10) / 10
+  if (getLanguage() === 'en') {
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+  }
+  return formatNumber(rounded, { maximumFractionDigits: 1, minimumFractionDigits: Number.isInteger(rounded) ? 0 : 1 })
+}
+
 export function formatDuration(minutes: number) {
   const whole = Math.max(0, Math.round(minutes))
   const hours = Math.floor(whole / 60)
   const mins = whole % 60
-  if (hours === 0) return `${mins} min`
-  if (mins === 0) return `${hours} h`
-  return `${hours} h ${mins} min`
+  if (hours === 0) return t('performance.durationMin', { count: mins })
+  if (mins === 0) return t('performance.durationHour', { count: hours })
+  return t('performance.durationHourMin', { hours, minutes: mins })
 }
 
 export function formatHours(hours: number) {
-  if (!Number.isFinite(hours)) return 'exam day'
+  if (!Number.isFinite(hours)) return t('performance.examDay')
   const rounded = Math.round(hours * 10) / 10
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-  return `${text} h`
+  const text =
+    getLanguage() === 'en'
+      ? Number.isInteger(rounded)
+        ? String(rounded)
+        : rounded.toFixed(1)
+      : formatNumber(rounded, { maximumFractionDigits: 1, minimumFractionDigits: Number.isInteger(rounded) ? 0 : 1 })
+  return `${text} ${t('performance.hourUnit')}`
 }
 
 export function formatCount(value: number) {
-  return new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 }).format(Math.round(value))
+  return localeCount(Math.round(value))
 }
 
 export function previousCompareLabel(period: Period) {
-  if (period === 'day') return 'Today vs yesterday'
-  if (period === 'week') return 'This week vs last'
-  return 'This term vs last'
+  if (period === 'day') return t('performance.compareDay')
+  if (period === 'week') return t('performance.compareWeek')
+  return t('performance.compareTerm')
 }
 
 export function focusWeekSentence(thisMinutes: number, lastMinutes: number, goalMinutes: number) {
@@ -50,126 +70,146 @@ export function focusPeriodSentence(
   inProgress: boolean,
 ) {
   if (minutes <= 0) {
-    if (period === 'day') return 'No sessions yet today. One short session gets this started.'
-    if (period === 'term') return 'No sessions yet this term. One short session gets this started.'
-    return 'No sessions yet this week. One short session gets this started.'
+    if (period === 'day') return t('performance.noSessionsToday')
+    if (period === 'term') return t('performance.noSessionsTerm')
+    return t('performance.noSessionsWeek')
   }
   const time = formatDuration(minutes)
   if (inProgress) {
-    if (period === 'day') return `${time} so far. The day has just started.`
-    if (period === 'term') return `${time} so far. The term is still going.`
-    return `${time} so far. The week has just started.`
+    if (period === 'day') return t('performance.focusSoFarDay', { time })
+    if (period === 'term') return t('performance.focusSoFarTerm', { time })
+    return t('performance.focusSoFarWeek', { time })
   }
-  const name = period === 'day' ? 'today' : period === 'term' ? 'this term' : 'this week'
-  const lastName = period === 'day' ? 'yesterday' : period === 'term' ? 'last term' : 'last week'
-  const lighter = period === 'day' ? 'day' : period === 'term' ? 'term' : 'week'
-  const goal = goalMinutes > 0 ? `, ${Math.round((minutes / goalMinutes) * 100)}% of the goal` : ''
-  if (minutes < comparisonMinutes) return `${time} ${name}${goal}. A lighter ${lighter} is fine.`
+  const name = period === 'day' ? t('performance.periodToday') : period === 'term' ? t('performance.periodThisTerm') : t('performance.periodThisWeek')
+  const lastName = period === 'day' ? t('performance.lastYesterday') : period === 'term' ? t('performance.lastTerm') : t('performance.lastWeekName')
+  const lighter = period === 'day' ? t('performance.lighterDay') : period === 'term' ? t('performance.lighterTerm') : t('performance.lighterWeek')
+  const goal = goalMinutes > 0 ? t('performance.goalPercent', { percent: Math.round((minutes / goalMinutes) * 100) }) : ''
+  if (minutes < comparisonMinutes) return t('performance.focusLighter', { time, name, goal, lighter })
   if (minutes > comparisonMinutes) {
-    return `${time} ${name}${goal}. That's ${formatDuration(minutes - comparisonMinutes)} more than ${lastName}.`
+    return t('performance.focusMore', { time, name, goal, extra: formatDuration(minutes - comparisonMinutes), last: lastName })
   }
-  return `${time} ${name}${goal}. Level with ${lastName}.`
+  return t('performance.focusLevel', { time, name, goal, last: lastName })
 }
 
 export function sessionsPeriodSentence(count: number, last: number, period: Period, inProgress: boolean) {
   if (inProgress) {
     if (count <= 0) {
-      if (period === 'day') return 'No sessions yet today. One short session gets this started.'
-      if (period === 'term') return 'No sessions yet this term. One short session gets this started.'
-      return 'No sessions yet this week. One short session gets this started.'
+      if (period === 'day') return t('performance.noSessionsToday')
+      if (period === 'term') return t('performance.noSessionsTerm')
+      return t('performance.noSessionsWeek')
     }
-    const noun = count === 1 ? 'session' : 'sessions'
-    if (period === 'day') return `${count} ${noun} so far. The day has just started.`
-    if (period === 'term') return `${count} ${noun} so far. The term is still going.`
-    return `${count} ${noun} so far. The week has just started.`
+    const noun = t('performance.sessionNoun', { count })
+    if (period === 'day') return t('performance.sessionsSoFarDay', { count, noun })
+    if (period === 'term') return t('performance.sessionsSoFarTerm', { count, noun })
+    return t('performance.sessionsSoFarWeek', { count, noun })
   }
   return sessionsSentence(count, last)
 }
 
 export function pomodoroSentence(finished: number, endedEarly: number) {
-  const finishedText = finished === 1 ? '1 session finished' : `${finished} sessions finished`
-  const earlyText = endedEarly === 1 ? '1 ended early' : `${endedEarly} ended early`
-  return `${finishedText}, ${earlyText}. Every start counts as showing up.`
+  const finishedText = t('performance.pomodoroFinished', { count: finished })
+  const earlyText = t('performance.pomodoroEarly', { count: endedEarly })
+  return t('performance.pomodoroSentence', { finished: finishedText, early: earlyText })
 }
 
 export function sessionsSentence(count: number, last: number) {
-  if (count <= 0) return 'No sessions yet this week. One short session gets this started.'
-  const noun = count === 1 ? 'session' : 'sessions'
-  if (count < last) return `${count} ${noun} this week. A lighter week is fine.`
-  if (count > last) return `${count} ${noun} this week. Every start counts as showing up.`
-  return `${count} ${noun} this week. Level with last week.`
+  if (count <= 0) return t('performance.noSessionsWeek')
+  const noun = t('performance.sessionNoun', { count })
+  if (count < last) return t('performance.sessionsLighter', { count, noun })
+  if (count > last) return t('performance.sessionsMore', { count, noun })
+  return t('performance.sessionsLevel', { count, noun })
 }
 
 export function chaptersSentence(done: number, inProgress: number) {
-  const noun = done === 1 ? 'chapter' : 'chapters'
-  if (inProgress <= 0) return `${done} ${noun} done.`
-  const progress = inProgress === 1 ? '1 is in progress' : `${inProgress} are in progress`
-  return `${done} ${noun} done. ${progress}.`
+  const doneText = t('performance.chaptersDone', { count: done })
+  if (inProgress <= 0) return doneText
+  return t('performance.chaptersBoth', { done: doneText, progress: t('performance.chaptersProgress', { count: inProgress }) })
 }
 
 export function nextExamSentence(name: string | null, days: number | null) {
-  if (!name || days === null) return 'No exam is scheduled this term.'
-  if (days === 0) return `${name} is today.`
-  if (days === 1) return `${name} is in 1 day.`
-  return `${name} is in ${days} days.`
+  if (!name || days === null) return t('performance.noExam')
+  if (days === 0) return t('performance.examToday', { name })
+  return t('performance.examInDays', { name, count: days })
 }
 
 export function creditsSentence(earned: number, target: number, modulesLeft: number) {
   const toGo = Math.max(0, target - earned)
-  const word = modulesLeft === 1 ? 'module' : 'modules'
-  return `${trimNumber(earned)} of ${trimNumber(target)} credits this term. ${trimNumber(toGo)} to go across ${modulesLeft} ${word}.`
+  return t('performance.creditsSentence', {
+    earned: trimNumber(earned),
+    target: trimNumber(target),
+    toGo: trimNumber(toGo),
+    count: modulesLeft,
+    noun: t('performance.moduleNoun', { count: modulesLeft }),
+  })
 }
 
 export function weeklyNeedSentence(name: string, perDay: number, perWeek: number) {
-  if (!Number.isFinite(perWeek)) return `${name}: the exam is today and some hours are still open.`
-  if (perWeek <= 0) return `${name}: 0 h per week. The tracked hours cover the plan.`
-  return `${name}: ${formatHours(perDay)} a day, ${formatHours(perWeek)} a week.`
+  if (!Number.isFinite(perWeek)) return t('performance.weeklyExamToday', { name })
+  if (perWeek <= 0) return t('performance.weeklyCovered', { name })
+  return t('performance.weeklyNeed', { name, perDay: formatHours(perDay), perWeek: formatHours(perWeek) })
 }
 
 export function sleepSentence(averageHours: number | null) {
-  if (averageHours === null) return 'No sleep sample yet.'
-  return `Sleep averaged ${formatHours(averageHours)}. Steady sleep helps focus.`
+  if (averageHours === null) return t('performance.sleepNone')
+  return t('performance.sleepAvg', { hours: formatHours(averageHours) })
 }
 
 export function stepsSentence(average: number | null) {
-  if (average === null) return 'No activity sample yet.'
-  return `Steps averaged ${formatCount(average)}.`
+  if (average === null) return t('performance.stepsNone')
+  return t('performance.stepsAvg', { count: formatCount(average) })
 }
 
 export function caloriesSentence(average: number | null) {
-  if (average === null) return 'No calorie sample yet.'
-  return `Calories averaged ${formatCount(average)}.`
+  if (average === null) return t('performance.caloriesNone')
+  return t('performance.caloriesAvg', { count: formatCount(average) })
 }
 
 export function waterSentence(average: number | null) {
-  if (average === null) return 'No water sample yet.'
-  return `Water averaged ${formatCount(average)} ml.`
+  if (average === null) return t('performance.waterNone')
+  return t('performance.waterAvg', { count: formatCount(average) })
 }
 
 export function moodSentence(label: string | null) {
-  if (!label) return 'No mood sample yet.'
-  return `Latest mood: ${label}.`
+  if (!label) return t('performance.moodNone')
+  return t('performance.moodLatest', { label })
 }
 
 export const STATUS_LABEL: Record<ModuleStatus, string> = {
-  done: 'Done',
-  in_progress: 'In progress',
-  planned: 'Planned',
+  get done() {
+    return t('performance.statusDone')
+  },
+  get in_progress() {
+    return t('performance.statusInProgress')
+  },
+  get planned() {
+    return t('performance.statusPlanned')
+  },
 }
 
 export const CHAPTER_LABEL = {
-  done: 'Done',
-  in_progress: 'In progress',
-  not_started: 'Not started',
-} as const
+  get done() {
+    return t('performance.chapterDone')
+  },
+  get in_progress() {
+    return t('performance.chapterInProgress')
+  },
+  get not_started() {
+    return t('performance.chapterNotStarted')
+  },
+}
 
 export function verdictLabel(verdict: Verdict) {
   return VERDICT_LABEL[verdict]
 }
 
-function trimNumber(value: number) {
-  const rounded = Math.round(value * 10) / 10
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+export const MOOD_LABEL = {
+  get low() {
+    return t('performance.moodLow')
+  },
+  get okay() {
+    return t('performance.moodOkay')
+  },
+  get good() {
+    return t('performance.moodGood')
+  },
 }
-
-export const MOOD_LABEL = { low: 'Low', okay: 'Okay', good: 'Good' } as const

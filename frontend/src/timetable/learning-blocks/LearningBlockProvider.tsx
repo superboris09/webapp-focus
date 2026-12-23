@@ -4,10 +4,13 @@ import { LocalStorageLearningBlockRepository, type LearningBlockRepository } fro
 import { LearningBlockService } from './service'
 import { LearningBlockStore } from './store'
 import { LearningActivityContext } from '../learning-activity/LearningActivityContext'
+import { t } from '../../i18n/translate'
+import { useI18n } from '../../i18n'
 
 export const LearningBlockContext = createContext<LearningBlockStore | null>(null)
 
 export function LearningBlockProvider({ children, repository }: { children: ReactNode; repository?: LearningBlockRepository }) {
+  useI18n()
   const { modules } = useModules()
   const modulesRef = useRef(modules)
   modulesRef.current = modules
@@ -22,7 +25,7 @@ export function LearningBlockProvider({ children, repository }: { children: Reac
 
 export function useLearningBlocks() {
   const store = useContext(LearningBlockContext)
-  if (!store) throw new Error('Lernblöcke benötigen einen LearningBlockProvider.')
+  if (!store) throw new Error(t('timetable.blocks.needProvider'))
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   return { ...snapshot, reload: store.reload, create: store.create, update: store.update, remove: store.remove, acceptPlan: store.acceptPlan }
 }

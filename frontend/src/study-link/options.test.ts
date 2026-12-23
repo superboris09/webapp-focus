@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { emptyActivityDocument } from '../timetable/learning-activity/types'
 import { labelForLink, studyLinkOptions, tasksForModule } from './options'
+import { resetLanguageForTests } from '../i18n/language'
+
+beforeEach(() => resetLanguageForTests('en'))
+afterEach(() => resetLanguageForTests('en'))
 
 const facts = {
   modules: [
