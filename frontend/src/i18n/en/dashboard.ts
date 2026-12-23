@@ -15,6 +15,8 @@ export const dashboard = {
   nudgeStorage: 'This browser could not remember that. It may show again after a reload.',
   pomodoro: 'Pomodoro',
   timetable: 'Timetable',
+  study: 'Study',
+  flashcards: 'Flashcards',
   performance: 'Performance',
   notes: 'Notes',
   brainDump: 'Brain dump',

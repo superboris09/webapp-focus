@@ -53,6 +53,10 @@ export const home: WidenMessages<typeof EnHome> = {
     'Ein Wochenrückblick mit kurzen Demo-Antworten: was gut lief, was schwer war und was du als Nächstes versuchen willst.',
   timetableSummary:
     'Plane deine Woche, prüfe Lernblöcke und Fortschritt und starte verknüpfte Karteikartenstapel. Dein Kalender ändert sich erst, wenn du einen Plan bestätigst.',
+  studySummary:
+    'Behalte Module, Credit Points und den Semesterplan an einem Ort. Der Fortschritt bleibt in diesem Browser und ist nicht mit einem Konto verknüpft.',
+  flashcardsSummary:
+    'Öffne Stapel, wiederhole Karten und behalte den Lernstand aus dem mobilen Backup. Karteikarten bleiben in diesem Browser.',
   termsKicker: 'Nutzungsbedingungen',
   termsTitle: 'Vorläufige Bedingungen für ein persönliches Lernkonto.',
   termsP1:

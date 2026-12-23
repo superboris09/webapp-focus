@@ -57,16 +57,18 @@ describe('language defaults and persistence', () => {
 
   it('renders the header toggle and switches visible nav labels', () => {
     const english = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SiteHeader)))
-    expect(english).toContain('Study')
-    expect(english).toContain('Flashcards')
+    expect(english).toContain('Dashboard')
+    expect(english).not.toContain('>Study<')
+    expect(english).not.toContain('>Flashcards<')
     expect(english).toContain('>EN<')
     expect(english).toContain('>DE<')
 
     setLanguage('de')
     const german = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SiteHeader)))
-    expect(german).toContain('Studium')
-    expect(german).toContain('Karteikarten')
-    expect(german).toContain('Stundenplan')
+    expect(german).toContain('Dashboard')
+    expect(german).not.toContain('>Studium<')
+    expect(german).not.toContain('>Karteikarten<')
+    expect(german).not.toContain('>Stundenplan<')
   })
 
   it('formats numbers and ISO dates for the active locale', () => {

@@ -20,9 +20,6 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const dark = theme === 'dark'
   const german = language === 'de'
   const onDashboard = pathname === '/dashboard'
-  const onTimer = pathname === '/timer' || pathname === '/focus'
-  const onTimetable = pathname === '/timetable' || pathname.startsWith('/timetable/')
-  const onNotes = pathname === '/notes' || pathname.startsWith('/notes/')
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
@@ -123,21 +120,6 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         </button>
         <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
           {t('nav.dashboard')}
-        </Link>
-        <Link className="text-link" to="/timer" aria-current={onTimer ? 'page' : undefined}>
-          {t('nav.timer')}
-        </Link>
-        <Link className="text-link" to="/timetable" aria-current={onTimetable ? 'page' : undefined}>
-          {t('nav.timetable')}
-        </Link>
-        <Link className="text-link" to="/study" aria-current={pathname === '/study' ? 'page' : undefined}>
-          {t('nav.study')}
-        </Link>
-        <Link className="text-link" to="/flashcards" aria-current={pathname === '/flashcards' ? 'page' : undefined}>
-          {t('nav.flashcards')}
-        </Link>
-        <Link className="text-link" to="/notes" aria-current={onNotes ? 'page' : undefined}>
-          {t('nav.notes')}
         </Link>
         {student ? (
           <>
