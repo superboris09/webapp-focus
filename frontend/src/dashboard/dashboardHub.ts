@@ -18,6 +18,8 @@ export type FeatureOption = {
 export const FEATURE_MENU: FeatureOption[] = [
   { id: 'pomodoro', label: POMODORO_TITLE, available: true, href: POMODORO_HREF },
   { id: 'timetable', label: 'Timetable', available: true, href: TIMETABLE_HREF },
+  { id: 'study', label: 'Study', available: true, href: '/study' },
+  { id: 'flashcards', label: 'Flashcards', available: true, href: '/flashcards' },
   { id: 'performance', label: PERFORMANCE_TITLE, available: true, href: PERFORMANCE_HREF },
   { id: 'notes', label: 'Notes', available: true, href: '/notes' },
   { id: 'brain-dump', label: 'Brain dump', available: true, href: '/brain-dump' },
@@ -37,6 +39,8 @@ export function featureLabel(id: string, fallback: string): string {
   const keys: Record<string, string> = {
     pomodoro: 'dashboard.pomodoro',
     timetable: 'dashboard.timetable',
+    study: 'dashboard.study',
+    flashcards: 'dashboard.flashcards',
     performance: 'dashboard.performance',
     notes: 'dashboard.notes',
     'brain-dump': 'dashboard.brainDump',

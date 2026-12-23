@@ -10,6 +10,7 @@ import utilsSource from '../vendor/img-auto-parallax/utils.ts?raw'
 import webglSource from '../vendor/img-auto-parallax/webgl.ts?raw'
 import { FEATURE_MENU } from '../dashboard/dashboardHub'
 import { FEATURE_COPY, describeFeatures } from './featureCopy'
+import { FEATURE_IMAGES } from './featureImages'
 import { loadParallax, parallaxAllowed, type ParallaxSignals } from './parallaxGate'
 
 const readyDevice: ParallaxSignals = {
@@ -39,8 +40,9 @@ describe('homepage feature copy', () => {
       } else {
         expect(menu?.available).toBe(true)
         expect(feature.href).toBe(menu?.href)
-        if (feature.id !== 'timetable') expect(feature.alt && feature.alt.length > 20).toBe(true)
-        else expect(feature.summary).toContain('flashcard')
+        if (FEATURE_IMAGES[feature.id]) expect(feature.alt && feature.alt.length > 20).toBe(true)
+        else expect(feature.alt).toBeNull()
+        if (feature.id === 'timetable') expect(feature.summary).toContain('flashcard')
         expect(feature.summary.toLowerCase()).not.toContain('not built')
         if (feature.id === 'notes') {
           expect(feature.summary).toContain('Word')

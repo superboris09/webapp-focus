@@ -48,6 +48,10 @@ export const home = {
     'A weekly reflection with short demo answers filled in: what went well, what was hard, and what to try next.',
   timetableSummary:
     'Plan your week, review learning blocks and progress, and start linked flashcard decks. Your calendar changes only when you confirm a plan.',
+  studySummary:
+    'Keep your modules, credits, and semester plan in one place. Progress stays in this browser and is not linked to an account.',
+  flashcardsSummary:
+    'Open decks, review cards, and keep learning progress from the mobile backup. Flashcards stay in this browser.',
   termsKicker: 'Terms',
   termsTitle: 'Draft terms for a personal study account.',
   termsP1:

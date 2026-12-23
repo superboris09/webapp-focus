@@ -57,6 +57,8 @@ describe('feature menu', () => {
     expect(FEATURE_MENU.map((item) => item.id)).toEqual([
       'pomodoro',
       'timetable',
+      'study',
+      'flashcards',
       'performance',
       'notes',
       'brain-dump',
@@ -68,6 +70,8 @@ describe('feature menu', () => {
     expect(FEATURE_MENU.map((item) => item.label)).toEqual([
       'Pomodoro',
       'Timetable',
+      'Study',
+      'Flashcards',
       'Performance',
       'Notes',
       'Brain dump',
@@ -83,7 +87,19 @@ describe('feature menu', () => {
       href: POMODORO_HREF,
     })
     expect(FEATURE_MENU.find(item => item.id === 'timetable')).toEqual({ id: 'timetable', label: 'Timetable', available: true, href: TIMETABLE_HREF })
-    expect(FEATURE_MENU[2]).toEqual({
+    expect(FEATURE_MENU.find((item) => item.id === 'study')).toEqual({
+      id: 'study',
+      label: 'Study',
+      available: true,
+      href: '/study',
+    })
+    expect(FEATURE_MENU.find((item) => item.id === 'flashcards')).toEqual({
+      id: 'flashcards',
+      label: 'Flashcards',
+      available: true,
+      href: '/flashcards',
+    })
+    expect(FEATURE_MENU.find((item) => item.id === 'performance')).toEqual({
       id: 'performance',
       label: PERFORMANCE_TITLE,
       available: true,
@@ -137,7 +153,9 @@ describe('feature menu', () => {
 
   it('moves focus with the arrow keys and wraps at the ends', () => {
     expect(applyFeatureInput('pomodoro', { type: 'key', key: 'ArrowDown' }).focusId).toBe('timetable')
-    expect(applyFeatureInput('timetable', { type: 'key', key: 'ArrowDown' }).focusId).toBe('performance')
+    expect(applyFeatureInput('timetable', { type: 'key', key: 'ArrowDown' }).focusId).toBe('study')
+    expect(applyFeatureInput('study', { type: 'key', key: 'ArrowDown' }).focusId).toBe('flashcards')
+    expect(applyFeatureInput('flashcards', { type: 'key', key: 'ArrowDown' }).focusId).toBe('performance')
     expect(applyFeatureInput('notes', { type: 'key', key: 'ArrowUp' }).focusId).toBe('performance')
     expect(applyFeatureInput('chat', { type: 'key', key: 'ArrowDown' })).toEqual({
       focusId: 'pomodoro',
@@ -176,6 +194,16 @@ describe('feature menu', () => {
       soon: false,
     })
     expect(applyFeatureInput('notes', { type: 'key', key: ' ' }).navigateTo).toBe('/notes')
+    expect(applyFeatureInput('study', { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'study',
+      navigateTo: '/study',
+      soon: false,
+    })
+    expect(applyFeatureInput('flashcards', { type: 'key', key: 'Enter' })).toEqual({
+      focusId: 'flashcards',
+      navigateTo: '/flashcards',
+      soon: false,
+    })
     expect(applyFeatureInput('performance', { type: 'key', key: 'Enter' })).toEqual({
       focusId: 'performance',
       navigateTo: '/performance',

@@ -170,16 +170,18 @@ describe('Einbindung in die Focus-Navigation', () => {
     expect(html).toContain('Stundenplan öffnen')
     expect(html).toContain('Timer öffnen')
   })
-  it('markiert Timetable im Header auch auf Unterseiten als aktiv', () => {
+  it('hält im Header nur den Dashboard-Link und markiert ihn auf dem Dashboard', () => {
     for (const path of ['/timetable', `/timetable/modules/${id}/edit`]) {
       const html = render(createElement(SiteHeader), path)
-      const link = html.match(/<a\b[^>]*href="\/timetable"[^>]*>/)?.[0]
-      expect(link).toContain('aria-current="page"')
       expect(html).toContain('href="/dashboard"')
-      expect(html).toContain('href="/timer"')
+      expect(html).not.toContain('href="/timer"')
+      expect(html).not.toContain('href="/timetable"')
+      expect(html).not.toContain('href="/study"')
+      expect(html).not.toContain('href="/flashcards"')
+      expect(html).not.toContain('href="/notes"')
     }
-    const inactiveLink = render(createElement(SiteHeader), '/dashboard').match(/<a\b[^>]*href="\/timetable"[^>]*>/)?.[0]
-    expect(inactiveLink).not.toContain('aria-current="page"')
+    const dashboardLink = render(createElement(SiteHeader), '/dashboard').match(/<a\b[^>]*href="\/dashboard"[^>]*>/)?.[0]
+    expect(dashboardLink).toContain('aria-current="page"')
   })
 
   it('bindet sämtliche Timetable-Routen in den echten App-Router ein', () => {

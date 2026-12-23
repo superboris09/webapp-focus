@@ -18,6 +18,8 @@ export const dashboard: WidenMessages<typeof EnDashboard> = {
   nudgeStorage: 'Dieser Browser konnte das nicht merken. Nach einem Neuladen kann der Hinweis wieder erscheinen.',
   pomodoro: 'Pomodoro',
   timetable: 'Stundenplan',
+  study: 'Studium',
+  flashcards: 'Karteikarten',
   performance: 'Leistung',
   notes: 'Notizen',
   brainDump: 'Brain-Dump',

@@ -46,6 +46,16 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
     alt: 'A weekly reflection with short demo answers filled in: what went well, what was hard, and what to try next.',
   },
   timetable: { summary: 'Plan your week, review learning blocks and progress, and start linked flashcard decks. Your calendar changes only when you confirm a plan.', alt: null },
+  study: {
+    summary:
+      'Keep your modules, credits, and semester plan in one place. Progress stays in this browser and is not linked to an account.',
+    alt: null,
+  },
+  flashcards: {
+    summary:
+      'Open decks, review cards, and keep learning progress from the mobile backup. Flashcards stay in this browser.',
+    alt: null,
+  },
   quiz: { summary: SOON, alt: null },
   chat: { summary: SOON, alt: null },
 }
@@ -58,6 +68,8 @@ const FEATURE_KEYS: Record<string, { summary: string; alt: string | null }> = {
   'check-in': { summary: 'home.checkInSummary', alt: 'home.checkInAlt' },
   reflection: { summary: 'home.reflectionSummary', alt: 'home.reflectionAlt' },
   timetable: { summary: 'home.timetableSummary', alt: null },
+  study: { summary: 'home.studySummary', alt: null },
+  flashcards: { summary: 'home.flashcardsSummary', alt: null },
   quiz: { summary: 'home.soonSummary', alt: null },
   chat: { summary: 'home.soonSummary', alt: null },
 }
@@ -87,6 +99,8 @@ function featureLabel(id: string, fallback: string) {
   const keys: Record<string, string> = {
     pomodoro: 'dashboard.pomodoro',
     timetable: 'dashboard.timetable',
+    study: 'dashboard.study',
+    flashcards: 'dashboard.flashcards',
     performance: 'dashboard.performance',
     notes: 'dashboard.notes',
     'brain-dump': 'dashboard.brainDump',

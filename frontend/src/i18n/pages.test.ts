@@ -65,11 +65,12 @@ const PAGES: Array<{ path: string; page: ReactElement; en: string; de: string }>
   { path: '/login', page: createElement(LoginPage), en: 'Open the week already on your account.', de: 'Öffne die Woche, die schon in deinem Konto liegt.' },
   { path: '/signup', page: createElement(SignupPage), en: 'Create the account that holds your week.', de: 'Erstelle das Konto, das deine Woche hält.' },
   { path: '/dashboard', page: createElement(DashboardPage), en: 'Stay with one quiet hour.', de: 'Bleib bei einer ruhigen Stunde.' },
+
   { path: '/timer', page: createElement(TimerPage), en: 'Start', de: 'Start' },
   { path: '/timetable', page: createElement(TimetableLayout), en: 'Today', de: 'Heute' },
   { path: '/study', page: createElement(StudyPage), en: 'Study', de: 'Studium' },
   { path: '/flashcards', page: createElement(FlashcardsPage), en: 'Flashcards', de: 'Karteikarten' },
-  { path: '/notes', page: createElement(NotesPage), en: 'Notes', de: 'Notizen' },
+  { path: '/notes', page: createElement(NotesPage), en: 'All notes', de: 'Alle Notizen' },
   { path: '/brain-dump', page: createElement(BrainDumpPage), en: 'Brain dump', de: 'Brain-Dump' },
   { path: '/check-in', page: createElement(CheckInPage), en: 'Check-in', de: 'Check-in' },
   { path: '/reflection', page: createElement(ReflectionPage), en: 'Weekly reflection', de: 'Wochenrückblick' },
@@ -105,6 +106,20 @@ describe('key pages in English and German', () => {
     resetLanguageForTests('de')
     const german = wrap(createElement(LoginPage), '/login?oauth=unverified')
     expect(german).toContain('Ein unbestätigtes Konto verwendet diese E-Mail bereits. Melde dich mit Benutzername und Passwort an.')
+  })
+
+  it('lists Study and Flashcards on the dashboard in both languages', () => {
+    resetLanguageForTests('en')
+    const english = wrap(createElement(DashboardPage), '/dashboard')
+    expect(english).toContain('Study')
+    expect(english).toContain('Flashcards')
+    expect(english).toContain('Notes')
+
+    resetLanguageForTests('de')
+    const german = wrap(createElement(DashboardPage), '/dashboard')
+    expect(german).toContain('Studium')
+    expect(german).toContain('Karteikarten')
+    expect(german).toContain('Notizen')
   })
 
   it('keeps document titles aligned with the active language', () => {
