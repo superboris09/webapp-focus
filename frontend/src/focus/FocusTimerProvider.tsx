@@ -64,6 +64,7 @@ export type FocusTimerValue = {
   phase: Phase
   save: SaveState
   runId: string
+  startedAt: string
   deadlineMs: number
   extendGeneration: number
   canExtend: boolean
@@ -100,6 +101,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [save, setSave] = useState<SaveState>('idle')
   const [runId, setRunId] = useState('')
+  const [startedAt, setStartedAt] = useState('')
   const [deadlineMs, setDeadlineMs] = useState(0)
   const [extendGeneration, setExtendGeneration] = useState(0)
   const [runSerial, setRunSerial] = useState(0)
@@ -328,6 +330,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
           const total = saved.durationSeconds
           setMode(saved.mode)
           setRunId(saved.localKey)
+          setStartedAt(saved.startedAt)
           setDuration(total)
           setHours(String(Math.floor(total / 3600)))
           setMinutes(String(Math.floor((total % 3600) / 60)))
@@ -475,14 +478,16 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     serverIdRef.current = null
     const localKey = crypto.randomUUID()
     const runMode = modeRef.current
+    const started = new Date().toISOString()
     runMetaRef.current = {
       localKey,
       mode: runMode,
-      startedAt: new Date().toISOString(),
+      startedAt: started,
       durationSeconds: from,
     }
     sessionStorage.removeItem(USER_STOP_KEY)
     setRunId(localKey)
+    setStartedAt(started)
     setExtendGeneration(0)
     setDuration(parsed.total)
     setRunSerial((value) => value + 1)
@@ -535,6 +540,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     phase,
     save,
     runId,
+    startedAt,
     deadlineMs,
     extendGeneration,
     canExtend,

@@ -33,6 +33,7 @@ import BrainDumpPage from '../brain-dump/BrainDumpPage'
 import CheckInPage from '../check-in/CheckInPage'
 import ReflectionPage from '../reflection/ReflectionPage'
 import QuickCapture from '../brain-dump/QuickCapture'
+import BrainDumpCorner from '../brain-dump/BrainDumpCorner'
 
 // Load the presentation page and its animation dependencies only on the home route.
 const IntroPage = lazy(() => import('../public/IntroPage'))
@@ -106,6 +107,7 @@ export default function App() {
       </Routes>
     </div>
     <QuickCapture />
+    <BrainDumpCorner />
     </TransitionProvider>
     </FocusTimerProvider>
     </ModuleProvider>
