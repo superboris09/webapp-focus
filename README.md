@@ -4,7 +4,7 @@ Focus combines a browser-local timetable, study organizer and FSRS flashcards wi
 
 ## Node.js
 
-`.nvmrc` is `26.13.1`. This repo already targets the 26.x line, and [v26.13.1](https://nodejs.org/dist/v26.13.1/) (2026-11-10, codename Lithium, marked `security` in [the Node distribution index](https://nodejs.org/dist/index.json)) is the newest patched 26.x build. It is the 26.x package from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases).
+`.nvmrc` is `26.15.1`. This repo already targets the 26.x line, and [v26.15.1](https://nodejs.org/dist/v26.15.1/) (2026-12-17, codename Lithium) is the newest patched 26.x build. It fixes [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability), a critical `JSON.parse` memory-corruption issue that affects every earlier 26.x release. Node 24 is not affected.
 
 `backend/package.json` requires Node `>=24.22.3`. That is the 24.x build from the [11 November 2026 security release](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases), which updates the bundled SQLite to 3.54.1. On that range `node:sqlite` does not need `--experimental-sqlite`, so `npm run dev`, `npm start`, and `npm test` invoke Node directly.
 
