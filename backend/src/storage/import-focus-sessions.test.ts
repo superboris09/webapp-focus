@@ -53,6 +53,7 @@ describe('legacy focus session import', () => {
         usernameKey: 'ada',
         email: 'ada@example.com',
         emailKey: 'ada@example.com',
+        emailVerified: false,
         passwordHash: 'scrypt$s$k',
         createdAt: '2026-06-01T00:00:00.000Z',
       })

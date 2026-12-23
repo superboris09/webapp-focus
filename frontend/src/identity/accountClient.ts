@@ -32,6 +32,9 @@ const LOGIN_REJECTED = 'The username or password does not match an account.'
 
 export const OAUTH_FAILED = 'Could not continue with that sign-in. Try again, or use your username and password.'
 
+export const OAUTH_UNVERIFIED =
+  'An unverified account already uses that email. Sign in with your username and password.'
+
 const SIGNUP_REJECTED = 'The account could not be created.'
 
 /** Shown when signup answered like a new account but did not open a session. It does not say whether the email is already in use. */

@@ -30,6 +30,7 @@ function account(overrides: Partial<AccountRecord> = {}): AccountRecord {
     usernameKey: 'ada',
     email: 'Ada@Example.com',
     emailKey: 'ada@example.com',
+    emailVerified: false,
     passwordHash: 'scrypt$salt$key',
     createdAt: '2026-06-15T12:00:00.000Z',
     ...overrides,
@@ -43,7 +44,8 @@ describe('sqlite account repository', () => {
       const row = account()
       repo.insert(row)
       assert.deepEqual(repo.findById(row.id), row)
-      assert.deepEqual(repo.findByEmailKey(row.emailKey), row)
+      assert.equal(row.emailKey, 'ada@example.com')
+      if (row.emailKey) assert.deepEqual(repo.findByEmailKey(row.emailKey), row)
       assert.deepEqual(repo.findByUsernameKey(row.usernameKey), row)
       assert.equal(repo.findById('missing'), null)
       assert.equal(repo.findByEmailKey(row.email), null)
@@ -85,6 +87,26 @@ describe('sqlite account repository', () => {
       second.close()
       rmSync(directory, { recursive: true, force: true })
     }
+  })
+
+  it('lets more than one account leave email_key unclaimed', () => {
+    withDatabase((db) => {
+      const repo = new SqliteAccountRepository(db)
+      repo.insert(account({ emailKey: null, emailVerified: false }))
+      repo.insert(
+        account({
+          id: 'account-2',
+          username: 'other',
+          usernameKey: 'other',
+          email: 'other@example.com',
+          emailKey: null,
+          emailVerified: false,
+        }),
+      )
+      assert.equal(repo.findByEmailKey('ada@example.com'), null)
+      assert.equal(repo.findById('account-1')?.email, 'Ada@Example.com')
+      assert.equal(repo.findById('account-2')?.emailKey, null)
+    })
   })
 
   it('rolls back an insert when the surrounding transaction throws', () => {

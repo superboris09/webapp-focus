@@ -3,7 +3,9 @@ export type AccountRecord = {
   username: string
   usernameKey: string
   email: string
-  emailKey: string
+  /** Lowercased address when this account claimed it. Null when the email was not verified. */
+  emailKey: string | null
+  emailVerified: boolean
   passwordHash: string
   createdAt: string
 }

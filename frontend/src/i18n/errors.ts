@@ -60,6 +60,7 @@ const EXACT: Record<string, string> = {
   'The account service is not connected. No account was created, and no confirmation email was sent.':
     'auth.signupUnavailable',
   'Could not continue with that sign-in. Try again, or use your username and password.': 'auth.oauthFailed',
+  'An unverified account already uses that email. Sign in with your username and password.': 'auth.oauthUnverified',
   'If you already have an account, log in. A new one was not opened.': 'auth.signupExisting',
 }
 

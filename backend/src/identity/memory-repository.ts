@@ -10,7 +10,9 @@ export class MemoryAccountRepository implements AccountRepository {
 
   insert(account: AccountRecord): void {
     for (const existing of this.byId.values()) {
-      if (existing.emailKey === account.emailKey) throw new UniqueConstraintError('accounts.email_key')
+      if (account.emailKey !== null && existing.emailKey === account.emailKey) {
+        throw new UniqueConstraintError('accounts.email_key')
+      }
       if (existing.usernameKey === account.usernameKey) throw new UniqueConstraintError('accounts.username_key')
     }
     if (this.byId.has(account.id)) throw new UniqueConstraintError('accounts.id')
@@ -24,7 +26,7 @@ export class MemoryAccountRepository implements AccountRepository {
 
   findByEmailKey(emailKey: string): AccountRecord | null {
     for (const account of this.byId.values()) {
-      if (account.emailKey === emailKey) return { ...account }
+      if (account.emailKey !== null && account.emailKey === emailKey) return { ...account }
     }
     return null
   }

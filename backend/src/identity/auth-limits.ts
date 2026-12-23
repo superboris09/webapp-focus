@@ -19,6 +19,11 @@ export type AuthLimitSettings = {
   loginIp: AuthLimitRule
   /** Sign-up attempts from one address, including a body that fails the field checks. */
   signupIp: AuthLimitRule
+  /**
+   * OAuth start, callback, pending, and complete from one address.
+   * Caps oauth_states growth, username probes on complete, and scrypt work.
+   */
+  oauthIp: AuthLimitRule
   /** Most rows kept in `auth_rate_limits`. Expired rows are removed first. */
   maxBuckets: number
 }
@@ -28,6 +33,7 @@ export const AUTH_LIMITS: AuthLimitSettings = {
   loginAccount: { limit: 30, windowMs: 15 * 60 * 1000 },
   loginIp: { limit: 50, windowMs: 15 * 60 * 1000 },
   signupIp: { limit: 20, windowMs: 60 * 60 * 1000 },
+  oauthIp: { limit: 40, windowMs: 15 * 60 * 1000 },
   maxBuckets: 10_000,
 }
 
