@@ -46,6 +46,8 @@ export const auth = {
     'The account service is not connected. No account was created, and no confirmation email was sent.',
   loginRejected: 'The username or password does not match an account.',
   oauthFailed: 'Could not continue with that sign-in. Try again, or use your username and password.',
+  oauthUnverified:
+    'An unverified account already uses that email. Sign in with your username and password.',
   signupRejected: 'The account could not be created.',
   signupExisting: 'If you already have an account, log in. A new one was not opened.',
   continueGoogle: 'Continue with Google',

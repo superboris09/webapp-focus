@@ -50,6 +50,8 @@ export const auth: WidenMessages<typeof EnAuth> = {
   loginRejected: 'Benutzername oder Passwort passen zu keinem Konto.',
   oauthFailed:
     'Die Anmeldung konnte nicht fortgesetzt werden. Versuche es erneut oder nutze Benutzername und Passwort.',
+  oauthUnverified:
+    'Ein unbestätigtes Konto verwendet diese E-Mail bereits. Melde dich mit Benutzername und Passwort an.',
   signupRejected: 'Das Konto konnte nicht erstellt werden.',
   signupExisting: 'Wenn du schon ein Konto hast, melde dich an. Es wurde kein neues Konto geöffnet.',
   continueGoogle: 'Weiter mit Google',

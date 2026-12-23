@@ -146,6 +146,7 @@ async function signup(
       usernameKey: parsed.value.usernameKey,
       email: parsed.value.email,
       emailKey: parsed.value.emailKey,
+      emailVerified: false,
       passwordHash,
       createdAt: new Date().toISOString(),
     }

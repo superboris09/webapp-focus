@@ -1,4 +1,4 @@
-import { requiredText } from '../storage/rows.js'
+import { optionalText, requiredInteger, requiredText } from '../storage/rows.js'
 import type { SqlDatabase, SqlRow } from '../storage/sql.js'
 import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
 
@@ -12,14 +12,15 @@ export class SqliteAccountRepository implements AccountRepository {
   insert(account: AccountRecord): void {
     this.db.run(
       `INSERT INTO accounts (
-         id, username, username_key, email, email_key, password_hash, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         id, username, username_key, email, email_key, email_verified, password_hash, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         account.id,
         account.username,
         account.usernameKey,
         account.email,
         account.emailKey,
+        account.emailVerified ? 1 : 0,
         account.passwordHash,
         account.createdAt,
       ],
@@ -76,7 +77,7 @@ export class SqliteSessionRepository implements SessionRepository {
 }
 
 const SELECT_ACCOUNT = `
-  SELECT id, username, username_key, email, email_key, password_hash, created_at
+  SELECT id, username, username_key, email, email_key, email_verified, password_hash, created_at
   FROM accounts
 `
 
@@ -87,7 +88,8 @@ function mapAccount(row: SqlRow | undefined): AccountRecord | null {
     username: requiredText(row, 'username'),
     usernameKey: requiredText(row, 'username_key'),
     email: requiredText(row, 'email'),
-    emailKey: requiredText(row, 'email_key'),
+    emailKey: optionalText(row, 'email_key'),
+    emailVerified: requiredInteger(row, 'email_verified') === 1,
     passwordHash: requiredText(row, 'password_hash'),
     createdAt: requiredText(row, 'created_at'),
   }

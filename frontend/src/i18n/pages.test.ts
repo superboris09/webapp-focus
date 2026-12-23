@@ -97,6 +97,16 @@ describe('key pages in English and German', () => {
     expectNoMissingKeys(german)
   })
 
+  it('explains an unverified OAuth email conflict on the login page', () => {
+    resetLanguageForTests('en')
+    const english = wrap(createElement(LoginPage), '/login?oauth=unverified')
+    expect(english).toContain('An unverified account already uses that email. Sign in with your username and password.')
+
+    resetLanguageForTests('de')
+    const german = wrap(createElement(LoginPage), '/login?oauth=unverified')
+    expect(german).toContain('Ein unbestätigtes Konto verwendet diese E-Mail bereits. Melde dich mit Benutzername und Passwort an.')
+  })
+
   it('keeps document titles aligned with the active language', () => {
     resetLanguageForTests('en')
     expect(t('nav.titles.study')).toBe('Study · Focus')

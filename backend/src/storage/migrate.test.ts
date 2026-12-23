@@ -49,6 +49,7 @@ describe('migrations', () => {
       '0014_focus_page_track.sql',
       '0015_social_identities.sql',
       '0016_study_links.sql',
+      '0017_account_email_verified.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -76,6 +77,7 @@ describe('migrations', () => {
         '0014_focus_page_track',
         '0015_social_identities',
         '0016_study_links',
+        '0017_account_email_verified',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -97,6 +99,7 @@ describe('migrations', () => {
           '0014_focus_page_track',
           '0015_social_identities',
           '0016_study_links',
+          '0017_account_email_verified',
         ],
       )
 
@@ -349,6 +352,45 @@ describe('migrations', () => {
       assert.equal(check?.task_id, null)
       assert.equal(db.get("SELECT name FROM pragma_table_info('notes') WHERE name = 'module_id'")?.name, 'module_id')
       assert.equal(db.get("SELECT name FROM pragma_table_info('note_topics') WHERE name = 'task_id'")?.name, 'task_id')
+    })
+  })
+
+  it('marks existing accounts unverified and keeps their email keys', () => {
+    withDatabase((db, directory) => {
+      const older = join(directory, 'older')
+      mkdirSync(older)
+      for (const name of readdirSync(migrationsDirectory)) {
+        if (name === '0017_account_email_verified.sql') continue
+        copyFileSync(join(migrationsDirectory, name), join(older, name))
+      }
+      migrate(db, older)
+      db.run(
+        `INSERT INTO accounts (
+           id, username, username_key, email, email_key, password_hash, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ['student-1', 'Ada', 'ada', 'ada@example.com', 'ada@example.com', 'scrypt$s$k', '2026-06-15T12:00:00.000Z'],
+      )
+      db.run(
+        `INSERT INTO login_sessions (token_hash, account_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?)`,
+        ['a'.repeat(64), 'student-1', '2026-06-29T12:00:00.000Z', '2026-06-15T12:00:00.000Z'],
+      )
+
+      const applied = migrate(db, migrationsDirectory)
+      assert.deepEqual(applied, ['0017_account_email_verified'])
+      const saved = db.get(
+        'SELECT id, email, email_key, email_verified FROM accounts WHERE id = ?',
+        ['student-1'],
+      )
+      assert.equal(saved?.id, 'student-1')
+      assert.equal(saved?.email, 'ada@example.com')
+      assert.equal(saved?.email_key, 'ada@example.com')
+      assert.equal(saved?.email_verified, 0)
+      assert.equal(db.get('SELECT account_id FROM login_sessions WHERE account_id = ?', ['student-1'])?.account_id, 'student-1')
+      assert.equal(db.get('PRAGMA foreign_keys')?.foreign_keys, 1)
+
+      const again = migrate(db, migrationsDirectory)
+      assert.deepEqual(again, [])
     })
   })
 })

@@ -44,7 +44,7 @@ export function authorizationUrl(
   config: OAuthRuntimeConfig,
   provider: OAuthProviderName,
   secrets: OAuthProviderSecrets,
-  input: { state: string; nonce: string; challenge: string },
+  input: { state: string; challenge: string },
 ): string {
   const redirectUri = oauthRedirectUri(config, provider)
   if (provider === 'google') {
@@ -54,7 +54,6 @@ export function authorizationUrl(
     url.searchParams.set('response_type', 'code')
     url.searchParams.set('scope', 'openid email profile')
     url.searchParams.set('state', input.state)
-    url.searchParams.set('nonce', input.nonce)
     url.searchParams.set('code_challenge', input.challenge)
     url.searchParams.set('code_challenge_method', 'S256')
     url.searchParams.set('prompt', 'select_account')
@@ -192,7 +191,8 @@ function facebookProfile(payload: unknown): SocialProfile | null {
   const id = text(record.id)
   if (!id) return null
   // Facebook does not report a verified-email flag on this endpoint.
-  // The address is stored for a new account, and it is never used to merge.
+  // The address may be shown on the new account, but it is not claimed as
+  // accounts.email_key and it is never used to merge.
   return {
     providerUserId: id,
     email: text(record.email),

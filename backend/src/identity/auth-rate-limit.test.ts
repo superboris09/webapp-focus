@@ -126,6 +126,17 @@ describe('auth rate limit', () => {
     })
   })
 
+  it('caps OAuth attempts per address and expires that window', () => {
+    withLimiter((limiter, _db, clock) => {
+      repeat(AUTH_LIMITS.oauthIp.limit, () => allow(limiter.beginOAuth('203.0.113.8')))
+      deny(limiter.beginOAuth('203.0.113.8'), 15 * 60)
+      allow(limiter.beginOAuth('203.0.113.9'))
+      allow(limiter.beginSignup('203.0.113.8'))
+      clock.now += AUTH_LIMITS.oauthIp.windowMs
+      allow(limiter.beginOAuth('203.0.113.8'))
+    })
+  })
+
   it('waits out the lock that lasts longest', () => {
     const limits: AuthLimitSettings = {
       ...AUTH_LIMITS,

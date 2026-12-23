@@ -77,6 +77,7 @@ export function createApp(
       implemented: true as const,
       ...identity,
     },
+    rateLimits,
     oauth: createOAuth({
       config: oauthConfig,
       identity,

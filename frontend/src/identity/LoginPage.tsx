@@ -5,6 +5,7 @@ import { returnQuery, safeNextPath } from './returnPath'
 import { loginErrors } from './accountFields'
 import {
   OAUTH_FAILED,
+  OAUTH_UNVERIFIED,
   assessLoginAttempt,
   idleAccount,
   requestLogin,
@@ -24,10 +25,13 @@ export default function LoginPage() {
   const nextLink = returnQuery(params.get('next'))
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const oauthStatus = params.get('oauth')
   const [result, setResult] = useState<AccountResult>(() =>
-    params.get('oauth') === 'failed'
-      ? { state: 'invalid', errors: {}, message: OAUTH_FAILED }
-      : idleAccount,
+    oauthStatus === 'unverified'
+      ? { state: 'invalid', errors: {}, message: OAUTH_UNVERIFIED }
+      : oauthStatus === 'failed'
+        ? { state: 'invalid', errors: {}, message: OAUTH_FAILED }
+        : idleAccount,
   )
   const busy = useRef(false)
 

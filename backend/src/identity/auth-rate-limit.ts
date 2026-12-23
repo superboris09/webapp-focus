@@ -31,6 +31,8 @@ export type AuthRateLimiter = {
   recordLoginSuccess(emailKey: string, ip: string): void
   /** Reserve one sign-up attempt from this address. */
   beginSignup(ip: string): RateLimitDecision
+  /** Reserve one OAuth start, callback, pending, or complete from this address. */
+  beginOAuth(ip: string): RateLimitDecision
 }
 
 export type AuthRateLimiterOptions = {
@@ -47,6 +49,9 @@ export const unlimitedAuthRateLimiter: AuthRateLimiter = {
   beginSignup() {
     return { limited: false }
   },
+  beginOAuth() {
+    return { limited: false }
+  },
 }
 
 export const authLimitKeys = {
@@ -61,6 +66,9 @@ export const authLimitKeys = {
   },
   signupIp(ip: string): string {
     return key('signup-ip', ip)
+  },
+  oauthIp(ip: string): string {
+    return key('oauth-ip', ip)
   },
 }
 
@@ -117,6 +125,20 @@ export function createAuthRateLimiter(db: SqlDatabase, options?: AuthRateLimiter
         const bucket = authLimitKeys.signupIp(ip)
         const state = readBucket(db, bucket, at, limits.signupIp.windowMs)
         const blocked = blocking([{ state, limit: limits.signupIp.limit }], at)
+        if (blocked) return blocked
+        writeBucket(db, bucket, state)
+        trimToMax(db, limits.maxBuckets)
+        return { limited: false }
+      })
+    },
+
+    beginOAuth(ip) {
+      return db.transaction(() => {
+        const at = clock(now)
+        deleteExpired(db, at)
+        const bucket = authLimitKeys.oauthIp(ip)
+        const state = readBucket(db, bucket, at, limits.oauthIp.windowMs)
+        const blocked = blocking([{ state, limit: limits.oauthIp.limit }], at)
         if (blocked) return blocked
         writeBucket(db, bucket, state)
         trimToMax(db, limits.maxBuckets)

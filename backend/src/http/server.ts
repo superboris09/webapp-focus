@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { App } from '../app.js'
 import { IdentityError } from '../identity/index.js'
+import { rateLimitMessage } from '../identity/auth-limits.js'
+import { OAUTH_PENDING_COOKIE, OAUTH_STATE_COOKIE, clearCookie } from '../identity/cookies.js'
 import { readStudyLink } from '../study-link.js'
 import { clientAddress } from './client-address.js'
 import { requestIsSecure } from './request-security.js'
@@ -265,6 +267,7 @@ async function dispatchOAuth(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
+    if (oauthRateLimited(application, client.ip, res)) return
     const pending = application.oauth.pending(cookieHeader(req))
     if (!pending) {
       sendJson(res, 401, { error: 'unauthenticated', errors: {}, message: 'Sign in to continue.' })
@@ -282,6 +285,7 @@ async function dispatchOAuth(
     }
     const body = await readAccountBody(application, req, res)
     if (body === undefined) return
+    if (oauthRateLimited(application, client.ip, res)) return
     try {
       const result = await application.oauth.complete(body, cookieHeader(req), client)
       sendJson(res, 201, result.student, result.cookies)
@@ -298,6 +302,7 @@ async function dispatchOAuth(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
+    if (oauthRateLimited(application, client.ip, res)) return
     const provider = startMatch[1] ?? ''
     const next = queryValue(req, 'next')
     const started = application.oauth.start(provider, next, client)
@@ -312,6 +317,7 @@ async function dispatchOAuth(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
+    if (oauthRateLimited(application, client.ip, res)) return
     const provider = callbackMatch[1] ?? ''
     const finished = await application.oauth.callback(provider, queryParams(req), cookieHeader(req), client)
     sendRedirect(res, finished.location, finished.cookies)
@@ -373,7 +379,12 @@ async function dispatchAccount(
       return
     }
     application.identity.logout(cookieHeader(req))
-    sendJson(res, 200, { ok: true }, application.identity.clearSessionCookie(requestIsSecure(req, trustProxyHops)))
+    const secure = requestIsSecure(req, trustProxyHops)
+    sendJson(res, 200, { ok: true }, [
+      application.identity.clearSessionCookie(secure),
+      clearCookie(OAUTH_STATE_COOKIE, secure),
+      clearCookie(OAUTH_PENDING_COOKIE, secure),
+    ])
     return
   }
 
@@ -412,6 +423,16 @@ async function readAccountBody(
     }
     throw error
   }
+}
+
+function oauthRateLimited(application: App, ip: string, res: ServerResponse): boolean {
+  const decision = application.rateLimits.beginOAuth(ip)
+  if (!decision.limited) return false
+  writeIdentityError(
+    res,
+    new IdentityError(429, 'rate_limited', {}, rateLimitMessage(decision.retryAfterSeconds), decision.retryAfterSeconds),
+  )
+  return true
 }
 
 function writeIdentityError(res: ServerResponse, error: unknown): void {

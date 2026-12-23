@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 
 import { UniqueConstraintError } from '../storage/errors.js'
 import { IdentityError, type AuthClient, type AuthResult, type IdentityService } from './accounts.js'
@@ -41,6 +41,7 @@ import { suggestUsername, usernameCandidate } from './username-suggest.js'
 const STATE_MAX_AGE_SECONDS = 10 * 60
 const PENDING_MAX_AGE_SECONDS = 15 * 60
 const OAUTH_FAILED = '/login?oauth=failed'
+const OAUTH_UNVERIFIED = '/login?oauth=unverified'
 const USERNAME_PATH = '/signup/username'
 
 export type OAuthStartResult = {
@@ -101,7 +102,6 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
 
       const secure = client?.secure === true
       const state = randomOAuthToken()
-      const nonce = randomOAuthToken()
       const pkce = createPkcePair()
       const createdAt = new Date(now()).toISOString()
       const expiresAt = new Date(now() + STATE_MAX_AGE_SECONDS * 1000).toISOString()
@@ -110,7 +110,9 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
         stateHash: tokenHash(state),
         provider,
         codeVerifier: pkce.verifier,
-        nonce,
+        // The callback reads the profile from the provider userinfo/Graph
+        // endpoints and does not verify an id_token, so a nonce is unused.
+        nonce: '',
         nextPath: safeNextPath(next),
         expiresAt,
         createdAt,
@@ -118,7 +120,6 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
       return {
         location: authorizationUrl(deps.config, provider, secrets, {
           state,
-          nonce,
           challenge: pkce.challenge,
         }),
         cookies: [serializeCookie(OAUTH_STATE_COOKIE, state, STATE_MAX_AGE_SECONDS, secure)],
@@ -137,7 +138,7 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
       const code = query.get('code')
       const state = query.get('state')
       const cookieState = readCookie(cookieHeader, OAUTH_STATE_COOKIE)
-      if (!code || !state || !cookieState || state !== cookieState) return fail
+      if (!code || !state || !cookieState || !sameOAuthState(state, cookieState)) return fail
 
       const stored = deps.states.take(tokenHash(state))
       if (!stored || stored.provider !== provider) return fail
@@ -197,8 +198,8 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
         }
       }
 
-      const emailOwner = deps.accounts.findByEmailKey(row.emailKey)
-      if (emailOwner) {
+      const claimEmail = row.emailVerified === true
+      if (claimEmail && deps.accounts.findByEmailKey(row.emailKey)) {
         throw new IdentityError(409, 'invalid', {}, 'Could not create that account. Try logging in.')
       }
 
@@ -208,7 +209,8 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
         username: parsed.value.username,
         usernameKey: parsed.value.usernameKey,
         email: row.email,
-        emailKey: row.emailKey,
+        emailKey: claimEmail ? row.emailKey : null,
+        emailVerified: claimEmail,
         passwordHash,
         createdAt: new Date(now()).toISOString(),
       }
@@ -216,7 +218,7 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
       try {
         deps.accounts.transaction(() => {
           if (deps.accounts.findByUsernameKey(parsed.value.usernameKey)) throw usernameTakenError()
-          if (deps.accounts.findByEmailKey(row.emailKey)) {
+          if (claimEmail && deps.accounts.findByEmailKey(row.emailKey)) {
             throw new IdentityError(409, 'invalid', {}, 'Could not create that account. Try logging in.')
           }
           deps.accounts.insert(student)
@@ -265,7 +267,11 @@ async function finishProfile(
 
   const existing = deps.accounts.findByEmailKey(email.key)
   if (existing) {
-    if (!profile.emailVerified) return fail
+    // Auto-link only when both sides have a verified email. An unverified
+    // local (or social) account must sign in with its own credentials first.
+    if (!existing.emailVerified || !profile.emailVerified) {
+      return existing.emailVerified ? fail : unverifiedRedirect(deps.config, secure)
+    }
     const already = deps.identities.findByAccountProvider(existing.id, provider)
     if (already) return fail
     try {
@@ -342,9 +348,23 @@ function secretsFor(config: OAuthRuntimeConfig, provider: OAuthProviderName) {
   return provider === 'google' ? config.google : config.facebook
 }
 
+function sameOAuthState(state: string, cookieState: string): boolean {
+  const left = Buffer.from(state)
+  const right = Buffer.from(cookieState)
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
+}
+
 function failRedirect(config: OAuthRuntimeConfig, secure: boolean): OAuthCallbackResult {
   return {
     location: oauthPublicUrl(config, OAUTH_FAILED),
+    cookies: [clearCookie(OAUTH_STATE_COOKIE, secure), clearCookie(OAUTH_PENDING_COOKIE, secure)],
+  }
+}
+
+function unverifiedRedirect(config: OAuthRuntimeConfig, secure: boolean): OAuthCallbackResult {
+  return {
+    location: oauthPublicUrl(config, OAUTH_UNVERIFIED),
     cookies: [clearCookie(OAUTH_STATE_COOKIE, secure), clearCookie(OAUTH_PENDING_COOKIE, secure)],
   }
 }
