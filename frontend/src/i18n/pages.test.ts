@@ -108,6 +108,18 @@ describe('key pages in English and German', () => {
     expect(german).toContain('Ein unbestätigtes Konto verwendet diese E-Mail bereits. Melde dich mit Benutzername und Passwort an.')
   })
 
+  it('offers Continue as Guest on the home, login, and sign-up pages', () => {
+    resetLanguageForTests('en')
+    expect(wrap(createElement(IntroPage), '/')).toContain('Continue as Guest')
+    expect(wrap(createElement(LoginPage), '/login')).toContain('Continue as Guest')
+    expect(wrap(createElement(SignupPage), '/signup')).toContain('Continue as Guest')
+
+    resetLanguageForTests('de')
+    expect(wrap(createElement(IntroPage), '/')).toContain('Als Gast fortfahren')
+    expect(wrap(createElement(LoginPage), '/login')).toContain('Als Gast fortfahren')
+    expect(wrap(createElement(SignupPage), '/signup')).toContain('Als Gast fortfahren')
+  })
+
   it('lists Study and Flashcards on the dashboard in both languages', () => {
     resetLanguageForTests('en')
     const english = wrap(createElement(DashboardPage), '/dashboard')

@@ -64,6 +64,7 @@ export default function ReflectionPage() {
 
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<'student' | 'guest' | 'offline'>('guest')
+  const [guestAccount, setGuestAccount] = useState(false)
   const [summary, setSummary] = useState<WeekSummary | null>(null)
   const [form, setForm] = useState<FormFields>({ wentWell: '', wasHard: '', tryNext: '', focusTaskIds: [] })
   const userIdRef = useRef<string | null>(null)
@@ -99,6 +100,7 @@ export default function ReflectionPage() {
       if (!active || token !== generation.current) return
       const nextMode = presence.mode
       userIdRef.current = presence.userId
+      setGuestAccount(presence.mode === 'student' && presence.guest === true)
       const viewer: Viewer = viewerFor(presence)
       const notesReason = nextMode === 'guest' ? 'guest' : 'unavailable'
       const local = buildLocal(weekStart, timeZone, notesReason, focus, viewer)
@@ -247,7 +249,13 @@ export default function ReflectionPage() {
   }
 
   const tasks = taskChoices(summary, form.focusTaskIds)
-  const storageLabel = mode === 'student' ? t('reflection.accountStorage') : mode === 'offline' ? t('reflection.offlineStorage') : t('reflection.guestStorage')
+  const storageLabel = guestAccount
+    ? t('auth.guestNotice')
+    : mode === 'student'
+      ? t('reflection.accountStorage')
+      : mode === 'offline'
+        ? t('reflection.offlineStorage')
+        : t('reflection.guestStorage')
   const signIn = `/login${returnQuery(`/reflection?week=${weekStart}`)}`
 
   return (

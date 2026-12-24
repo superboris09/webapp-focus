@@ -71,6 +71,8 @@ The SQLite adapter turns on `PRAGMA foreign_keys`, sets `PRAGMA journal_mode = W
 
 A new student can create an account with a username, email, and password, or continue with Google or Facebook when those providers are configured. A returning student logs in with the username chosen at sign-up, or with Google or Facebook.
 
+A visitor can also choose **Continue as Guest**. That creates an ephemeral account (`POST /api/auth/guest`) with a session-only cookie. Guest data is deleted when the visitor exits guest mode, when a new tab finds a leftover guest cookie without the matching tab marker, and when idle or expired guest cleanup runs. Guest accounts cannot sign in with a password or OAuth.
+
 Social login uses the authorization-code flow on the server. The browser never stores a Google or Facebook token. After the provider returns, the app sets the same httpOnly session cookie as password login. A first-time social user must pick a username before the account is created.
 
 A social identity is stored in `social_identities`, keyed by provider and provider user id. The app links a Google identity to an existing account only when Google reports the email as verified. Facebook does not report that flag on the endpoint this app uses, so a Facebook email is never used to merge into an existing account.
@@ -92,6 +94,7 @@ Guessing a password, or creating a lot of accounts from one place, is slowed dow
 | Wrong password for one username, from every address together | 30 every 15 minutes |
 | Wrong password from one address, any username | 50 every 15 minutes |
 | Sign-up attempts from one address | 20 every hour |
+| Guest session creation from one address | 20 every hour |
 
 A correct password clears the count for that email and that address. The wider counts stay, so one success does not erase a burst of other wrong tries.
 
@@ -115,6 +118,7 @@ Current files:
 - `0002_focus_sessions.sql` — `focus_sessions`
 - `0003_notes.sql` — `notes` metadata, ready for the notes module to use
 - `0015_social_identities.sql` — `social_identities`, `oauth_states`, and `oauth_pending`
+- `0018_guest_accounts.sql` — `is_guest`, `last_active_at`, and `expires_at` on `accounts`
 
 `0003_notes.sql` does not add a notes repository. The table matches the notes document shape: text ids, `student_id` referencing `accounts`, nullable `topic_id` with no topics table yet, integer `0`/`1` for `thumb_available` and `preview_pdf_available`, and ISO-8601 `created_at`, `updated_at`, and nullable `deleted_at`.
 

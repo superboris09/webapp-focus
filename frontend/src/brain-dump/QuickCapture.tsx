@@ -18,6 +18,7 @@ export default function QuickCapture() {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [mode, setMode] = useState<Mode | null>(null)
+  const [guestAccount, setGuestAccount] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const openRef = useRef(false)
@@ -69,6 +70,7 @@ export default function QuickCapture() {
       userIdRef.current = presence.userId
       ownerRef.current = ownerForSave(presence.mode, presence.userId)
       setMode(presence.mode)
+      setGuestAccount(presence.mode === 'student' && presence.guest === true)
       const draft = readDraft(sessionStorage, ownerRef.current)
       textRef.current = draft
       setText(draft)
@@ -181,7 +183,7 @@ export default function QuickCapture() {
       >
         <h2 id={titleId}>{t('brainDump.catchTitle')}</h2>
         <p id={hintId}>{t('brainDump.catchLead')}</p>
-        {mode ? <p>{storageLabel(mode)}</p> : <p>{t('brainDump.checkingSave')}</p>}
+        {mode ? <p>{storageLabel(mode, guestAccount)}</p> : <p>{t('brainDump.checkingSave')}</p>}
         <form
           onSubmit={(event: FormEvent<HTMLFormElement>) => {
             event.preventDefault()

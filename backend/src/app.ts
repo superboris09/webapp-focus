@@ -69,7 +69,10 @@ export function createApp(
     ? createAuthRateLimiter(db, { now: options.now })
     : createAuthRateLimiter(db)
   const accounts = new SqliteAccountRepository(db)
-  const identity = createIdentity(accounts, new SqliteSessionRepository(db), rateLimits)
+  const identity = createIdentity(accounts, new SqliteSessionRepository(db), rateLimits, {
+    ...(options?.now ? { now: options.now } : {}),
+    removeGuestFiles: (studentId) => notes.removeStudentFiles(studentId),
+  })
   const oauthConfig = options?.oauth ?? readOAuthConfig()
   return {
     identity: {
@@ -78,6 +81,9 @@ export function createApp(
       ...identity,
     },
     rateLimits,
+    purgeExpiredGuests() {
+      return identity.purgeExpiredGuests()
+    },
     oauth: createOAuth({
       config: oauthConfig,
       identity,

@@ -57,4 +57,13 @@ export const auth: WidenMessages<typeof EnAuth> = {
   continueGoogle: 'Weiter mit Google',
   continueFacebook: 'Weiter mit Facebook',
   orPassword: 'oder Benutzername und Passwort verwenden',
+  continueAsGuest: 'Als Gast fortfahren',
+  guestStarting: 'Gastsitzung wird gestartet …',
+  guestUnavailable: 'Der Gastmodus ist gerade nicht verfügbar. Du wurdest nicht angemeldet.',
+  guestNotice: 'Gastmodus: Diese Daten werden gelöscht, wenn du die App schließt.',
+  guestBadge: 'Gast',
+  guestSignUp: 'Registrieren',
+  exitGuest: 'Gastmodus beenden',
+  exitGuestFailed: 'Gastmodus konnte nicht beendet werden. Deine Gastdaten sind noch da.',
+  guestNoticeLabel: 'Gastsitzung',
 }

@@ -8,6 +8,10 @@ export type AccountRecord = {
   emailVerified: boolean
   passwordHash: string
   createdAt: string
+  /** True for an ephemeral guest. Guests cannot sign in with a password or OAuth. */
+  isGuest: boolean
+  lastActiveAt: string | null
+  expiresAt: string | null
 }
 
 export type SessionRecord = {
@@ -23,6 +27,10 @@ export interface AccountRepository {
   findById(id: string): AccountRecord | null
   findByEmailKey(emailKey: string): AccountRecord | null
   findByUsernameKey(usernameKey: string): AccountRecord | null
+  findGuests(): AccountRecord[]
+  /** Deletes the row only when it is a guest. Real accounts are left untouched. */
+  deleteIfGuest(id: string): boolean
+  touchGuest(id: string, lastActiveAt: string): void
 }
 
 export interface SessionRepository {

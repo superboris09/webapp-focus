@@ -197,6 +197,61 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.guest-entry {
+  display: grid;
+  gap: 0.55rem;
+  width: min(100%, 22rem);
+  margin-top: 0.35rem;
+}
+
+.guest-entry-button {
+  width: 100%;
+}
+
+.opening .guest-entry {
+  margin-top: 1rem;
+}
+
+.guest-notice {
+  position: relative;
+  z-index: 9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  padding: 0.45rem 1.25rem 0.5rem 1.5rem;
+  background: var(--moss-wash);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.guest-notice p {
+  margin: 0;
+  flex: 1 1 12rem;
+  color: var(--ink-soft);
+}
+
+.guest-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--moss);
+  border-radius: 999px;
+  color: var(--moss);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.guest-notice .button {
+  min-height: 2.2rem;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.92rem;
+}
+
 .header-nav .button:disabled {
   cursor: not-allowed;
   opacity: 0.72;
@@ -939,6 +994,10 @@ html.timer-night .day-hard .day-minutes {
   .header-nav {
     flex: 1 1 14rem;
     gap: 0.45rem 0.7rem;
+  }
+
+  .guest-notice {
+    padding: 0.45rem 0.9rem 0.55rem 1.1rem;
   }
 
   .pin-sticky {

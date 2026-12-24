@@ -183,7 +183,8 @@ export function isMood(value: unknown): value is Mood {
   return value === 'calm' || value === 'steady' || value === 'restless' || value === 'tired' || value === 'unsure'
 }
 
-export function storageLabel(mode: Mode): string {
+export function storageLabel(mode: Mode, guest = false): string {
+  if (guest) return t('auth.guestNotice')
   if (mode === 'student') return t('checkIn.accountStorage')
   if (mode === 'offline') return t('checkIn.offlineStorage')
   return t('checkIn.guestStorage')

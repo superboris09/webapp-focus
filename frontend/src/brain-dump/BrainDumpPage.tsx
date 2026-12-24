@@ -40,6 +40,7 @@ export default function BrainDumpPage() {
   const { t } = useI18n()
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<Mode>('guest')
+  const [guestAccount, setGuestAccount] = useState(false)
   const [items, setItems] = useState<BrainItem[]>([])
   const [bucket, setBucket] = useState<Bucket>('inbox')
   const [field, setField] = useState('')
@@ -83,6 +84,7 @@ export default function BrainDumpPage() {
       const presence = await readPresence(localStorage)
       if (!active) return
       userIdRef.current = presence.userId
+      setGuestAccount(presence.mode === 'student' && presence.guest === true)
       const nextMode = presence.mode
       ownerRef.current = ownerForSave(nextMode, presence.userId)
       setField(readDraft(sessionStorage, ownerRef.current))
@@ -477,7 +479,7 @@ export default function BrainDumpPage() {
         <h1>{t('brainDump.title')}</h1>
         <p className="brain-dump-lead">{t('brainDump.lead')}</p>
         {mode === 'student' ? (
-          <p className="brain-dump-note">{storageLabel(mode)}</p>
+          <p className="brain-dump-note">{storageLabel(mode, guestAccount)}</p>
         ) : (
           <p className="brain-dump-note">
             {storageLabel(mode)} <Link to={signIn}>{t('brainDump.signIn')}</Link>{t('brainDump.signInKeep')}

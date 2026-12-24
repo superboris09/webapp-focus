@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
 import { applyHeaderSession, completeLogout } from '../device'
 import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
+import { SESSION_CHANGED_EVENT, ensureGuestSessionReady } from '../identity/guestSession'
 import { useI18n } from '../i18n'
 import { useTheme } from '../public/useTheme'
 
@@ -26,13 +27,18 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
 
   useEffect(() => {
     let active = true
-    readAccountSession().then((session) => {
-      if (active) setStudent(applyHeaderSession(localStorage, session))
-    })
+    const refresh = () => {
+      void ensureGuestSessionReady().then(() => readAccountSession()).then((session) => {
+        if (active) setStudent(applyHeaderSession(localStorage, session))
+      })
+    }
+    refresh()
+    window.addEventListener(SESSION_CHANGED_EVENT, refresh)
     return () => {
       active = false
+      window.removeEventListener(SESSION_CHANGED_EVENT, refresh)
     }
-  }, [])
+  }, [pathname])
 
   const onLogout = async () => {
     if (loggingOut.current) return
@@ -121,7 +127,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
           {t('nav.dashboard')}
         </Link>
-        {student ? (
+        {student && student.isGuest !== true ? (
           <>
             {student.username ? (
               <span className="header-student">
@@ -138,7 +144,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
               </span>
             )}
           </>
-        ) : (
+        ) : student?.isGuest === true ? null : (
           <>
             <NavLink className="text-link" to="/login">
               {t('nav.logIn')}

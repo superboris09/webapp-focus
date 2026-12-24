@@ -7,6 +7,7 @@ export const home: WidenMessages<typeof EnHome> = {
   lede: 'Markiere die Fächer, die du lernen musst. Eine Woche wird um die Fächer gelegt, die dir schwerfallen. Sie wird erst geplant, wenn du sie annimmst.',
   openingLead: 'Der Timer ist ohne Konto nutzbar.',
   guest: 'Ohne Konto fortfahren',
+  continueAsGuest: 'Als Gast fortfahren',
   createAccount: 'ein Konto erstellen',
   logIn: 'anmelden',
   openingNoteAfterGuest: ', ',

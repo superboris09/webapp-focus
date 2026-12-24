@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import ContinueAsGuest from '../identity/ContinueAsGuest'
 import FeatureGuide from './FeatureGuide'
 import IntroEffectsBoundary from './IntroEffectsBoundary'
 import PinnedWeek from './PinnedWeek'
@@ -98,6 +99,7 @@ export default function IntroPage() {
             <Link to="/login">{t('home.logIn')}</Link>
             {t('home.openingNoteEnd')}
           </p>
+          <ContinueAsGuest />
         </section>
 
         <PinnedWeek />

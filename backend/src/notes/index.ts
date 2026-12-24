@@ -18,6 +18,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { handleNotesRequest, handlePublicShare, type SendBytes, type SendJson } from './http.js'
 import type { NoteRepository } from './repository.js'
 import { openNotesService } from './service.js'
+import { removeStudentDir } from './storage.js'
 
 export const NOTES_ROOT = process.env.NOTES_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '../../data/notes')
 
@@ -29,6 +30,9 @@ export function createNotes(repository: NoteRepository, rootDir = NOTES_ROOT) {
     uploadDocuments: service.upload,
     getDocument: service.getDocument,
     deleteDocument: service.deleteDocument,
+    removeStudentFiles(studentId: string) {
+      return removeStudentDir(rootDir, studentId)
+    },
     prepare: service.prepare,
     whenIdle: service.whenIdle,
     handleRequest(

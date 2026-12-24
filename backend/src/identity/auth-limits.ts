@@ -24,6 +24,8 @@ export type AuthLimitSettings = {
    * Caps oauth_states growth, username probes on complete, and scrypt work.
    */
   oauthIp: AuthLimitRule
+  /** Guest session creation from one address. Same window as sign-up. */
+  guestIp: AuthLimitRule
   /** Most rows kept in `auth_rate_limits`. Expired rows are removed first. */
   maxBuckets: number
 }
@@ -34,6 +36,7 @@ export const AUTH_LIMITS: AuthLimitSettings = {
   loginIp: { limit: 50, windowMs: 15 * 60 * 1000 },
   signupIp: { limit: 20, windowMs: 60 * 60 * 1000 },
   oauthIp: { limit: 40, windowMs: 15 * 60 * 1000 },
+  guestIp: { limit: 20, windowMs: 60 * 60 * 1000 },
   maxBuckets: 10_000,
 }
 

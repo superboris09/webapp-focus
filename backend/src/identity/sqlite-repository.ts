@@ -12,8 +12,9 @@ export class SqliteAccountRepository implements AccountRepository {
   insert(account: AccountRecord): void {
     this.db.run(
       `INSERT INTO accounts (
-         id, username, username_key, email, email_key, email_verified, password_hash, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         id, username, username_key, email, email_key, email_verified, password_hash, created_at,
+         is_guest, last_active_at, expires_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         account.id,
         account.username,
@@ -23,6 +24,9 @@ export class SqliteAccountRepository implements AccountRepository {
         account.emailVerified ? 1 : 0,
         account.passwordHash,
         account.createdAt,
+        account.isGuest ? 1 : 0,
+        account.lastActiveAt,
+        account.expiresAt,
       ],
     )
   }
@@ -37,6 +41,24 @@ export class SqliteAccountRepository implements AccountRepository {
 
   findByUsernameKey(usernameKey: string): AccountRecord | null {
     return mapAccount(this.db.get(`${SELECT_ACCOUNT} WHERE username_key = ?`, [usernameKey]))
+  }
+
+  findGuests(): AccountRecord[] {
+    return this.db
+      .all(`${SELECT_ACCOUNT} WHERE is_guest = 1 ORDER BY created_at ASC, id ASC`)
+      .map((row) => mapAccount(row))
+      .filter((account): account is AccountRecord => account !== null)
+  }
+
+  deleteIfGuest(id: string): boolean {
+    const existing = this.findById(id)
+    if (!existing?.isGuest) return false
+    this.db.run('DELETE FROM accounts WHERE id = ? AND is_guest = 1', [id])
+    return this.findById(id) === null
+  }
+
+  touchGuest(id: string, lastActiveAt: string): void {
+    this.db.run('UPDATE accounts SET last_active_at = ? WHERE id = ? AND is_guest = 1', [lastActiveAt, id])
   }
 }
 
@@ -77,7 +99,8 @@ export class SqliteSessionRepository implements SessionRepository {
 }
 
 const SELECT_ACCOUNT = `
-  SELECT id, username, username_key, email, email_key, email_verified, password_hash, created_at
+  SELECT id, username, username_key, email, email_key, email_verified, password_hash, created_at,
+         is_guest, last_active_at, expires_at
   FROM accounts
 `
 
@@ -92,5 +115,8 @@ function mapAccount(row: SqlRow | undefined): AccountRecord | null {
     emailVerified: requiredInteger(row, 'email_verified') === 1,
     passwordHash: requiredText(row, 'password_hash'),
     createdAt: requiredText(row, 'created_at'),
+    isGuest: requiredInteger(row, 'is_guest') === 1,
+    lastActiveAt: optionalText(row, 'last_active_at'),
+    expiresAt: optionalText(row, 'expires_at'),
   }
 }

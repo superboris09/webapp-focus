@@ -53,4 +53,13 @@ export const auth = {
   continueGoogle: 'Continue with Google',
   continueFacebook: 'Continue with Facebook',
   orPassword: 'or use a username and password',
+  continueAsGuest: 'Continue as Guest',
+  guestStarting: 'Starting a guest session…',
+  guestUnavailable: 'Guest mode is not available right now. You were not signed in.',
+  guestNotice: 'Guest mode: this data is deleted when you close the app.',
+  guestBadge: 'Guest',
+  guestSignUp: 'Sign up',
+  exitGuest: 'Exit guest',
+  exitGuestFailed: 'Could not exit guest mode. Your guest data is still here.',
+  guestNoticeLabel: 'Guest session',
 } as const

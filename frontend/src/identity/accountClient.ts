@@ -18,6 +18,7 @@ export type Student = {
   id: string
   username: string
   email: string
+  isGuest?: boolean
 }
 
 export const INVALID_MESSAGE = 'Check the highlighted fields.'
@@ -201,6 +202,27 @@ export function oauthStartPath(provider: 'google' | 'facebook', next: string | n
   return `/api/auth/${provider}/start${query}`
 }
 
+export const GUEST_UNAVAILABLE = 'Guest mode is not available right now. You were not signed in.'
+
+export async function requestGuest(): Promise<AccountResult> {
+  return postAccount('/api/auth/guest', {}, { unavailable: GUEST_UNAVAILABLE, rejected: GUEST_UNAVAILABLE })
+}
+
+export async function requestEndGuest(): Promise<{ server: boolean }> {
+  try {
+    const response = await fetch('/api/auth/guest/end', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+    return { server: response.ok || response.status === 401 }
+  } catch {
+    return { server: false }
+  }
+}
+
 export async function requestLogout(): Promise<{ server: boolean }> {
   try {
     const response = await fetch('/api/logout', {
@@ -289,7 +311,12 @@ async function readStudent(response: Response): Promise<Student | null> {
   if (typeof record.id !== 'string' || record.id.length === 0) return null
   if (typeof record.username !== 'string' || record.username.length === 0) return null
   if (typeof record.email !== 'string' || record.email.length === 0) return null
-  return { id: record.id, username: record.username, email: record.email }
+  return {
+    id: record.id,
+    username: record.username,
+    email: record.email,
+    isGuest: record.isGuest === true,
+  }
 }
 
 async function readFailure(response: Response): Promise<{ errors: Record<string, string>; message: string }> {
