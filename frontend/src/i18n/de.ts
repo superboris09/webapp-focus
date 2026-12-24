@@ -14,6 +14,7 @@ import { notes } from './de/notes'
 import { performance } from './de/performance'
 import { reflection } from './de/reflection'
 import { study } from './de/study'
+import { terms } from './de/terms'
 import { timer } from './de/timer'
 import { timetable } from './de/timetable'
 import { transition } from './de/transition'
@@ -24,6 +25,7 @@ export const de: WidenMessages<typeof en> = {
   errors,
   auth,
   home,
+  terms,
   dashboard,
   timer,
   transition,

@@ -12,6 +12,7 @@ import { notes } from './en/notes'
 import { performance } from './en/performance'
 import { reflection } from './en/reflection'
 import { study } from './en/study'
+import { terms } from './en/terms'
 import { timer } from './en/timer'
 import { timetable } from './en/timetable'
 import { transition } from './en/transition'
@@ -22,6 +23,7 @@ export const en = {
   errors,
   auth,
   home,
+  terms,
   dashboard,
   timer,
   transition,
