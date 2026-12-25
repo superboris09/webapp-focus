@@ -213,6 +213,9 @@ export function createOAuth(deps: OAuthServiceDeps): OAuthService {
         emailVerified: claimEmail,
         passwordHash,
         createdAt: new Date(now()).toISOString(),
+        isGuest: false,
+        lastActiveAt: null,
+        expiresAt: null,
       }
 
       try {

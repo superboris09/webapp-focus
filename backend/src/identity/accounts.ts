@@ -8,9 +8,11 @@ import {
   clearCookie,
   readCookie,
   serializeCookie,
+  serializeSessionCookie,
   tokenHash,
 } from './cookies.js'
 import { INVALID_MESSAGE, parseLogin, parseSignup, type SignupInput } from './fields.js'
+import { GUEST_IDLE_MS, GUEST_TOUCH_MS, GUEST_TTL_MS, GUEST_USERNAME_PREFIX } from './guest.js'
 import { hashPassword, verifyPassword } from './passwords.js'
 import type { AccountRecord, AccountRepository, SessionRepository } from './repository.js'
 
@@ -22,6 +24,7 @@ export type StudentView = {
   id: string
   username: string
   email: string
+  isGuest: boolean
 }
 
 export type AuthResult = {
@@ -60,6 +63,11 @@ export function malformedAccountRequest(): IdentityError {
 
 const dummyPasswordHash = hashPassword('not-a-student-password')
 
+export type IdentityOptions = {
+  now?: () => number
+  removeGuestFiles?: (studentId: string) => Promise<void>
+}
+
 export type IdentityService = {
   signup(body: unknown, cookieHeader?: string, client?: AuthClient): Promise<AuthResult>
   login(body: unknown, cookieHeader?: string, client?: AuthClient): Promise<AuthResult>
@@ -69,6 +77,10 @@ export type IdentityService = {
   clearSessionCookie(secure?: boolean): string
   malformedAccountRequest(): IdentityError
   issueSession(accountId: string, cookieHeader: string | undefined, secure?: boolean): AuthResult
+  startGuest(cookieHeader: string | undefined, client?: AuthClient): Promise<AuthResult>
+  endGuest(cookieHeader: string | undefined): Promise<boolean>
+  purgeExpiredGuests(): Promise<number>
+  purgeGuestAccount(accountId: string): Promise<boolean>
 }
 
 /**
@@ -79,29 +91,44 @@ export function createIdentity(
   accounts: AccountRepository,
   sessions: SessionRepository,
   limits: AuthRateLimiter = unlimitedAuthRateLimiter,
+  options: IdentityOptions = {},
 ): IdentityService {
+  const now = options.now ?? Date.now
+  const removeGuestFiles = options.removeGuestFiles ?? (async () => undefined)
   return {
     signup(body, cookieHeader, client) {
       return signup(accounts, sessions, limits, body, cookieHeader, client)
     },
     login(body, cookieHeader, client) {
-      return login(accounts, sessions, limits, body, cookieHeader, client)
+      return login(accounts, sessions, limits, body, cookieHeader, client, now)
     },
     logout(cookieHeader) {
       logout(sessions, cookieHeader)
     },
     currentStudent(cookieHeader) {
-      return currentStudent(accounts, sessions, cookieHeader)
+      return currentStudent(accounts, sessions, cookieHeader, now)
     },
     requireStudent(cookieHeader) {
-      return requireStudent(accounts, sessions, cookieHeader)
+      return requireStudent(accounts, sessions, cookieHeader, now)
     },
     clearSessionCookie(secure) {
       return clearSessionCookie(secure === true)
     },
     malformedAccountRequest,
     issueSession(accountId, cookieHeader, secure) {
-      return issueSession(accounts, sessions, accountId, cookieHeader, secure === true)
+      return issueSession(accounts, sessions, accountId, cookieHeader, secure === true, now)
+    },
+    startGuest(cookieHeader, client) {
+      return startGuest(accounts, sessions, limits, cookieHeader, client, now, removeGuestFiles)
+    },
+    endGuest(cookieHeader) {
+      return endGuest(accounts, sessions, cookieHeader, removeGuestFiles)
+    },
+    purgeExpiredGuests() {
+      return purgeExpiredGuests(accounts, now, removeGuestFiles)
+    },
+    purgeGuestAccount(accountId) {
+      return purgeGuestAccount(accounts, accountId, removeGuestFiles)
     },
   }
 }
@@ -149,6 +176,9 @@ async function signup(
       emailVerified: false,
       passwordHash,
       createdAt: new Date().toISOString(),
+      isGuest: false,
+      lastActiveAt: null,
+      expiresAt: null,
     }
     try {
       accounts.insert(student)
@@ -161,7 +191,10 @@ async function signup(
       }
       throw error
     }
-    return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader, secure) }
+    return {
+      student: toView(student),
+      setCookie: openSession(sessions, student.id, cookieHeader, secure, Date.now, false),
+    }
   })
 }
 
@@ -172,6 +205,7 @@ async function login(
   body: unknown,
   cookieHeader?: string,
   client?: AuthClient,
+  now: () => number = Date.now,
 ): Promise<AuthResult> {
   const parsed = parseLogin(body)
   if (!parsed.ok) throw new IdentityError(400, 'invalid', parsed.errors, INVALID_MESSAGE)
@@ -182,14 +216,17 @@ async function login(
   if (decision.limited) throw tooManyAttempts(decision.retryAfterSeconds)
 
   const student = accounts.findByUsernameKey(parsed.value.usernameKey)
-  const hash = student?.passwordHash ?? (await dummyPasswordHash)
+  const hash = student && !student.isGuest ? student.passwordHash : await dummyPasswordHash
   const matches = await verifyPassword(parsed.value.password, hash)
-  if (!student || !matches) {
+  if (!student || student.isGuest || !matches) {
     throw new IdentityError(401, 'invalid', {}, LOGIN_FAILED)
   }
 
   limits.recordLoginSuccess(parsed.value.usernameKey, ip)
-  return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader, client?.secure === true) }
+  return {
+    student: toView(student),
+    setCookie: openSession(sessions, student.id, cookieHeader, client?.secure === true, now, false),
+  }
 }
 
 function tooManyAttempts(retryAfterSeconds: number): IdentityError {
@@ -211,13 +248,14 @@ function currentStudent(
   accounts: AccountRepository,
   sessions: SessionRepository,
   cookieHeader: string | undefined,
+  now: () => number = Date.now,
 ): StudentView | null {
   const token = readSessionToken(cookieHeader)
   if (!token) return null
   const key = tokenKey(token)
   const session = sessions.findByTokenHash(key)
   if (!session) return null
-  if (Date.parse(session.expiresAt) <= Date.now()) {
+  if (Date.parse(session.expiresAt) <= now()) {
     sessions.deleteByTokenHash(key)
     return null
   }
@@ -226,6 +264,11 @@ function currentStudent(
     sessions.deleteByTokenHash(key)
     return null
   }
+  if (student.isGuest && guestExpired(student, now())) {
+    sessions.deleteByTokenHash(key)
+    return null
+  }
+  if (student.isGuest) touchGuestIfNeeded(accounts, student, now())
   return toView(student)
 }
 
@@ -233,8 +276,9 @@ function requireStudent(
   accounts: AccountRepository,
   sessions: SessionRepository,
   cookieHeader: string | undefined,
+  now: () => number = Date.now,
 ): StudentView {
-  const student = currentStudent(accounts, sessions, cookieHeader)
+  const student = currentStudent(accounts, sessions, cookieHeader, now)
   if (!student) throw new IdentityError(401, 'unauthenticated', {}, SIGN_IN)
   return student
 }
@@ -245,10 +289,14 @@ function issueSession(
   accountId: string,
   cookieHeader: string | undefined,
   secure: boolean,
+  now: () => number = Date.now,
 ): AuthResult {
   const student = accounts.findById(accountId)
-  if (!student) throw new IdentityError(401, 'unauthenticated', {}, SIGN_IN)
-  return { student: toView(student), setCookie: openSession(sessions, student.id, cookieHeader, secure) }
+  if (!student || student.isGuest) throw new IdentityError(401, 'unauthenticated', {}, SIGN_IN)
+  return {
+    student: toView(student),
+    setCookie: openSession(sessions, student.id, cookieHeader, secure, now, false),
+  }
 }
 
 function clearSessionCookie(secure: boolean): string {
@@ -275,6 +323,7 @@ function decoySignup(
     id: randomUUID(),
     username: input.username,
     email: input.email,
+    isGuest: false,
   }
   if (currentStudent(accounts, sessions, cookieHeader)) return { student }
   return { student, setCookie: serializeCookie(SESSION_COOKIE, randomBytes(32).toString('base64url'), SESSION_MAX_AGE_SECONDS, secure) }
@@ -285,21 +334,28 @@ function openSession(
   studentId: string,
   cookieHeader: string | undefined,
   secure: boolean,
+  now: () => number,
+  guest: boolean,
+  guestExpiresAt?: string,
 ): string {
   const previous = readCookie(cookieHeader, SESSION_COOKIE)
   const token = randomBytes(32).toString('base64url')
-  const now = new Date()
-  const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_SECONDS * 1000).toISOString()
+  const created = new Date(now())
+  const expiresAt = guest
+    ? (guestExpiresAt ?? new Date(created.getTime() + GUEST_TTL_MS).toISOString())
+    : new Date(created.getTime() + SESSION_MAX_AGE_SECONDS * 1000).toISOString()
   sessions.transaction(() => {
     if (previous) sessions.deleteByTokenHash(tokenKey(previous))
     sessions.insert({
       tokenHash: tokenHash(token),
       accountId: studentId,
       expiresAt,
-      createdAt: now.toISOString(),
+      createdAt: created.toISOString(),
     })
   })
-  return serializeCookie(SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS, secure)
+  return guest
+    ? serializeSessionCookie(SESSION_COOKIE, token, secure)
+    : serializeCookie(SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS, secure)
 }
 
 function conflictFromUnique(accounts: AccountRepository, input: SignupInput): IdentityError {
@@ -320,5 +376,122 @@ function toView(student: AccountRecord): StudentView {
     id: student.id,
     username: student.username,
     email: student.email,
+    isGuest: student.isGuest,
   }
+}
+
+async function startGuest(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  limits: AuthRateLimiter,
+  cookieHeader: string | undefined,
+  client: AuthClient | undefined,
+  now: () => number,
+  removeGuestFiles: (studentId: string) => Promise<void>,
+): Promise<AuthResult> {
+  const decision = limits.beginGuest(clientIp(client))
+  if (decision.limited) throw tooManyAttempts(decision.retryAfterSeconds)
+
+  await purgeExpiredGuests(accounts, now, removeGuestFiles)
+
+  const current = accountForCookie(accounts, sessions, cookieHeader)
+  if (current?.isGuest) {
+    await purgeGuestAccount(accounts, current.id, removeGuestFiles)
+  }
+
+  const createdAt = new Date(now()).toISOString()
+  const expiresAt = new Date(now() + GUEST_TTL_MS).toISOString()
+  const passwordHash = 'guest$disabled'
+  const id = randomUUID()
+  const username = uniqueGuestUsername(accounts)
+  const student: AccountRecord = {
+    id,
+    username,
+    usernameKey: username.toLowerCase(),
+    email: `${username}@guest.invalid`,
+    emailKey: null,
+    emailVerified: false,
+    passwordHash,
+    createdAt,
+    isGuest: true,
+    lastActiveAt: createdAt,
+    expiresAt,
+  }
+  accounts.insert(student)
+  return {
+    student: toView(student),
+    setCookie: openSession(sessions, student.id, cookieHeader, client?.secure === true, now, true, expiresAt),
+  }
+}
+
+async function endGuest(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  cookieHeader: string | undefined,
+  removeGuestFiles: (studentId: string) => Promise<void>,
+): Promise<boolean> {
+  const account = accountForCookie(accounts, sessions, cookieHeader)
+  if (!account?.isGuest) return false
+  const token = readSessionToken(cookieHeader)
+  if (token) sessions.deleteByTokenHash(tokenKey(token))
+  return purgeGuestAccount(accounts, account.id, removeGuestFiles)
+}
+
+async function purgeExpiredGuests(
+  accounts: AccountRepository,
+  now: () => number,
+  removeGuestFiles: (studentId: string) => Promise<void>,
+): Promise<number> {
+  const at = now()
+  let removed = 0
+  for (const guest of accounts.findGuests()) {
+    if (!guestExpired(guest, at)) continue
+    if (await purgeGuestAccount(accounts, guest.id, removeGuestFiles)) removed += 1
+  }
+  return removed
+}
+
+async function purgeGuestAccount(
+  accounts: AccountRepository,
+  accountId: string,
+  removeGuestFiles: (studentId: string) => Promise<void>,
+): Promise<boolean> {
+  const account = accounts.findById(accountId)
+  if (!account?.isGuest) return false
+  await removeGuestFiles(account.id)
+  return accounts.transaction(() => accounts.deleteIfGuest(account.id))
+}
+
+function accountForCookie(
+  accounts: AccountRepository,
+  sessions: SessionRepository,
+  cookieHeader: string | undefined,
+): AccountRecord | null {
+  const token = readSessionToken(cookieHeader)
+  if (!token) return null
+  const session = sessions.findByTokenHash(tokenKey(token))
+  if (!session) return null
+  return accounts.findById(session.accountId)
+}
+
+function guestExpired(account: AccountRecord, at: number): boolean {
+  if (!account.isGuest) return false
+  if (account.expiresAt && Date.parse(account.expiresAt) <= at) return true
+  const lastActive = Date.parse(account.lastActiveAt ?? account.createdAt)
+  if (!Number.isFinite(lastActive)) return true
+  return lastActive + GUEST_IDLE_MS <= at
+}
+
+function touchGuestIfNeeded(accounts: AccountRepository, account: AccountRecord, at: number): void {
+  const lastActive = Date.parse(account.lastActiveAt ?? account.createdAt)
+  if (Number.isFinite(lastActive) && at - lastActive < GUEST_TOUCH_MS) return
+  accounts.touchGuest(account.id, new Date(at).toISOString())
+}
+
+function uniqueGuestUsername(accounts: AccountRepository): string {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const username = `${GUEST_USERNAME_PREFIX}${randomBytes(10).toString('hex')}`
+    if (!accounts.findByUsernameKey(username)) return username
+  }
+  throw new Error('could not allocate a guest username')
 }

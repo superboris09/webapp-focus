@@ -40,6 +40,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
   const navigate = useNavigate()
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading')
   const [mode, setMode] = useState<Mode>('guest')
+  const [guestAccount, setGuestAccount] = useState(false)
   const [items, setItems] = useState<CheckIn[]>([])
   const [guestCount, setGuestCount] = useState(0)
   const [tasks, setTasks] = useState<OpenTask[]>([])
@@ -88,6 +89,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       const presence = await readPresence(localStorage)
       if (!active) return
       userIdRef.current = presence.userId
+      setGuestAccount(presence.mode === 'student' && presence.guest === true)
       const viewer = viewerFor(presence)
       const local = visibleCheckIns(localStorage, viewer)
       let resolved: Mode = presence.mode
@@ -357,7 +359,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
           {view === 'insights' ? t('checkIn.insightsLead') : t('checkIn.lead')}
         </p>
         {phase === 'loading' ? <p className="check-in-note">{t('checkIn.opening')}</p> : null}
-        {phase === 'ready' && mode === 'student' ? <p className="check-in-note">{storageLabel(mode)}</p> : null}
+        {phase === 'ready' && mode === 'student' ? <p className="check-in-note">{storageLabel(mode, guestAccount)}</p> : null}
         {phase === 'ready' && mode !== 'student' ? (
           <p className="check-in-note">
             {storageLabel(mode)} <Link to={signIn}>{t('checkIn.signIn')}</Link>{t('checkIn.signInKeep')}

@@ -115,6 +115,9 @@ describe('focus session history', () => {
           emailVerified: false,
           passwordHash: 'scrypt$unused$unused',
           createdAt: '2026-06-15T12:00:00.000Z',
+          isGuest: false,
+          lastActiveAt: null,
+          expiresAt: null,
         })
       }
       const store = createFocusSessions(new SqliteFocusSessionRepository(database))

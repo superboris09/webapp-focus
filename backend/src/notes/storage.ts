@@ -116,6 +116,30 @@ export async function readInside(directory: string, name: string): Promise<Buffe
   }
 }
 
+/** Removes every stored file for one student. Missing folders are ignored. */
+export async function removeStudentDir(root: string, studentId: string): Promise<void> {
+  const realRoot = await ensureRoot(root)
+  const student = assertUuid(studentId, 'student id')
+  const studentDir = join(realRoot, student)
+  assertInside(realRoot, studentDir)
+  let stat: Awaited<ReturnType<typeof lstat>>
+  try {
+    stat = await lstat(studentDir)
+  } catch {
+    return
+  }
+  if (!stat.isDirectory()) {
+    throw new PathSafetyError('refusing to remove a path that is not a real directory')
+  }
+  const realDir = await realpath(studentDir)
+  assertInside(realRoot, realDir)
+  const parts = relative(realRoot, realDir).split(sep)
+  if (parts.length !== 1 || parts[0] !== student) {
+    throw new PathSafetyError('refusing to remove an unexpected student path')
+  }
+  await rm(realDir, { recursive: true, force: true })
+}
+
 export async function removeDocumentDir(root: string, studentId: string, documentId: string): Promise<void> {
   const realRoot = await ensureRoot(root)
   const dir = documentDirectory(realRoot, studentId, documentId)

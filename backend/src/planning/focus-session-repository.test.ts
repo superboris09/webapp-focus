@@ -21,6 +21,9 @@ const account: AccountRecord = {
   emailVerified: false,
   passwordHash: 'scrypt$s$k',
   createdAt: '2026-06-01T00:00:00.000Z',
+  isGuest: false,
+  lastActiveAt: null,
+  expiresAt: null,
 }
 
 function row(overrides: Partial<FocusSessionRow> = {}): FocusSessionRow {

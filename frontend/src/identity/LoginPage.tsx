@@ -13,6 +13,7 @@ import {
   type AccountResult,
 } from './accountClient'
 import AccountSummary from './AccountSummary'
+import ContinueAsGuest from './ContinueAsGuest'
 import ProviderButtons from './ProviderButtons'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -104,6 +105,7 @@ export default function LoginPage() {
             </p>
           </form>
           <ProviderButtons next={params.get('next')} />
+          <ContinueAsGuest next="/dashboard" />
         </div>
       </main>
       <SiteFooter />

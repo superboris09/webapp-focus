@@ -37,6 +37,23 @@ export class MemoryAccountRepository implements AccountRepository {
     }
     return null
   }
+
+  findGuests(): AccountRecord[] {
+    return [...this.byId.values()].filter((account) => account.isGuest).map((account) => ({ ...account }))
+  }
+
+  deleteIfGuest(id: string): boolean {
+    const existing = this.byId.get(id)
+    if (!existing?.isGuest) return false
+    this.byId.delete(id)
+    return true
+  }
+
+  touchGuest(id: string, lastActiveAt: string): void {
+    const existing = this.byId.get(id)
+    if (!existing?.isGuest) return
+    this.byId.set(id, { ...existing, lastActiveAt })
+  }
 }
 
 export class MemorySessionRepository implements SessionRepository {

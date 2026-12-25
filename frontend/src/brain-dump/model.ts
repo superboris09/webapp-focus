@@ -50,7 +50,8 @@ export function isLiveBucket(value: unknown): value is LiveBucket {
   return value === 'inbox' || value === 'task' || value === 'note'
 }
 
-export function storageLabel(mode: Mode): string {
+export function storageLabel(mode: Mode, guest = false): string {
+  if (guest) return t('auth.guestNotice')
   if (mode === 'student') return t('brainDump.accountStorage')
   if (mode === 'offline') return t('brainDump.offlineStorage')
   return t('brainDump.guestStorage')

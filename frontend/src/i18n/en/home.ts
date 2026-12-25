@@ -4,6 +4,7 @@ export const home = {
   lede: 'Mark the subjects you need to learn. A week is drafted around the ones you find hard. It is not scheduled until you accept it.',
   openingLead: 'The timer is open without an account.',
   guest: 'Continue without an account',
+  continueAsGuest: 'Continue as Guest',
   createAccount: 'create an account',
   logIn: 'log in',
   openingNoteAfterGuest: ', ',

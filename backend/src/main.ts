@@ -1,4 +1,5 @@
 import { createApp } from './app.js'
+import { GUEST_CLEANUP_MS } from './identity/guest.js'
 import { readTrustProxyHops } from './http/client-address.js'
 import { warnIfProductionOmitsTrustProxy } from './http/request-security.js'
 import { startHttpServer } from './http/server.js'
@@ -31,6 +32,13 @@ async function main(): Promise<void> {
   // Probe preview tools. A first start after integration must not delete existing note files.
   // Operators may explicitly enable the orphan sweep once database/file ownership is verified.
   await application.notes.prepare({ ...process.env, NOTES_ORPHAN_SWEEP: process.env.NOTES_ORPHAN_SWEEP ?? '0' })
+  await application.purgeExpiredGuests()
+  const guestCleanup = setInterval(() => {
+    void application.purgeExpiredGuests().catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : error)
+    })
+  }, GUEST_CLEANUP_MS)
+  guestCleanup.unref()
 
   const server = startHttpServer(application, { trustProxyHops })
   server.on('error', (error) => {
@@ -42,6 +50,7 @@ async function main(): Promise<void> {
   })
 
   const shutdown = () => {
+    clearInterval(guestCleanup)
     server.close(() => {
       db.close()
       process.exit(0)

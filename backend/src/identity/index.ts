@@ -12,7 +12,8 @@
  */
 
 export { IdentityError, createIdentity, malformedAccountRequest } from './accounts.js'
-export type { AuthClient, AuthResult, IdentityService, StudentView } from './accounts.js'
+export type { AuthClient, AuthResult, IdentityOptions, IdentityService, StudentView } from './accounts.js'
+export { GUEST_CLEANUP_MS, GUEST_IDLE_MS, GUEST_TTL_MS } from './guest.js'
 export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository.js'
 export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
 export { createOAuth } from './oauth.js'

@@ -36,6 +36,7 @@ import CheckInPage from '../check-in/CheckInPage'
 import ReflectionPage from '../reflection/ReflectionPage'
 import QuickCapture from '../brain-dump/QuickCapture'
 import BrainDumpCorner from '../brain-dump/BrainDumpCorner'
+import GuestNotice from '../identity/GuestNotice'
 
 // Load the presentation page and its animation dependencies only on the home route.
 const IntroPage = lazy(() => import('../public/IntroPage'))
@@ -65,6 +66,7 @@ export default function App() {
     <FocusTimerProvider>
     <TransitionProvider>
     <div id="app-content">
+      <GuestNotice />
       <Routes>
         <Route path="/" element={<Suspense fallback={<main className="route-loading" role="status">{t('nav.loadingHome')}</main>}><IntroPage /></Suspense>} />
         <Route path="/dashboard" element={<DashboardPage />} />

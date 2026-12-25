@@ -3,7 +3,7 @@ import type { Viewer } from './owner'
 import { forgetDeviceUser, rememberedDeviceName, rememberedDeviceUser, rememberDeviceUser, type DeviceStorage } from './session'
 
 export type Presence =
-  | { mode: 'student'; userId: string }
+  | { mode: 'student'; userId: string; guest?: boolean }
   | { mode: 'guest'; userId: null }
   | { mode: 'offline'; userId: string | null }
 
@@ -73,5 +73,7 @@ export async function readPresence(storage: DeviceStorage): Promise<Presence> {
   if (session.state === 'down') return { mode: 'offline', userId: rememberedDeviceUser(storage) }
   if (session.state === 'blank') return { mode: 'offline', userId: null }
   rememberDeviceUser(storage, session.student.id, session.student.username)
-  return { mode: 'student', userId: session.student.id }
+  return session.student.isGuest === true
+    ? { mode: 'student', userId: session.student.id, guest: true }
+    : { mode: 'student', userId: session.student.id }
 }

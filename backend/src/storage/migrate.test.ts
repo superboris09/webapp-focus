@@ -50,6 +50,7 @@ describe('migrations', () => {
       '0015_social_identities.sql',
       '0016_study_links.sql',
       '0017_account_email_verified.sql',
+      '0018_guest_accounts.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -78,6 +79,7 @@ describe('migrations', () => {
         '0015_social_identities',
         '0016_study_links',
         '0017_account_email_verified',
+        '0018_guest_accounts',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -100,6 +102,7 @@ describe('migrations', () => {
           '0015_social_identities',
           '0016_study_links',
           '0017_account_email_verified',
+          '0018_guest_accounts',
         ],
       )
 
@@ -360,7 +363,7 @@ describe('migrations', () => {
       const older = join(directory, 'older')
       mkdirSync(older)
       for (const name of readdirSync(migrationsDirectory)) {
-        if (name === '0017_account_email_verified.sql') continue
+        if (name === '0017_account_email_verified.sql' || name === '0018_guest_accounts.sql') continue
         copyFileSync(join(migrationsDirectory, name), join(older, name))
       }
       migrate(db, older)
@@ -377,7 +380,7 @@ describe('migrations', () => {
       )
 
       const applied = migrate(db, migrationsDirectory)
-      assert.deepEqual(applied, ['0017_account_email_verified'])
+      assert.deepEqual(applied, ['0017_account_email_verified', '0018_guest_accounts'])
       const saved = db.get(
         'SELECT id, email, email_key, email_verified FROM accounts WHERE id = ?',
         ['student-1'],
@@ -388,6 +391,8 @@ describe('migrations', () => {
       assert.equal(saved?.email_verified, 0)
       assert.equal(db.get('SELECT account_id FROM login_sessions WHERE account_id = ?', ['student-1'])?.account_id, 'student-1')
       assert.equal(db.get('PRAGMA foreign_keys')?.foreign_keys, 1)
+      assert.equal(db.get('SELECT is_guest FROM accounts WHERE id = ?', ['student-1'])?.is_guest, 0)
+      assert.equal(db.get('SELECT last_active_at, expires_at FROM accounts WHERE id = ?', ['student-1'])?.last_active_at, null)
 
       const again = migrate(db, migrationsDirectory)
       assert.deepEqual(again, [])

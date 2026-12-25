@@ -6,6 +6,7 @@ import { returnQuery, safeNextPath } from './returnPath'
 import { signupErrors, type AccountInput } from './accountFields'
 import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
 import AccountSummary from './AccountSummary'
+import ContinueAsGuest from './ContinueAsGuest'
 import ProviderButtons from './ProviderButtons'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
@@ -137,6 +138,7 @@ export default function SignupPage() {
             </p>
           </form>
           <ProviderButtons next={params.get('next')} />
+          <ContinueAsGuest next="/dashboard" />
         </section>
         <div className="signup-stage">
           <GridClockBoundary>

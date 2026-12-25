@@ -92,6 +92,11 @@ async function dispatch(
     return
   }
 
+  if (pathname === '/api/auth/guest' || pathname === '/api/auth/guest/end') {
+    await dispatchGuest(application, pathname, req, res, trustProxyHops)
+    return
+  }
+
   if (pathname === '/api/auth/providers' || pathname.startsWith('/api/auth/')) {
     await dispatchOAuth(application, pathname, req, res, trustProxyHops)
     return
@@ -349,6 +354,71 @@ function sendRedirect(res: ServerResponse, location: string, cookies: string[]):
     'Cache-Control': 'no-store',
   })
   res.end()
+}
+
+async function dispatchGuest(
+  application: App,
+  pathname: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  trustProxyHops: number,
+): Promise<void> {
+  const secure = requestIsSecure(req, trustProxyHops)
+  const client = { ip: clientAddress(req, trustProxyHops), secure }
+
+  if (pathname === '/api/auth/guest') {
+    if (req.method !== 'POST') {
+      req.resume()
+      sendJson(res, 405, { error: 'method_not_allowed' })
+      return
+    }
+    try {
+      await readJson(req, { allowEmpty: true })
+    } catch (error) {
+      if (error instanceof BodyError) {
+        writeIdentityError(res, application.identity.malformedAccountRequest())
+        return
+      }
+      throw error
+    }
+    try {
+      const result = await application.identity.startGuest(cookieHeader(req), client)
+      sendJson(res, 201, result.student, result.setCookie)
+    } catch (error) {
+      writeIdentityError(res, error)
+    }
+    return
+  }
+
+  if (req.method !== 'POST') {
+    req.resume()
+    sendJson(res, 405, { error: 'method_not_allowed' })
+    return
+  }
+  try {
+    await readJson(req, { allowEmpty: true })
+  } catch (error) {
+    if (error instanceof BodyError) {
+      writeIdentityError(res, application.identity.malformedAccountRequest())
+      return
+    }
+    throw error
+  }
+  const current = application.identity.currentStudent(cookieHeader(req))
+  const ended = await application.identity.endGuest(cookieHeader(req))
+  const clear = ended || current === null || current.isGuest
+  sendJson(
+    res,
+    200,
+    { ok: true },
+    clear
+      ? [
+          application.identity.clearSessionCookie(secure),
+          clearCookie(OAUTH_STATE_COOKIE, secure),
+          clearCookie(OAUTH_PENDING_COOKIE, secure),
+        ]
+      : undefined,
+  )
 }
 
 async function dispatchAccount(

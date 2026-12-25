@@ -126,6 +126,17 @@ describe('auth rate limit', () => {
     })
   })
 
+  it('caps guest session creation per address and expires that window', () => {
+    withLimiter((limiter, _db, clock) => {
+      repeat(AUTH_LIMITS.guestIp.limit, () => allow(limiter.beginGuest('203.0.113.11')))
+      deny(limiter.beginGuest('203.0.113.11'), 60 * 60)
+      allow(limiter.beginGuest('203.0.113.12'))
+      allow(limiter.beginSignup('203.0.113.11'))
+      clock.now += AUTH_LIMITS.guestIp.windowMs
+      allow(limiter.beginGuest('203.0.113.11'))
+    })
+  })
+
   it('caps OAuth attempts per address and expires that window', () => {
     withLimiter((limiter, _db, clock) => {
       repeat(AUTH_LIMITS.oauthIp.limit, () => allow(limiter.beginOAuth('203.0.113.8')))

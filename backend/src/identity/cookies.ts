@@ -14,6 +14,11 @@ export function serializeCookie(name: string, token: string, maxAgeSeconds: numb
   return `${name}=${encodeURIComponent(token)}; ${cookieFlags(secure)}; Max-Age=${maxAgeSeconds}`
 }
 
+/** Session cookie with no Max-Age or Expires, so the browser drops it when the session ends. */
+export function serializeSessionCookie(name: string, token: string, secure: boolean): string {
+  return `${name}=${encodeURIComponent(token)}; ${cookieFlags(secure)}`
+}
+
 export function clearCookie(name: string, secure: boolean): string {
   return `${name}=; ${cookieFlags(secure)}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
 }

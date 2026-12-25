@@ -32,7 +32,7 @@ const validSignup = (): AccountInput => ({
   confirm: 'long-enough',
 })
 
-const ada = { id: 'student-1', username: 'ada', email: 'a@b.c' }
+const ada = { id: 'student-1', username: 'ada', email: 'a@b.c', isGuest: false }
 
 function jsonResponse(status: number, body: unknown, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
