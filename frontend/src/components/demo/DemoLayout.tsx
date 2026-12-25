@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useI18n } from '../../i18n'
 import ModuleDataStatus from '../modules/ModuleDataStatus'
+import SiteFooter from '../../shell/SiteFooter'
 import '../../demo.css'
 
 export default function DemoLayout() {
@@ -23,6 +24,7 @@ export default function DemoLayout() {
         </aside>
         <ModuleDataStatus />
       </main>
+      <SiteFooter compact />
     </div>
   )
 }

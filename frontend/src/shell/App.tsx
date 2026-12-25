@@ -14,6 +14,8 @@ import UsernamePage from '../identity/UsernamePage'
 import NotesPage from '../notes/NotesPage'
 import SharePage from '../notes/SharePage'
 import ContactPage from '../public/ContactPage'
+import ImpressumPage from '../public/ImpressumPage'
+import PrivacyPage from '../public/PrivacyPage'
 import TermsPage from '../public/TermsPage'
 import { FocusTimerProvider } from '../focus/FocusTimerProvider'
 import { TransitionProvider } from '../transition/TransitionLayer'
@@ -83,6 +85,8 @@ export default function App() {
         <Route path="/signup/username" element={<UsernamePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/impressum" element={<ImpressumPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/timetable" element={<TimetableLayout />}>
           <Route index element={<TodayPage />} />

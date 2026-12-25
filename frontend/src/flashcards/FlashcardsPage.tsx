@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { useModules } from '../modules/useModules'
 import { useI18n } from '../i18n'
@@ -283,7 +284,7 @@ export default function FlashcardsPage() {
       : view === 'history' ? <HistoryPanel state={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
       : view === 'exam' ? <ExamPanel state={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
       : <><button type="button" onClick={() => setView('deck')}>{t('flashcards.page.backToDecks')}</button><DeckDetails key={`${selection.archive.fingerprint}:${selection.deckId}`} {...selection} repository={repository} showCards busy={busy} onLearn={scope => { void startLearning(scope) }} onBrowse={() => setView('cards')} onChanged={exitLearning} onHistory={() => setView('history')} onExam={() => setView('exam')} /></>}
-  </main></div>
+  </main><SiteFooter compact /></div>
   return <div className="cards-shell"><SiteHeader /><main className="cards-page">
     <header><p>{t('flashcards.page.kicker')}</p><h1>{t('flashcards.page.title')}</h1><p>{t('flashcards.page.lede')}</p></header>
     <Link to="/timetable">{t('flashcards.page.backToToday')}</Link>
@@ -330,5 +331,5 @@ export default function FlashcardsPage() {
     {!!learning.filter(state => state.deleted).length && <details><summary>{t('flashcards.page.restoreRemoved')}</summary>{learning.filter(state => state.deleted).map(state => <button key={`${state.importId}:${state.deckId}`} type="button" onClick={() => { void repository.catalogCommand(state.importId, state.deckId, { kind: 'restore-deck', expectedRevision: state.revision, actionId: crypto.randomUUID() }).then(() => load()).catch(cause => setError(message(cause))) }}>{t('flashcards.page.restoreDeck', { name: activeDeck(state).name })}</button>)}</details>}
     <details><summary>{t('flashcards.page.examPriorities')}</summary>{examPriorities(learning, now).map(priority => <details key={priority.deckId}><summary>{t('flashcards.page.examPrioritySummary', { rank: priority.rank, score: priority.score, summary: priority.summary })}</summary>{priority.factors.map(factor => <p key={factor.key}>{t('flashcards.page.examPriorityFactor', { label: factor.label, weight: Math.round(factor.weight * 100), detail: factor.detail })}</p>)}</details>)}</details>
     {selection && !selection.state.deleted && <DeckDetails key={`${selection.archive.fingerprint}:${selection.deckId}`} {...selection} repository={repository} busy={busy} onLearn={scope => { void startLearning(scope) }} onBrowse={() => setView('cards')} onChanged={exitLearning} onHistory={() => setView('history')} onExam={() => setView('exam')} />}
-  </main></div>
+  </main><SiteFooter compact /></div>
 }

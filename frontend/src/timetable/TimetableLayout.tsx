@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
 import { useI18n } from '../i18n'
+import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import ModuleDataStatus, { ModuleReloadButton } from '../components/modules/ModuleDataStatus'
 import { WeeklyPlanningProvider, usePlanningSettings } from './planning/WeeklyPlanningProvider'
@@ -52,5 +53,6 @@ export default function TimetableLayout() {
       </div>
       <div id="learning-content" tabIndex={-1}><LearningDataErrors /><ModuleDataStatus showReload={false} /></div>
     </main>
+    <SiteFooter compact />
   </div></WeeklyPlanPreviewProvider></LearningBlockProvider></WeeklyPlanningProvider>
 }

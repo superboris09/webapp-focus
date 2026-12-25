@@ -530,6 +530,20 @@ html.timer-night .day-hard .day-minutes {
   text-decoration: none;
 }
 
+.learning-shell .site-footer,
+.study-shell .site-footer,
+.cards-shell .site-footer {
+  width: min(100% - 2rem, 72rem);
+}
+
+.site-footer-compact {
+  padding: 1.15rem 0 1.75rem;
+}
+
+.site-footer-compact nav {
+  gap: 0.75rem 1.25rem;
+}
+
 .site-footer p { margin: 0.35rem 0 0; color: var(--ink-soft); }
 
 .account-page {
@@ -649,8 +663,11 @@ html.timer-night .day-hard .day-minutes {
 }
 
 .signup-page ~ .site-footer {
-  background: transparent;
-  border-top-color: transparent;
+  position: relative;
+  z-index: 2;
+  padding: 1rem 1.1rem 1.35rem;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-top: 1px solid var(--line);
 }
 
 .grid-clock {
@@ -916,6 +933,136 @@ html.timer-night .day-hard .day-minutes {
 .prose-page { padding: 3rem 0 4rem; }
 
 .prose-page section { margin-top: 2.5rem; }
+
+.legal-page article,
+.terms-page article {
+  max-width: 46rem;
+}
+
+.legal-page h1,
+.terms-page h1 {
+  max-width: none;
+  font-size: clamp(1.85rem, 4.2vw, 2.85rem);
+  line-height: 1.15;
+}
+
+.legal-page h2,
+.terms-page h2 {
+  max-width: none;
+  margin: 0 0 0.85rem;
+  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+  line-height: 1.2;
+}
+
+.legal-page p,
+.legal-page li,
+.terms-page p,
+.terms-page li,
+.terms-operator span {
+  overflow-wrap: anywhere;
+}
+
+.terms-toc {
+  margin-top: 2rem;
+  padding: 1rem 1.1rem 1.15rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.legal-page .terms-toc-label,
+.terms-page .terms-toc-label {
+  margin: 0 0 0.65rem;
+  color: var(--clay);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.legal-page .terms-updated,
+.terms-page .terms-updated {
+  margin: 0.85rem 0 0;
+  color: var(--ink-soft);
+  font-size: 1.02rem;
+}
+
+.terms-toc ol {
+  display: grid;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.terms-toc a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.terms-toc a:hover,
+.terms-toc a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.legal-page section,
+.terms-page section {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+
+.legal-page section p,
+.terms-page section p {
+  margin: 0 0 0.9rem;
+}
+
+.terms-operator {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0 0 0.9rem;
+  padding: 0.9rem 1rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-style: normal;
+  font-size: 1.08rem;
+}
+
+.terms-lettered {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0 0 0.9rem;
+  padding: 0 0 0 0.15rem;
+  list-style: none;
+}
+
+.terms-lettered li {
+  color: var(--ink-soft);
+  font-size: 1.15rem;
+}
+
+@media (min-width: 800px) {
+  .terms-toc ol {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 799px) {
+  .legal-page,
+  .terms-page { padding: 2rem 0 3rem; }
+
+  .legal-page p,
+  .legal-page li,
+  .terms-page p,
+  .terms-page li,
+  .terms-lettered li {
+    font-size: 1.05rem;
+  }
+
+  .terms-toc { padding: 0.9rem 0.95rem 1rem; }
+}
 
 @media (max-width: 800px) {
   .select-stage { grid-template-columns: minmax(16.5rem, 58%) 1fr; }

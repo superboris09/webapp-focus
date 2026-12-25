@@ -12,7 +12,10 @@ import LoginPage from '../identity/LoginPage'
 import SignupPage from '../identity/SignupPage'
 import PerformancePage from '../insights/ui/PerformancePage'
 import NotesPage from '../notes/NotesPage'
+import ImpressumPage from '../public/ImpressumPage'
 import IntroPage from '../public/IntroPage'
+import PrivacyPage from '../public/PrivacyPage'
+import TermsPage from '../public/TermsPage'
 import ReflectionPage from '../reflection/ReflectionPage'
 import StudyPage from '../study/StudyPage'
 import { ModuleProvider } from '../modules/ModuleProvider'
@@ -62,6 +65,9 @@ function wrap(page: ReactElement, path: string) {
 
 const PAGES: Array<{ path: string; page: ReactElement; en: string; de: string }> = [
   { path: '/', page: createElement(IntroPage), en: 'Study week', de: 'Studienwoche' },
+  { path: '/terms', page: createElement(TermsPage), en: 'TERMS AND CONDITIONS (TERMS OF USE) — FOCUS', de: 'NUTZUNGSBEDINGUNGEN (AGB) — FOCUS' },
+  { path: '/privacy', page: createElement(PrivacyPage), en: 'PRIVACY POLICY — FOCUS', de: 'DATENSCHUTZERKLÄRUNG — FOCUS' },
+  { path: '/impressum', page: createElement(ImpressumPage), en: 'LEGAL NOTICE (IMPRESSUM)', de: 'Angaben gemäß § 5 DDG' },
   { path: '/login', page: createElement(LoginPage), en: 'Open the week already on your account.', de: 'Öffne die Woche, die schon in deinem Konto liegt.' },
   { path: '/signup', page: createElement(SignupPage), en: 'Create the account that holds your week.', de: 'Erstelle das Konto, das deine Woche hält.' },
   { path: '/dashboard', page: createElement(DashboardPage), en: 'Stay with one quiet hour.', de: 'Bleib bei einer ruhigen Stunde.' },
