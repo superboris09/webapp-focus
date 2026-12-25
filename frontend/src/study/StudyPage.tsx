@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
+import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { useModules } from '../modules/useModules'
 import type { StudyModule } from '../modules/module.types'
@@ -172,6 +173,7 @@ export default function StudyPage() {
         </section>
       </>}
     </main>
+    <SiteFooter compact />
   </div>
 }
 

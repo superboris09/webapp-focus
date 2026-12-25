@@ -123,9 +123,11 @@ export default function SignupPage() {
               {result.errors.confirm && <span id="confirm-error">{result.errors.confirm}</span>}
             </label>
             <p className="terms-note">
-              {t('auth.termsNoteBefore')}
-              <Link to="/terms">{t('auth.termsNoteLink')}</Link>
-              {t('auth.termsNoteAfter')}
+              {t('legal.signupNoticeBefore')}
+              <Link to="/terms">{t('legal.signupTerms')}</Link>
+              {t('legal.signupNoticeMid')}
+              <Link to="/privacy">{t('legal.signupPrivacy')}</Link>
+              {t('legal.signupNoticeAfter')}
             </p>
             <button className="button button-solid" type="submit" disabled={result.state === 'submitting'}>
               {t('auth.createAccountButton')}

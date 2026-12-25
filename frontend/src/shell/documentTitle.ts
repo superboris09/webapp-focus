@@ -21,6 +21,8 @@ export function documentTitle(pathname: string) {
     '/signup/username': t('nav.titles.username'),
     '/login': t('nav.titles.logIn'),
     '/terms': t('nav.titles.terms'),
+    '/privacy': t('nav.titles.privacy'),
+    '/impressum': t('nav.titles.impressum'),
     '/contact': t('nav.titles.contact'),
     '/performance': t('nav.titles.performance'),
   }

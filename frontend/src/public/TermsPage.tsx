@@ -39,7 +39,7 @@ export default function TermsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="prose-page terms-page">
+      <main className="prose-page legal-page terms-page">
         <article>
           <p className="kicker">{t('terms.kicker')}</p>
           <h1>{t('terms.title')}</h1>
@@ -62,6 +62,7 @@ export default function TermsPage() {
             <p>{t('terms.s1.p12Intro')}</p>
             <address className="terms-operator">
               <span>{t('terms.s1.operatorName')}</span>
+              <span>{t('terms.s1.operatorPartners')}</span>
               <span>{t('terms.s1.operatorAddress')}</span>
               <span>{t('terms.s1.operatorEmail')}</span>
             </address>

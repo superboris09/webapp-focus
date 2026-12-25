@@ -8,8 +8,11 @@ import { dashboard } from './de/dashboard'
 import { errors } from './de/errors'
 import { flashcards } from './de/flashcards'
 import { home } from './de/home'
+import { impressum } from './de/impressum'
+import { legal } from './de/legal'
 import { modules } from './de/modules'
 import { nav } from './de/nav'
+import { privacy } from './de/privacy'
 import { notes } from './de/notes'
 import { performance } from './de/performance'
 import { reflection } from './de/reflection'
@@ -26,6 +29,9 @@ export const de: WidenMessages<typeof en> = {
   auth,
   home,
   terms,
+  impressum,
+  privacy,
+  legal,
   dashboard,
   timer,
   transition,

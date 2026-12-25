@@ -6,8 +6,11 @@ import { dashboard } from './en/dashboard'
 import { errors } from './en/errors'
 import { flashcards } from './en/flashcards'
 import { home } from './en/home'
+import { impressum } from './en/impressum'
+import { legal } from './en/legal'
 import { modules } from './en/modules'
 import { nav } from './en/nav'
+import { privacy } from './en/privacy'
 import { notes } from './en/notes'
 import { performance } from './en/performance'
 import { reflection } from './en/reflection'
@@ -24,6 +27,9 @@ export const en = {
   auth,
   home,
   terms,
+  impressum,
+  privacy,
+  legal,
   dashboard,
   timer,
   transition,

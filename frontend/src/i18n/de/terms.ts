@@ -10,7 +10,8 @@ export const terms: WidenMessages<typeof EnTerms> = {
     title: '1. Geltungsbereich und Betreiber',
     p11: '1.1 Diese Nutzungsbedingungen („AGB“) regeln den Zugang zu und die Nutzung der Webanwendung Focus unter [APP-DOMAIN, z. B. https://focus.example.com] („Focus“ oder „Dienst“).',
     p12Intro: '1.2 Betreiber des Dienstes ist:',
-    operatorName: '[VOLLSTÄNDIGER RECHTLICHER NAME DES BETREIBERS]',
+    operatorName: 'Focus GbR (Gesellschaft bürgerlichen Rechts)',
+    operatorPartners: 'Gesellschafter: Boris Dasgupta und [VOLLSTÄNDIGER NAME VON BATU]',
     operatorAddress:
       '[LADUNGSFÄHIGE ANSCHRIFT / C/O-ADRESSE], [PLZ, z. B. 61440] Oberursel (Taunus), Deutschland',
     operatorEmail: 'E-Mail: [KONTAKT-E-MAIL]',

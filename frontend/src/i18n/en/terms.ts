@@ -7,7 +7,8 @@ export const terms = {
     title: '1. Scope and Operator',
     p11: "1.1 These Terms and Conditions ('Terms') govern your access to and use of the Focus web application, available at [APP DOMAIN, e.g., https://focus.example.com] ('Focus' or the 'Service').",
     p12Intro: '1.2 The Service is operated by:',
-    operatorName: '[OPERATOR FULL LEGAL NAME]',
+    operatorName: 'Focus GbR (partnership under German civil law, Gesellschaft bürgerlichen Rechts)',
+    operatorPartners: 'Partners: Boris Dasgupta and [BATU FULL LEGAL NAME]',
     operatorAddress:
       '[STREET ADDRESS OR C/O SUMMONABLE ADDRESS], [POSTAL CODE, e.g., 61440] Oberursel (Taunus), Germany',
     operatorEmail: 'Email: [CONTACT EMAIL]',

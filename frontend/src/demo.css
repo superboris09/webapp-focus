@@ -2,6 +2,7 @@
 .focus-demo .focus-demo-header { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--line); }
 .focus-demo nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .focus-demo .focus-demo-main { max-width: 64rem; margin: 0 auto; padding: 1.5rem; }
+.focus-demo .site-footer { width: min(100% - 2rem, 64rem); }
 .focus-demo .focus-demo-notice { padding: 1rem; border: 2px solid var(--clay); border-radius: 0.5rem; margin-bottom: 1.5rem; }
 .focus-demo .focus-demo-notice p:last-child { margin-bottom: 0; }
 .focus-demo h1 { font-size: 2rem; overflow-wrap: anywhere; }
