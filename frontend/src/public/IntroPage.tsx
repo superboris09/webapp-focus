@@ -64,7 +64,7 @@ export default function IntroPage() {
             <Suspense fallback={null}>
               <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
             </Suspense>
-            <div className="story-shade is-steady" aria-hidden="true" />
+            <div className="story-shade" ref={shadeRef} aria-hidden="true" />
           </>
         ) : (
           <>
