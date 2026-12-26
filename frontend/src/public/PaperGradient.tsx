@@ -1,12 +1,12 @@
 import { ShaderGradient, ShaderGradientCanvas } from '@shadergradient/react'
 import type { FocusTheme } from './useTheme'
 
-const PAPER = '#efe6d6'
-const CLAY = '#c9846a'
-const MOSS = '#8eaa98'
-const DARK_PAPER = '#1b1713'
-const DARK_CLAY = '#6b4034'
-const DARK_MOSS = '#3d5648'
+const PAPER = '#fcf6e4'
+const CLAY = '#69dbb2'
+const MOSS = '#51a387'
+const DARK_PAPER = '#051a13'
+const DARK_CLAY = '#c78a1f'
+const DARK_MOSS = '#3a8070'
 
 function token(name: string, fallback: string) {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()

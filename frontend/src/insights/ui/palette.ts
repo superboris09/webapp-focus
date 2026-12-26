@@ -14,29 +14,29 @@ export interface SeriesPalette {
 export function seriesPalette(dark: boolean): SeriesPalette {
   if (dark) {
     return {
-      actual: '#8fb59c',
-      goal: '#efe6d6',
-      last: '#8fb59c',
-      ochre: '#d8a957',
-      slate: '#9fb0c0',
-      ink: 'rgba(246, 240, 230, 0.7)',
-      band: 'rgba(143, 181, 156, 0.18)',
-      paper: '#1b1713',
-      likely: '#2c4638',
-      likelyText: '#ffffff',
+      actual: '#69dbb2',
+      goal: '#fcf6e4',
+      last: '#69dbb2',
+      ochre: '#f2cc5a',
+      slate: '#8eaa98',
+      ink: 'rgba(252, 246, 228, 0.7)',
+      band: 'rgba(105, 219, 178, 0.18)',
+      paper: '#051a13',
+      likely: '#1e5f4a',
+      likelyText: '#fcf6e4',
     }
   }
   return {
-    actual: '#2c4638',
-    goal: '#221c16',
-    last: '#2c4638',
-    ochre: '#a8741f',
-    slate: '#4f6475',
-    ink: 'rgba(34, 28, 22, 0.7)',
-    band: 'rgba(44, 70, 56, 0.12)',
-    paper: '#efe6d6',
-    likely: '#2c4638',
-    likelyText: '#ffffff',
+    actual: '#1e5f4a',
+    goal: '#0f3933',
+    last: '#1e5f4a',
+    ochre: '#7a4f10',
+    slate: '#3a8070',
+    ink: 'rgba(15, 57, 51, 0.7)',
+    band: 'rgba(30, 95, 74, 0.12)',
+    paper: '#fcf6e4',
+    likely: '#1e5f4a',
+    likelyText: '#fcf6e4',
   }
 }
 

@@ -112,7 +112,7 @@ function Patterns({ prefix, palette }: { prefix: string; palette: SeriesPalette 
 }
 
 function inkOf(palette: SeriesPalette) {
-  return palette.goal === '#221c16' ? '#221c16' : '#f6f0e6'
+  return palette.goal === '#0f3933' ? '#0f3933' : '#fcf6e4'
 }
 
 export default function InsightChart({
@@ -211,7 +211,7 @@ export default function InsightChart({
                   if (!point?.inProgress || props.x == null || props.y == null) return <g />
                   const barRight = Number(props.x) + Number(props.width ?? 0)
                   return (
-                    <text x={barRight + 6} y={Number(props.y) + 4} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+                    <text x={barRight + 6} y={Number(props.y) + 4} textAnchor="start" fill={ink} fontSize={12} fontFamily="Rubik, sans-serif">
                       {translate('performance.soFarCount', { count: point.finished + point.endedEarly })}
                     </text>
                   )
@@ -310,7 +310,7 @@ export default function InsightChart({
                 const barRight = Number(props.x) + Number(props.width ?? 0)
                 const mid = Number(props.y) + 8
                 return (
-                  <text x={barRight + 6} y={mid} textAnchor="start" fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+                  <text x={barRight + 6} y={mid} textAnchor="start" fill={ink} fontSize={12} fontFamily="Rubik, sans-serif">
                     {formatTick(Number(props.value), unit)}
                     {estimate ? ` ${translate('performance.est')}` : ''} {translate('performance.soFar')}
                   </text>
@@ -400,7 +400,7 @@ export function ExamChart({
           stroke={ink}
           strokeDasharray="4 4"
           label={(props: { viewBox?: { x?: number; y?: number } }) => (
-            <text x={(props.viewBox?.x ?? 0) + 8} y={(props.viewBox?.y ?? 0) + 36} fill={ink} fontSize={12} fontFamily="Source Sans 3, sans-serif">
+            <text x={(props.viewBox?.x ?? 0) + 8} y={(props.viewBox?.y ?? 0) + 36} fill={ink} fontSize={12} fontFamily="Rubik, sans-serif">
               {translate('performance.exam')}
             </text>
           )}

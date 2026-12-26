@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { browserSupportsWebGL, runClock } from './gridClockGuard'
 
-const CLAY = new THREE.Color('#8c3b22')
-const MOSS = new THREE.Color('#2c4638')
-const INK = new THREE.Color('#221c16')
-const SAND = new THREE.Color('#c9846a')
+const CLAY = new THREE.Color('#1e5f4a')
+const MOSS = new THREE.Color('#51a387')
+const INK = new THREE.Color('#0f3933')
+const SAND = new THREE.Color('#69dbb2')
 
 function startClock(host: HTMLDivElement, reduced: boolean) {
   let renderer: THREE.WebGLRenderer
@@ -24,17 +24,17 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40)
   camera.position.set(0, 0.05, 11)
 
-  const light = new THREE.DirectionalLight('#fff6ec', 2.2)
+  const light = new THREE.DirectionalLight('#fcf6e4', 2.2)
   light.position.set(2.4, 3.2, 4)
   scene.add(light)
-  scene.add(new THREE.AmbientLight('#efe6d6', 0.55))
+  scene.add(new THREE.AmbientLight('#e7f3ec', 0.55))
 
   const rings = [0.95, 1.45, 1.95, 2.45]
   const counts = rings.map((radius) => Math.max(18, Math.round(radius * 22)))
   const total = counts.reduce((sum, count) => sum + count, 0)
   const geometry = new THREE.BoxGeometry(0.16, 0.16, 0.42)
   const material = new THREE.MeshStandardMaterial({
-    color: '#c9846a',
+    color: '#69dbb2',
     roughness: 0.72,
     metalness: 0.04,
   })
@@ -64,7 +64,7 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
 
   const hands = new THREE.Group()
-  const handMat = new THREE.MeshStandardMaterial({ color: '#221c16', roughness: 0.4 })
+  const handMat = new THREE.MeshStandardMaterial({ color: '#0f3933', roughness: 0.4 })
   const hour = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), handMat)
   hour.position.y = 0.45
   const minute = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.7, 0.05), handMat)
@@ -78,7 +78,7 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
 
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, 0.2, 16),
-    new THREE.MeshStandardMaterial({ color: '#8c3b22', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: '#1e5f4a', roughness: 0.5 }),
   )
   hub.rotation.x = Math.PI / 2
   scene.add(hub)

@@ -20,7 +20,7 @@
 
 html[data-theme='dark'] .timer-page,
 html.timer-night .timer-page {
-  --timer-on-accent: #1b1713;
+  --timer-on-accent: #051a13;
 }
 
 .timer-toolbar {
@@ -331,7 +331,7 @@ html.timer-night .timer-page {
 .timer-actions .button-solid:hover:not(:disabled) {
   background: var(--clay);
   border-color: var(--clay);
-  color: #f7f1e6;
+  color: var(--paper);
 }
 
 .timer-actions .button:disabled,
