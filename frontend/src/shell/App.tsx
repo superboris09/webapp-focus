@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import DemoLayout from '../components/demo/DemoLayout'
@@ -37,14 +37,35 @@ import ReflectionPage from '../reflection/ReflectionPage'
 import QuickCapture from '../brain-dump/QuickCapture'
 import BrainDumpCorner from '../brain-dump/BrainDumpCorner'
 import GuestNotice from '../identity/GuestNotice'
+import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
+import { useTheme } from '../public/useTheme'
 
-// Load the presentation page and its animation dependencies only on the home route.
+// Load the presentation page and its animation dependencies dynamically so they stay out of the static entry.
 const IntroPage = lazy(() => import('../public/IntroPage'))
 const FlashcardsPage = lazy(() => import('../flashcards/FlashcardsPage'))
+const ScrollFireBeam = lazy(() => import('../public/ScrollFireBeam'))
+
+class FireBeamBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error(error)
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
 
 export default function App() {
   const { pathname } = useLocation()
   const { language, t } = useI18n()
+  const { theme } = useTheme()
+  const reduced = usePrefersReducedMotion()
   useScrollRestoration()
 
   useLayoutEffect(() => {
@@ -52,19 +73,18 @@ export default function App() {
   }, [pathname, language])
 
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const apply = () => {
-      document.documentElement.classList.toggle('reduce-motion', media.matches)
-    }
-    apply()
-    media.addEventListener('change', apply)
-    return () => media.removeEventListener('change', apply)
-  }, [])
+    document.documentElement.classList.toggle('reduce-motion', reduced)
+  }, [reduced])
 
   return (
     <ModuleProvider>
     <FocusTimerProvider>
     <TransitionProvider>
+    <FireBeamBoundary>
+      <Suspense fallback={null}>
+        <ScrollFireBeam night={theme === 'dark'} still={reduced} routeKey={pathname} />
+      </Suspense>
+    </FireBeamBoundary>
     <div id="app-content">
       <GuestNotice />
       <Routes>

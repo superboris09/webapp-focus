@@ -6,9 +6,11 @@ import {
   beamSpread,
   decayDropEnergy,
   flickerFactor,
+  isScrollableContainer,
   scrollDropImpulse,
   scrollRatio,
   spawnDropPulse,
+  virtualScrollProgress,
   type DropPulse,
 } from './fireBeamMotion'
 import { follow } from './spotlightMotion'
@@ -16,6 +18,7 @@ import { follow } from './spotlightMotion'
 type ScrollFireBeamProps = {
   night: boolean
   still?: boolean
+  routeKey?: string
 }
 
 type Ember = {
@@ -31,10 +34,27 @@ type Ember = {
 
 const MAX_EMBERS = 64
 
-export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamProps) {
+function hasVerticalScrollableAncestor(target: EventTarget | null) {
+  let node = target instanceof Element ? target : null
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (node instanceof HTMLElement && isScrollableContainer(node.scrollHeight, node.clientHeight)) {
+      const overflowY = window.getComputedStyle(node).overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') return true
+    }
+    node = node.parentElement
+  }
+  return false
+}
+
+export default function ScrollFireBeam({ night, still = false, routeKey = '' }: ScrollFireBeamProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const nightRef = useRef(night)
+  const routeSyncRef = useRef<(() => void) | null>(null)
   nightRef.current = night
+
+  useEffect(() => {
+    routeSyncRef.current?.()
+  }, [routeKey])
 
   useEffect(() => {
     if (still) return
@@ -49,7 +69,14 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
     let headerHeight = 68
 
     const measureHeader = () => {
-      headerHeight = document.querySelector('.site-header')?.getBoundingClientRect().height ?? 68
+      const header = document.querySelector('.site-header, .focus-demo-header')
+      const rect = header?.getBoundingClientRect()
+      if (rect && rect.height > 0) {
+        headerHeight = Math.max(48, Math.min(140, rect.height))
+        return
+      }
+      const cssVar = Number.parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--header-h'))
+      headerHeight = Number.isFinite(cssVar) && cssVar > 0 ? Math.max(48, Math.min(140, cssVar)) : 68
     }
 
     const resize = () => {
@@ -65,16 +92,19 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
 
     resize()
 
-    const readProgress = () =>
+    const readWindowProgress = () =>
       scrollRatio(window.scrollY, document.documentElement.scrollHeight, window.innerHeight)
 
-    let targetProgress = readProgress()
+    let targetProgress = readWindowProgress()
     let smoothProgress = targetProgress
     let lastScrollY = window.scrollY
     let dropEnergy = 0.28
     let lastPulseTime = 0
     let pulseCounter = 1
     let pulses: DropPulse[] = []
+    let innerScrollTops = new WeakMap<Element, number>()
+    let routeMeasureFrame = 0
+    let routeMeasureTimer = 0
     const embers: Ember[] = []
 
     const spawnEmber = (originX: number, originY: number, downwardBoost: number, narrow: boolean) => {
@@ -93,30 +123,82 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
       })
     }
 
-    const onScroll = () => {
-      const currentY = window.scrollY
-      const deltaY = currentY - lastScrollY
-      lastScrollY = currentY
-      targetProgress = readProgress()
-      if (deltaY > 0) {
-        dropEnergy = scrollDropImpulse(deltaY, dropEnergy)
-        const now = performance.now()
-        const { railX, narrow } = beamGeometry(width)
-        const currentHead = beamHeadY(smoothProgress, height, headerHeight)
-        if (now - lastPulseTime > 65) {
-          lastPulseTime = now
-          pulseCounter += 1
-          pulses.push(spawnDropPulse(currentHead, headerHeight, deltaY, pulseCounter * 1.73))
-          if (pulses.length > 6) pulses.shift()
-        }
-        const burst = Math.min(narrow ? 2 : 5, Math.max(1, Math.ceil(deltaY / 50)))
-        for (let i = 0; i < burst; i += 1) {
-          spawnEmber(railX, currentHead - Math.random() * 75, dropEnergy, narrow)
-        }
+    const triggerDownwardDrop = (deltaY: number) => {
+      if (deltaY <= 0) return
+      const clampedDelta = Math.min(deltaY, 320)
+      dropEnergy = scrollDropImpulse(clampedDelta, dropEnergy)
+      const now = performance.now()
+      const { railX, narrow } = beamGeometry(width)
+      const currentHead = beamHeadY(smoothProgress, height, headerHeight)
+      if (now - lastPulseTime > 65) {
+        lastPulseTime = now
+        pulseCounter += 1
+        pulses.push(spawnDropPulse(currentHead, headerHeight, clampedDelta, pulseCounter * 1.73))
+        if (pulses.length > 6) pulses.shift()
+      }
+      const burst = Math.min(narrow ? 2 : 5, Math.max(1, Math.ceil(clampedDelta / 50)))
+      for (let i = 0; i < burst; i += 1) {
+        spawnEmber(railX, currentHead - Math.random() * 75, dropEnergy, narrow)
       }
     }
 
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const onWindowScroll = () => {
+      const currentY = window.scrollY
+      const deltaY = currentY - lastScrollY
+      lastScrollY = currentY
+      targetProgress = readWindowProgress()
+      if (deltaY > 0) triggerDownwardDrop(deltaY)
+    }
+
+    const onCapturedScroll = (event: Event) => {
+      const target = event.target
+      if (
+        !(target instanceof HTMLElement) ||
+        target === document.documentElement ||
+        target === document.body
+      ) {
+        return
+      }
+      if (!isScrollableContainer(target.scrollHeight, target.clientHeight)) return
+      const prevTop = innerScrollTops.get(target)
+      const currentTop = target.scrollTop
+      innerScrollTops.set(target, currentTop)
+      const deltaY = prevTop === undefined ? Math.min(currentTop, 120) : currentTop - prevTop
+      if (Math.abs(deltaY) < 0.5) return
+      targetProgress = scrollRatio(currentTop, target.scrollHeight, target.clientHeight)
+      if (deltaY > 0) triggerDownwardDrop(deltaY)
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return
+      if (isScrollableContainer(document.documentElement.scrollHeight, window.innerHeight)) return
+      if (hasVerticalScrollableAncestor(event.target)) return
+      targetProgress = virtualScrollProgress(targetProgress, event.deltaY, height)
+      if (event.deltaY > 0) triggerDownwardDrop(event.deltaY)
+    }
+
+    routeSyncRef.current = () => {
+      measureHeader()
+      lastScrollY = window.scrollY
+      targetProgress = readWindowProgress()
+      innerScrollTops = new WeakMap<Element, number>()
+      dropEnergy = Math.max(dropEnergy, 0.24)
+      cancelAnimationFrame(routeMeasureFrame)
+      window.clearTimeout(routeMeasureTimer)
+      routeMeasureFrame = requestAnimationFrame(() => {
+        measureHeader()
+        lastScrollY = window.scrollY
+        targetProgress = readWindowProgress()
+      })
+      routeMeasureTimer = window.setTimeout(() => {
+        measureHeader()
+      }, 250)
+    }
+
+    window.addEventListener('scroll', onWindowScroll, { passive: true })
+    document.addEventListener('scroll', onCapturedScroll, { capture: true, passive: true })
+    window.addEventListener('wheel', onWheel, { passive: true })
     window.addEventListener('resize', resize, { passive: true })
 
     let frame = 0
@@ -479,8 +561,13 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
 
     return () => {
       stopped = true
+      routeSyncRef.current = null
       cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(routeMeasureFrame)
+      window.clearTimeout(routeMeasureTimer)
+      window.removeEventListener('scroll', onWindowScroll)
+      document.removeEventListener('scroll', onCapturedScroll, true)
+      window.removeEventListener('wheel', onWheel)
       window.removeEventListener('resize', resize)
     }
   }, [still])
