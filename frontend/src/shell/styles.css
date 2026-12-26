@@ -394,7 +394,7 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
 .fire-beam-overlay {
   position: fixed;
   inset: 0;
-  z-index: 4;
+  z-index: 2;
   pointer-events: none;
   overflow: hidden;
 }
@@ -419,14 +419,51 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
 
 .fire-beam-overlay[data-tone='dark'] .fire-beam-static {
   background:
-    radial-gradient(ellipse 52% 40% at 95% 24%, rgba(255, 198, 96, 0.22) 0%, rgba(242, 152, 52, 0.09) 48%, transparent 80%),
-    radial-gradient(ellipse 40% 34% at 4% 22%, rgba(255, 192, 102, 0.1) 0%, transparent 72%);
+    radial-gradient(ellipse 56% 42% at 50% 24%, rgba(255, 204, 104, 0.22) 0%, rgba(242, 152, 52, 0.1) 48%, transparent 80%),
+    radial-gradient(ellipse 46% 36% at 50% 56%, rgba(255, 192, 102, 0.08) 0%, transparent 74%);
 }
 
 .fire-beam-overlay[data-tone='day'] .fire-beam-static {
   background:
-    radial-gradient(ellipse 48% 36% at 95% 24%, rgba(245, 174, 58, 0.14) 0%, rgba(255, 210, 105, 0.05) 48%, transparent 78%),
-    radial-gradient(ellipse 36% 30% at 4% 22%, rgba(250, 196, 92, 0.07) 0%, transparent 70%);
+    radial-gradient(ellipse 52% 38% at 50% 24%, rgba(245, 174, 58, 0.14) 0%, rgba(255, 210, 105, 0.05) 48%, transparent 78%),
+    radial-gradient(ellipse 40% 30% at 50% 54%, rgba(250, 196, 92, 0.06) 0%, transparent 70%);
+}
+
+main.intro-main {
+  z-index: auto;
+}
+
+.intro-main > .opening,
+.intro-main > .pin-stage,
+.intro-main > .steps,
+.intro-main ~ .site-footer {
+  position: relative;
+  z-index: 3;
+}
+
+.intro-main .week-sheet {
+  background: color-mix(in srgb, var(--paper-raised) 88%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.intro-main > .guide {
+  position: relative;
+  z-index: auto;
+  background: transparent;
+}
+
+.intro-main > .guide::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.intro-main > .guide > .guide-inner {
+  position: relative;
+  z-index: 3;
 }
 
 @media (max-width: 720px) {

@@ -76,19 +76,17 @@ export function advanceDropPulses(pulses: DropPulse[], dtSeconds: number, viewpo
 
 export function beamGeometry(viewportWidth: number) {
   const narrow = viewportWidth < 720
-  const railX = narrow
-    ? viewportWidth - 9
-    : viewportWidth - Math.min(48, Math.max(30, viewportWidth * 0.033))
-  const flameScale = narrow ? 0.56 : 1
+  const railX = viewportWidth * 0.5
+  const flameScale = narrow ? 0.76 : 1
   return { narrow, railX, flameScale }
 }
 
 export function beamSpread(energy: number, viewportWidth: number) {
   const boost = clamp01(energy)
   const narrow = viewportWidth < 720
-  const coneReach = Math.max(340, viewportWidth * (narrow ? 0.92 : 0.78) + boost * 150)
-  const coneSpread = (narrow ? 0.34 : 0.42) + boost * 0.09
-  const ambientGlow = (narrow ? 0.76 : 1) * (1 + boost * 0.3)
+  const coneReach = Math.max(260, viewportWidth * (narrow ? 0.72 : 0.56) + boost * 120)
+  const coneSpread = (narrow ? 0.42 : 0.46) + boost * 0.08
+  const ambientGlow = (narrow ? 0.8 : 1) * (1 + boost * 0.28)
   return { coneReach, coneSpread, ambientGlow }
 }
 
