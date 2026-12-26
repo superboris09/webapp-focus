@@ -15,7 +15,7 @@ import { useScrollProgress } from './useScrollProgress'
 import { useTheme } from './useTheme'
 
 const PaperGradient = lazy(() => import('./PaperGradient'))
-const ParticleField = lazy(() => import('./ParticleField'))
+const SpotlightReveal = lazy(() => import('./SpotlightReveal'))
 
 export default function IntroPage() {
   const { t } = useI18n()
@@ -60,11 +60,16 @@ export default function IntroPage() {
       <SiteHeader scene={reduced ? undefined : openingProgress} />
       <IntroEffectsBoundary>
         {reduced ? (
-          <div className="story-shade is-steady" aria-hidden="true" />
+          <>
+            <Suspense fallback={null}>
+              <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
+            </Suspense>
+            <div className="story-shade is-steady" aria-hidden="true" />
+          </>
         ) : (
           <>
             <Suspense fallback={null}>
-              <ParticleField openingRef={openingRef} shadeRef={shadeRef} night={night} />
+              <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} />
             </Suspense>
             <div className="story-shade" ref={shadeRef} aria-hidden="true">
               {shadeReady ? (
