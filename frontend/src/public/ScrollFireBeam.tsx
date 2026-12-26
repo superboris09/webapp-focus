@@ -79,15 +79,14 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
 
     const spawnEmber = (originX: number, originY: number, downwardBoost: number, narrow: boolean) => {
       if (embers.length >= MAX_EMBERS) return
-      const side = Math.random() < 0.5 ? -1 : 1
-      const driftX = side * (narrow ? 12 + Math.random() * 34 : 18 + Math.random() * 64 + downwardBoost * 42)
+      const driftLeft = -(narrow ? 8 + Math.random() * 22 : 18 + Math.random() * 58 + downwardBoost * 42)
       const vertical = downwardBoost > 0.24 ? 32 + Math.random() * 115 : -(20 + Math.random() * 44)
       embers.push({
-        x: originX + (Math.random() - 0.5) * (narrow ? 10 : 16),
+        x: originX + (Math.random() - 0.5) * (narrow ? 6 : 14),
         y: originY + (Math.random() - 0.5) * 24,
-        vx: driftX,
+        vx: driftLeft,
         vy: vertical,
-        size: (narrow ? 0.95 : 1.15) + Math.random() * (narrow ? 1.2 : 1.9),
+        size: (narrow ? 0.85 : 1.15) + Math.random() * (narrow ? 1.1 : 1.9),
         life: 0,
         maxLife: 0.72 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
@@ -339,69 +338,87 @@ export default function ScrollFireBeam({ night, still = false }: ScrollFireBeamP
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
 
-      // 1. Symmetric pointed castle firelights radiating left & right from the central dropping fire beam
-      const hallRadius = Math.max(width * 0.62, coneReach * 1.15)
+      // 1. Pointed castle wall firelights: cross-lit warm cones illuminating both initial hero & scrolled sections
+      const leftTorchX = Math.max(16, width * 0.03)
+      const leftTorchY = Math.min(height * 0.36, headerHeight + 80 + smoothProgress * 150)
       if (dark) {
-        // Broad central castle-hall warmth so both sides stay bright, warm, and readable
-        const hallGlow = ctx.createRadialGradient(headX, headY, 12, headX, headY, hallRadius)
-        hallGlow.addColorStop(0, `rgba(255, 212, 124, ${(0.22 * ambientGlow * flicker).toFixed(3)})`)
-        hallGlow.addColorStop(0.35, `rgba(244, 158, 58, ${(0.12 * ambientGlow * flicker).toFixed(3)})`)
-        hallGlow.addColorStop(0.7, `rgba(196, 118, 44, ${(0.045 * ambientGlow * flicker).toFixed(3)})`)
-        hallGlow.addColorStop(1, 'rgba(196, 118, 44, 0)')
-        ctx.fillStyle = hallGlow
-        ctx.beginPath()
-        ctx.arc(headX, headY, hallRadius, 0, Math.PI * 2)
-        ctx.fill()
+        // Gentle opposite-wall castle sconce fill so left copy & cards stay bright and readable
+        drawDirectionalCone(
+          leftTorchX,
+          leftTorchY,
+          0.32,
+          Math.max(380, width * 0.6),
+          0.54,
+          `rgba(255, 202, 118, ${(0.125 * flicker).toFixed(3)})`,
+          `rgba(242, 170, 74, ${(0.065 * flicker).toFixed(3)})`,
+          `rgba(105, 198, 156, ${(0.032 * flicker).toFixed(3)})`,
+        )
 
-        // Pointed castle firelight cones angled down-left and down-right from the central flame
-        for (const angle of [Math.PI - 0.34, 0.34]) {
-          drawDirectionalCone(
-            headX,
-            headY,
-            angle,
-            coneReach * 1.05,
-            coneSpread * 0.64,
-            `rgba(255, 230, 162, ${(0.2 * ambientGlow * flicker).toFixed(3)})`,
-            `rgba(246, 174, 70, ${(0.1 * ambientGlow * flicker).toFixed(3)})`,
-            `rgba(214, 114, 38, ${(0.03 * ambientGlow * flicker).toFixed(3)})`,
-          )
-        }
-        // Gentle upper V-shaped sconce beams illuminating upper left & right walls
-        for (const angle of [Math.PI + 0.32, -0.32]) {
-          drawDirectionalCone(
-            headX,
-            headY,
-            angle,
-            coneReach * 0.85,
-            coneSpread * 0.62,
-            `rgba(255, 220, 146, ${(0.14 * ambientGlow * flicker).toFixed(3)})`,
-            `rgba(240, 164, 66, ${(0.065 * ambientGlow * flicker).toFixed(3)})`,
-            'rgba(210, 120, 42, 0)',
-          )
-        }
+        // Broad warm castle hall illumination sweeping across the viewport from the dropping torch
+        drawDirectionalCone(
+          headX,
+          headY,
+          Math.PI - 0.14,
+          coneReach * 1.22,
+          coneSpread * 1.25,
+          `rgba(255, 208, 118, ${(0.23 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(244, 158, 58, ${(0.125 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(208, 114, 42, ${(0.045 * ambientGlow * flicker).toFixed(3)})`,
+        )
+        // Focused pointed firelight shaft angled diagonally down-left like a wall-mounted castle torch
+        drawDirectionalCone(
+          headX,
+          headY,
+          Math.PI - 0.36,
+          coneReach * 0.96,
+          coneSpread * 0.52,
+          `rgba(255, 232, 166, ${(0.21 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(248, 178, 72, ${(0.105 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(218, 116, 38, ${(0.03 * ambientGlow * flicker).toFixed(3)})`,
+        )
+        // Upward-angled companion wall-sconce light cone
+        drawDirectionalCone(
+          headX,
+          headY,
+          Math.PI + 0.24,
+          coneReach * 0.78,
+          coneSpread * 0.58,
+          `rgba(255, 222, 148, ${(0.15 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(242, 168, 66, ${(0.068 * ambientGlow * flicker).toFixed(3)})`,
+          'rgba(210, 120, 42, 0)',
+        )
       } else {
-        // Day mode: gentle symmetric warm sunlit-torchlight glow over the subtle light greenish-white canvas
-        const hallGlow = ctx.createRadialGradient(headX, headY, 10, headX, headY, hallRadius * 0.9)
-        hallGlow.addColorStop(0, `rgba(252, 188, 72, ${(0.14 * ambientGlow * flicker).toFixed(3)})`)
-        hallGlow.addColorStop(0.4, `rgba(248, 200, 96, ${(0.06 * ambientGlow * flicker).toFixed(3)})`)
-        hallGlow.addColorStop(1, 'rgba(248, 200, 96, 0)')
-        ctx.fillStyle = hallGlow
-        ctx.beginPath()
-        ctx.arc(headX, headY, hallRadius * 0.9, 0, Math.PI * 2)
-        ctx.fill()
-
-        for (const angle of [Math.PI - 0.32, 0.32]) {
-          drawDirectionalCone(
-            headX,
-            headY,
-            angle,
-            coneReach * 0.95,
-            coneSpread * 0.62,
-            `rgba(250, 178, 62, ${(0.125 * ambientGlow * flicker).toFixed(3)})`,
-            `rgba(246, 194, 88, ${(0.055 * ambientGlow * flicker).toFixed(3)})`,
-            'rgba(246, 194, 88, 0)',
-          )
-        }
+        // Day mode: gentle sunlit castle firelight sheen over the subtle light greenish-white background
+        drawDirectionalCone(
+          leftTorchX,
+          leftTorchY,
+          0.3,
+          Math.max(320, width * 0.45),
+          0.5,
+          `rgba(255, 206, 108, ${(0.072 * flicker).toFixed(3)})`,
+          `rgba(245, 176, 68, ${(0.032 * flicker).toFixed(3)})`,
+          'rgba(245, 176, 68, 0)',
+        )
+        drawDirectionalCone(
+          headX,
+          headY,
+          Math.PI - 0.26,
+          coneReach,
+          coneSpread,
+          `rgba(250, 178, 62, ${(0.135 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(246, 194, 88, ${(0.062 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(246, 194, 88, ${(0.018 * ambientGlow * flicker).toFixed(3)})`,
+        )
+        drawDirectionalCone(
+          headX,
+          headY,
+          Math.PI + 0.16,
+          coneReach * 0.76,
+          coneSpread * 0.65,
+          `rgba(255, 206, 102, ${(0.1 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(248, 176, 64, ${(0.042 * ambientGlow * flicker).toFixed(3)})`,
+          'rgba(248, 176, 64, 0)',
+        )
       }
 
       // 2. Continuous organic falling fire beam descending from top header to current scroll headY
