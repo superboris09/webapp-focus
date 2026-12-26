@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import ForestScene from './ForestScene'
+import dragonClosedUrl from '../assets/home/dragon-eye-closed.webp'
+import dragonOpenUrl from '../assets/home/dragon-eye-open.webp'
 import { follow, openingFade, spotlightMask } from './spotlightMotion'
 
 type SpotlightRevealProps = {
@@ -16,7 +17,7 @@ export default function SpotlightReveal({ openingRef, shadeRef, night, still = f
   useEffect(() => {
     const host = hostRef.current
     const reveal = revealRef.current
-    if (!host || !reveal) return
+    if (!host) return
 
     const pointer = { x: -999, y: -999 }
     const smooth = { x: -999, y: -999 }
@@ -33,6 +34,7 @@ export default function SpotlightReveal({ openingRef, shadeRef, night, still = f
     }
 
     const applyMask = (x: number, y: number) => {
+      if (!reveal) return
       const mask = spotlightMask(x, y)
       reveal.style.maskImage = mask
       reveal.style.webkitMaskImage = mask
@@ -51,7 +53,7 @@ export default function SpotlightReveal({ openingRef, shadeRef, night, still = f
       }
       host.style.opacity = String(1 - fade)
       if (shade) shade.style.opacity = String(fade)
-      if (still || document.hidden || fade > 0.985) return
+      if (still || !reveal || document.hidden || fade > 0.985) return
 
       smooth.x = follow(smooth.x, pointer.x)
       smooth.y = follow(smooth.y, pointer.y)
@@ -61,6 +63,7 @@ export default function SpotlightReveal({ openingRef, shadeRef, night, still = f
     applyMask(-999, -999)
     if (!still) {
       window.addEventListener('pointermove', onPointer)
+      window.addEventListener('pointerdown', onPointer)
       window.addEventListener('pointerleave', onLeave)
     }
     frame = requestAnimationFrame(tick)
@@ -69,18 +72,34 @@ export default function SpotlightReveal({ openingRef, shadeRef, night, still = f
       stopped = true
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onPointer)
+      window.removeEventListener('pointerdown', onPointer)
       window.removeEventListener('pointerleave', onLeave)
     }
   }, [openingRef, shadeRef, still])
 
   return (
-    <div className="spotlight-reveal" ref={hostRef} aria-hidden="true">
+    <div
+      className={still ? 'spotlight-reveal is-still' : 'spotlight-reveal'}
+      data-tone={night ? 'dark' : 'day'}
+      ref={hostRef}
+      aria-hidden="true"
+    >
       <div className="spotlight-base">
-        <ForestScene night={night} />
+        <img
+          className="spotlight-image spotlight-image-base"
+          src={still ? dragonOpenUrl : dragonClosedUrl}
+          alt=""
+          decoding="async"
+        />
       </div>
       {still ? null : (
         <div className="spotlight-layer" ref={revealRef}>
-          <ForestScene night={night} revealed />
+          <img
+            className="spotlight-image spotlight-image-reveal"
+            src={dragonOpenUrl}
+            alt=""
+            decoding="async"
+          />
         </div>
       )}
     </div>
