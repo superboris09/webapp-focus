@@ -947,7 +947,7 @@ html.timer-night .day-hard .day-minutes {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 0;
   pointer-events: none;
   background:
     linear-gradient(90deg, rgba(4, 27, 19, 0.72) 0%, rgba(4, 27, 19, 0.28) 34%, transparent 52%),
@@ -956,21 +956,20 @@ html.timer-night .day-hard .day-minutes {
 
 .select-hero {
   position: absolute;
-  z-index: 0;
-  top: -4%;
-  right: -6%;
-  bottom: -8%;
-  width: 68%;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
-.puppy,
-.puppy svg {
+.dragon,
+.dragon-canvas {
   width: 100%;
   height: 100%;
 }
 
-.puppy svg {
+.dragon-canvas {
   display: block;
 }
 
@@ -982,6 +981,7 @@ html.timer-night .day-hard .day-minutes {
   justify-content: center;
   min-height: calc(100svh - var(--header-h));
   padding: 2.4rem 1.25rem 2rem clamp(1.6rem, 4vw, 3.4rem);
+  text-shadow: 0 2px 18px rgba(4, 27, 19, 0.85);
 }
 
 .select-kicker,
@@ -1249,8 +1249,6 @@ html.timer-night .day-hard .day-minutes {
 
 @media (max-width: 800px) {
   .select-stage { grid-template-columns: minmax(16.5rem, 58%) 1fr; }
-
-  .select-hero { width: 78%; }
 
   .select-title { font-size: 3.6rem; }
 

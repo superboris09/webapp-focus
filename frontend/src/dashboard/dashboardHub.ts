@@ -60,21 +60,6 @@ export type FeatureResult = {
   soon: boolean
 }
 
-export type PuppyBeat = 'glance' | 'track' | 'hop'
-
-/**
- * After the focused row changes, the portrait stops, glances at the camera,
- * tracks that row, then returns to a quiet breath. Reduced motion snaps to the tracked pose.
- */
-export function puppySchedule(reduced: boolean): Array<{ beat: PuppyBeat; at: number }> {
-  if (reduced) return [{ beat: 'track', at: 0 }]
-  return [
-    { beat: 'glance', at: 0 },
-    { beat: 'track', at: 500 },
-    { beat: 'hop', at: 960 },
-  ]
-}
-
 /** Shift the hero artwork toward the focused row. Reduced motion stays framed. */
 export function heroPan(
   focusId: string,
