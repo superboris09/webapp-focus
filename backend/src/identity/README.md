@@ -15,6 +15,8 @@ Routes:
 - `GET /api/auth/google/callback` and `GET /api/auth/facebook/callback` finish that flow.
 - `GET /api/auth/pending` returns the suggested username for a first-time social signup.
 - `POST /api/auth/complete` with `{ username }` creates that social account and sets the session cookie.
+- `POST /api/forgot-password` with `{ email, locale? }` always returns the same success shape. A matching non-guest account receives a one-time reset link.
+- `POST /api/reset-password` with `{ token, password }` sets a new password, marks the email verified, and signs out every session for that account.
 
 Field limits match the account form:
 
@@ -28,4 +30,6 @@ Failures use `{ error, errors, message }`. `errors` maps a field name to a messa
 
 Social login keeps provider tokens on the server for the length of the callback only. The browser receives the existing session cookie, plus short-lived httpOnly cookies for OAuth state and a pending username choice. Google may link to an existing account when the provider reports the email as verified. Facebook email is not treated as verified, so it does not merge. An unverified email that already belongs to an account fails with a generic login error and does not say that the email exists.
 
-Sign-in and sign-up are rate limited. The defaults are 10 wrong passwords per 15 minutes for one username from one address, 30 wrong passwords per 15 minutes for one username from every address, 50 wrong passwords per 15 minutes from one address, and 20 sign-up attempts per hour from one address. The numbers live in `auth-limits.ts`. A correct password clears the count for that username and address. A limited request is `429` with `error: "rate_limited"`, an empty `errors` object, a `Retry-After` header, and a message that does not say whether the username has an account. Counts are stored in `auth_rate_limits` so a restart keeps the lockout. The client address is the socket address unless `TRUST_PROXY` is set.
+Sign-in and sign-up are rate limited. The defaults are 10 wrong passwords per 15 minutes for one username from one address, 30 wrong passwords per 15 minutes for one username from every address, 50 wrong passwords per 15 minutes from one address, and 20 sign-up attempts per hour from one address. Forgot-password requests are limited to 10 per hour from one address and 5 per hour for one email. The numbers live in `auth-limits.ts`. A correct password clears the count for that username and address. A limited request is `429` with `error: "rate_limited"`, an empty `errors` object, a `Retry-After` header, and a message that does not say whether the username has an account. Counts are stored in `auth_rate_limits` so a restart keeps the lockout. The client address is the socket address unless `TRUST_PROXY` is set.
+
+A password reset token is 32 random bytes. Only its SHA-256 hash is stored, and it expires after 30 minutes. Requesting a reset never says whether the email has an account. Guest accounts cannot reset a password. When `RESEND_API_KEY` and `MAIL_FROM` are set, the link is sent through Resend. In local non-production use, an empty key prints the reset URL to the backend console.

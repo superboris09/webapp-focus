@@ -33,6 +33,17 @@ export type UsernameInput = {
   usernameKey: string
 }
 
+export type ForgotPasswordInput = {
+  email: string
+  emailKey: string
+  locale: 'en' | 'de'
+}
+
+export type ResetPasswordInput = {
+  token: string
+  password: string
+}
+
 export type FieldParse<T> =
   | { ok: true; value: T }
   | { ok: false; errors: Record<string, string> }
@@ -80,6 +91,39 @@ export function parseLogin(body: unknown): FieldParse<LoginInput> {
   }
 }
 
+export function parseForgotPassword(body: unknown): FieldParse<ForgotPasswordInput> {
+  const record = asRecord(body)
+  if (!record) return { ok: false, errors: {} }
+
+  const errors: Record<string, string> = {}
+  const email = emailValue(record.email, errors)
+  if (email === null) return { ok: false, errors }
+
+  return {
+    ok: true,
+    value: {
+      email,
+      emailKey: email.toLowerCase(),
+      locale: localeValue(record.locale),
+    },
+  }
+}
+
+export function parseResetPassword(body: unknown): FieldParse<ResetPasswordInput> {
+  const record = asRecord(body)
+  if (!record) return { ok: false, errors: {} }
+
+  const errors: Record<string, string> = {}
+  const token = resetTokenValue(record.token, errors)
+  const password = signupPassword(record.password, errors)
+  if (token === null || password === null) return { ok: false, errors }
+
+  return {
+    ok: true,
+    value: { token, password },
+  }
+}
+
 export function parseUsernameChoice(body: unknown): FieldParse<UsernameInput> {
   const record = asRecord(body)
   if (!record) return { ok: false, errors: {} }
@@ -97,13 +141,36 @@ export function parseUsernameChoice(body: unknown): FieldParse<UsernameInput> {
   }
 }
 
-function asRecord(body: unknown): { username: unknown; email: unknown; password: unknown } | null {
+function asRecord(
+  body: unknown,
+): { username: unknown; email: unknown; password: unknown; token: unknown; locale: unknown } | null {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return null
   return {
     username: readOwn(body, 'username'),
     email: readOwn(body, 'email'),
     password: readOwn(body, 'password'),
+    token: readOwn(body, 'token'),
+    locale: readOwn(body, 'locale'),
   }
+}
+
+function localeValue(value: unknown): 'en' | 'de' {
+  return value === 'de' ? 'de' : 'en'
+}
+
+const RESET_TOKEN_SHAPE = /^[A-Za-z0-9_-]{20,128}$/
+
+function resetTokenValue(value: unknown, errors: Record<string, string>): string | null {
+  const token = asText(value)
+  if (token === null || token.length === 0) {
+    errors.token = 'This reset link is invalid or has expired.'
+    return null
+  }
+  if (!RESET_TOKEN_SHAPE.test(token)) {
+    errors.token = 'This reset link is invalid or has expired.'
+    return null
+  }
+  return token
 }
 
 function readOwn(body: object, key: string): unknown {

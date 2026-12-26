@@ -60,6 +60,8 @@ The API listens on `http://127.0.0.1:3001` unless `HOST` or `PORT` is set. `GET 
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret. Never commit it. |
 | `FACEBOOK_APP_ID` | Meta app id. Facebook login stays hidden unless this, `FACEBOOK_APP_SECRET`, and a public base URL are all set. |
 | `FACEBOOK_APP_SECRET` | Meta app secret. Never commit it. |
+| `RESEND_API_KEY` | Resend API key for password-reset email. Leave empty in local development to print the reset URL instead. |
+| `MAIL_FROM` | Sender address for password-reset email, for example `Focus <noreply@example.com>`. Required together with `RESEND_API_KEY` before mail is sent. |
 
 When neither path is set, the file is `backend/data/app.db`. `backend/data/` is gitignored, so the database, its WAL sidecars, and the imported JSON file stay out of git.
 
@@ -72,6 +74,8 @@ The SQLite adapter turns on `PRAGMA foreign_keys`, sets `PRAGMA journal_mode = W
 A new student can create an account with a username, email, and password, or continue with Google or Facebook when those providers are configured. A returning student logs in with the username chosen at sign-up, or with Google or Facebook.
 
 A visitor can also choose **Continue as Guest**. That creates an ephemeral account (`POST /api/auth/guest`) with a session-only cookie. Guest data is deleted when the visitor exits guest mode, when a new tab finds a leftover guest cookie without the matching tab marker, and when idle or expired guest cleanup runs. Guest accounts cannot sign in with a password or OAuth.
+
+A student who signed up with a password can request a reset from **Forgot password?** on the login page. `POST /api/forgot-password` always answers the same way, whether or not that email has an account. The email link opens `/reset-password` and expires after 30 minutes. A successful reset replaces the password, signs out every existing session, and marks the email verified. Guest accounts cannot use this flow.
 
 Social login uses the authorization-code flow on the server. The browser never stores a Google or Facebook token. After the provider returns, the app sets the same httpOnly session cookie as password login. A first-time social user must pick a username before the account is created.
 
@@ -86,7 +90,7 @@ Copy [`.env.example`](.env.example) and fill in the values. Redirect URIs:
 
 ## Sign-in and sign-up limits
 
-Guessing a password, or creating a lot of accounts from one place, is slowed down. There is no password-change page.
+Guessing a password, requesting a reset, or creating a lot of accounts from one place, is slowed down.
 
 | What is limited | Default |
 | --- | --- |
@@ -95,6 +99,8 @@ Guessing a password, or creating a lot of accounts from one place, is slowed dow
 | Wrong password from one address, any username | 50 every 15 minutes |
 | Sign-up attempts from one address | 20 every hour |
 | Guest session creation from one address | 20 every hour |
+| Forgot-password requests from one address | 10 every hour |
+| Forgot-password requests for one email | 5 every hour |
 
 A correct password clears the count for that email and that address. The wider counts stay, so one success does not erase a burst of other wrong tries.
 
@@ -119,6 +125,7 @@ Current files:
 - `0003_notes.sql` — `notes` metadata, ready for the notes module to use
 - `0015_social_identities.sql` — `social_identities`, `oauth_states`, and `oauth_pending`
 - `0018_guest_accounts.sql` — `is_guest`, `last_active_at`, and `expires_at` on `accounts`
+- `0019_password_reset_tokens.sql` — hashed one-time password reset tokens
 
 `0003_notes.sql` does not add a notes repository. The table matches the notes document shape: text ids, `student_id` referencing `accounts`, nullable `topic_id` with no topics table yet, integer `0`/`1` for `thumb_available` and `preview_pdf_available`, and ISO-8601 `created_at`, `updated_at`, and nullable `deleted_at`.
 

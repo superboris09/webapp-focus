@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { parseLogin, parseSignup } from './fields.js'
+import { parseForgotPassword, parseLogin, parseResetPassword, parseSignup } from './fields.js'
 
 const signup = {
   username: 'ada_lovelace',
@@ -104,6 +104,30 @@ describe('parseLogin', () => {
     assert.deepEqual(parseLogin({ username: 'ada', password: 'a'.repeat(129) }), {
       ok: false,
       errors: { password: 'Use 128 characters or fewer.' },
+    })
+  })
+})
+
+describe('parseForgotPassword', () => {
+  it('trims the email and keeps a German locale when asked', () => {
+    const parsed = parseForgotPassword({ email: '  Ada@Example.com  ', locale: 'de' })
+    assert.equal(parsed.ok, true)
+    if (!parsed.ok) return
+    assert.equal(parsed.value.email, 'Ada@Example.com')
+    assert.equal(parsed.value.emailKey, 'ada@example.com')
+    assert.equal(parsed.value.locale, 'de')
+  })
+})
+
+describe('parseResetPassword', () => {
+  it('keeps the password exactly and rejects a short one', () => {
+    const token = 'a'.repeat(32)
+    const parsed = parseResetPassword({ token, password: ' 1234567' })
+    assert.equal(parsed.ok, true)
+    if (parsed.ok) assert.equal(parsed.value.password, ' 1234567')
+    assert.deepEqual(parseResetPassword({ token, password: 'short' }), {
+      ok: false,
+      errors: { password: 'Use at least 8 characters.' },
     })
   })
 })

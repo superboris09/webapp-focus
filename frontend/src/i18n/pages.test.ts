@@ -8,7 +8,9 @@ import CheckInPage from '../check-in/CheckInPage'
 import DashboardPage from '../dashboard/DashboardPage'
 import FlashcardsPage from '../flashcards/FlashcardsPage'
 import TimerPage from '../focus/TimerPage'
+import ForgotPasswordPage from '../identity/ForgotPasswordPage'
 import LoginPage from '../identity/LoginPage'
+import ResetPasswordPage from '../identity/ResetPasswordPage'
 import SignupPage from '../identity/SignupPage'
 import PerformancePage from '../insights/ui/PerformancePage'
 import NotesPage from '../notes/NotesPage'
@@ -69,6 +71,8 @@ const PAGES: Array<{ path: string; page: ReactElement; en: string; de: string }>
   { path: '/privacy', page: createElement(PrivacyPage), en: 'PRIVACY POLICY — FOCUS', de: 'DATENSCHUTZERKLÄRUNG — FOCUS' },
   { path: '/impressum', page: createElement(ImpressumPage), en: 'LEGAL NOTICE (IMPRESSUM)', de: 'Angaben gemäß § 5 DDG' },
   { path: '/login', page: createElement(LoginPage), en: 'Open the week already on your account.', de: 'Öffne die Woche, die schon in deinem Konto liegt.' },
+  { path: '/forgot-password', page: createElement(ForgotPasswordPage), en: 'Reset the password for this account.', de: 'Setze das Passwort für dieses Konto zurück.' },
+  { path: '/reset-password?token=abcdefghijklmnopqrstuv', page: createElement(ResetPasswordPage), en: 'Choose a new password.', de: 'Wähle ein neues Passwort.' },
   { path: '/signup', page: createElement(SignupPage), en: 'Create the account that holds your week.', de: 'Erstelle das Konto, das deine Woche hält.' },
   { path: '/dashboard', page: createElement(DashboardPage), en: 'Stay with one quiet hour.', de: 'Bleib bei einer ruhigen Stunde.' },
 

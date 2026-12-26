@@ -8,7 +8,9 @@ import ModuleEditorPage from '../pages/demo/ModuleEditorPage'
 import DashboardPage from '../dashboard/DashboardPage'
 import PerformancePage from '../insights/ui/PerformancePage'
 import TimerPage from '../focus/TimerPage'
+import ForgotPasswordPage from '../identity/ForgotPasswordPage'
 import LoginPage from '../identity/LoginPage'
+import ResetPasswordPage from '../identity/ResetPasswordPage'
 import SignupPage from '../identity/SignupPage'
 import UsernamePage from '../identity/UsernamePage'
 import NotesPage from '../notes/NotesPage'
@@ -86,6 +88,8 @@ export default function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/signup/username" element={<UsernamePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/impressum" element={<ImpressumPage />} />
