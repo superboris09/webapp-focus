@@ -24,7 +24,7 @@ function startClock(host: HTMLDivElement, reduced: boolean) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40)
   camera.position.set(0, 0.05, 11)
 
-  const light = new THREE.DirectionalLight('#fcf6e4', 2.2)
+  const light = new THREE.DirectionalLight('#f4faf6', 2.0)
   light.position.set(2.4, 3.2, 4)
   scene.add(light)
   scene.add(new THREE.AmbientLight('#e7f3ec', 0.55))

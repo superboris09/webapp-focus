@@ -674,7 +674,7 @@ html.reduce-motion .study-line-draw {
 .pdf-stage canvas {
   width: 100%;
   height: auto;
-  background: white;
+  background: #f4faf6;
   box-shadow: 0 10px 28px color-mix(in srgb, var(--ink) 16%, transparent);
 }
 

@@ -1,12 +1,12 @@
 :root {
-  --paper: #fcf6e4;
-  --paper-raised: #fffdf7;
+  --paper: #edf5f0;
+  --paper-raised: #f4faf6;
   --ink: #0f3933;
   --ink-soft: #2c5349;
   --clay: #1e5f4a;
-  --clay-wash: #d7efe4;
+  --clay-wash: #d4ece0;
   --moss: #235d50;
-  --moss-wash: #e7f3ec;
+  --moss-wash: #dfeee5;
   --wash-clay: #69dbb2;
   --wash-moss: #51a387;
   --line: rgba(15, 57, 51, 0.16);
@@ -164,9 +164,15 @@ input:focus-visible {
   padding: 0.4rem 1rem;
   border: 1px solid var(--ink);
   border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
   font: 600 1rem/1 var(--font-body);
   text-decoration: none;
   cursor: pointer;
+}
+
+:where(.button:not(.button-solid):hover:not(:disabled)) {
+  background: var(--moss-wash);
 }
 
 .button-solid {
@@ -375,10 +381,52 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
     linear-gradient(180deg, color-mix(in srgb, var(--paper) 92%, transparent) 0%, color-mix(in srgb, var(--paper) 55%, transparent) 11%, transparent 24%, transparent 78%, color-mix(in srgb, var(--paper) 72%, transparent) 100%);
 }
 
+.spotlight-reveal[data-tone='dark'] .spotlight-image-base {
+  filter: brightness(1.18) contrast(1.03);
+}
+
 .spotlight-reveal[data-tone='dark']::after {
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--paper) 90%, transparent) 0%, color-mix(in srgb, var(--paper) 62%, transparent) 32%, color-mix(in srgb, var(--paper) 18%, transparent) 50%, transparent 68%),
-    linear-gradient(180deg, color-mix(in srgb, var(--paper) 52%, transparent) 0%, transparent 22%, transparent 76%, color-mix(in srgb, var(--paper) 82%, transparent) 100%);
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 82%, transparent) 0%, color-mix(in srgb, var(--paper) 50%, transparent) 32%, color-mix(in srgb, var(--paper) 12%, transparent) 52%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--paper) 38%, transparent) 0%, transparent 20%, transparent 78%, color-mix(in srgb, var(--paper) 68%, transparent) 100%);
+}
+
+.fire-beam-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fire-beam-canvas,
+.fire-beam-static {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.fire-beam-overlay[data-tone='dark'] .fire-beam-canvas,
+.fire-beam-overlay[data-tone='dark'] .fire-beam-static {
+  mix-blend-mode: screen;
+}
+
+.fire-beam-overlay[data-tone='day'] .fire-beam-canvas,
+.fire-beam-overlay[data-tone='day'] .fire-beam-static {
+  mix-blend-mode: normal;
+}
+
+.fire-beam-overlay[data-tone='dark'] .fire-beam-static {
+  background:
+    radial-gradient(ellipse 52% 40% at 95% 24%, rgba(255, 198, 96, 0.22) 0%, rgba(242, 152, 52, 0.09) 48%, transparent 80%),
+    radial-gradient(ellipse 40% 34% at 4% 22%, rgba(255, 192, 102, 0.1) 0%, transparent 72%);
+}
+
+.fire-beam-overlay[data-tone='day'] .fire-beam-static {
+  background:
+    radial-gradient(ellipse 48% 36% at 95% 24%, rgba(245, 174, 58, 0.14) 0%, rgba(255, 210, 105, 0.05) 48%, transparent 78%),
+    radial-gradient(ellipse 36% 30% at 4% 22%, rgba(250, 196, 92, 0.07) 0%, transparent 70%);
 }
 
 @media (max-width: 720px) {
