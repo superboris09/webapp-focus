@@ -35,7 +35,7 @@ Rückstandsübertragung zeigt drei getrennte Tatsachen:
 ## Bundle und Performance
 Die Startseite wird über React.lazy/Suspense erst auf ihrer Route geladen. Dashboard und Timer selbst bleiben unverändert. Vite trennt React/Router und Motion in cachebare Vendor-Dateien. Die Einstiegdatei sank gegenüber B/C von rund 701 kB auf rund 290 kB; die ausgelagerten Vendor-Dateien sind zusätzlich erforderlich, daher ist diese Zahl keine Behauptung einer entsprechenden Reduktion sämtlicher Downloads.
 
-`node frontend/scripts/check-learning-bundle.mjs` prüft nach dem Build die statische Importkette im Vite-Manifest: IntroPage, PaperGradient, ParticleField und Three.js dürfen nicht statisch zum Lerneinstieg gehören. Die bekannte Warnung betrifft weiterhin das dynamisch geladene Three.js-Modul von rund 746 kB. Das Warnlimit wurde nicht erhöht und die 3D-Architektur nicht umgebaut.
+`node frontend/scripts/check-learning-bundle.mjs` prüft nach dem Build die statische Importkette im Vite-Manifest: IntroPage, PaperGradient, SpotlightReveal und Three.js dürfen nicht statisch zum Lerneinstieg gehören. Die bekannte Warnung betrifft weiterhin das dynamisch geladene Three.js-Modul von rund 746 kB. Das Warnlimit wurde nicht erhöht und die 3D-Architektur nicht umgebaut.
 
 ## Geänderte Dateien in UX 1.0D
 Neu:
