@@ -11,7 +11,7 @@ import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import '../reflection/reflection.css'
-import PuppyCompanion from './PuppyCompanion'
+import DragonCompanion, { type DragonTargetPoint } from './DragonCompanion'
 import {
   FEATURE_MENU,
   INITIAL_FEATURE_ID,
@@ -31,9 +31,9 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState('')
   const [nudge, setNudge] = useState<NudgeDecision | null>(null)
   const [nudgeNote, setNudgeNote] = useState('')
-  const [look, setLook] = useState(0)
+  const [targetPoint, setTargetPoint] = useState<DragonTargetPoint | null>(null)
   const optionRefs = useRef(new Map<string, HTMLButtonElement>())
-  const eyeRef = useRef<SVGCircleElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const noticeTimer = useRef<number | null>(null)
 
   useEffect(() => {
@@ -76,13 +76,18 @@ export default function DashboardPage() {
   useLayoutEffect(() => {
     const measure = () => {
       const row = optionRefs.current.get(focusId)
-      const eye = eyeRef.current
-      if (!row || !eye) return
+      const stage = stageRef.current
+      if (!row || !stage) return
       const rowBox = row.getBoundingClientRect()
-      const eyeBox = eye.getBoundingClientRect()
-      const delta = rowBox.top + rowBox.height / 2 - (eyeBox.top + eyeBox.height / 2)
-      const next = Math.max(-20, Math.min(22, delta / 7))
-      setLook((current) => (Math.abs(current - next) < 0.4 ? current : next))
+      const stageBox = stage.getBoundingClientRect()
+      if (stageBox.width <= 0 || stageBox.height <= 0) return
+      const nextX = Math.max(0.08, Math.min(0.48, (rowBox.right - stageBox.left) / stageBox.width))
+      const nextY = Math.max(0.08, Math.min(0.92, (rowBox.top + rowBox.height / 2 - stageBox.top) / stageBox.height))
+      setTargetPoint((current) =>
+        current && Math.abs(current.x - nextX) < 0.005 && Math.abs(current.y - nextY) < 0.005
+          ? current
+          : { x: nextX, y: nextY },
+      )
     }
     measure()
     window.addEventListener('resize', measure)
@@ -126,13 +131,12 @@ export default function DashboardPage() {
         <p id="feature-menu-help" className="sr-only">
           {t('dashboard.help')}
         </p>
-        <div className="select-stage">
-          <PuppyCompanion
+        <div className="select-stage" ref={stageRef}>
+          <DragonCompanion
             focusId={focusId}
-            look={look}
+            targetPoint={targetPoint}
             reduced={reduced}
             pan={heroPan(focusId, reduced)}
-            eyeRef={eyeRef}
           />
           <div className="select-lockup">
             <p className="select-kicker">{t('dashboard.kicker')}</p>

@@ -118,7 +118,8 @@ describe('dashboard feature list', () => {
 
   it.each(['en', 'de'] as const)('lists every feature in %s and opens the matching page', async (language) => {
     const view = await renderDashboard(language)
-    expect(view.container.querySelector('.puppy, .select-hero')).toBeTruthy()
+    expect(view.container.querySelector('.dragon, .select-hero')).toBeTruthy()
+    expect(view.container.querySelector('.puppy')).toBeNull()
     for (const feature of FEATURES) {
       const option = view.container.querySelector(`#feature-option-${feature.id}`)
       expect(option, feature.id).toBeTruthy()
