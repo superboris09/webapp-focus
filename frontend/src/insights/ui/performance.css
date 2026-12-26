@@ -24,7 +24,7 @@
   --series-ink: rgba(15, 57, 51, 0.7);
   --series-band: rgba(30, 95, 74, 0.12);
   --chip-likely: #1e5f4a;
-  --chip-likely-text: #fcf6e4;
+  --chip-likely-text: #f4faf6;
   scroll-behavior: smooth;
 }
 
@@ -35,6 +35,7 @@ html[data-theme='dark'] .performance-page {
   --series-slate: #8eaa98;
   --series-ink: rgba(252, 246, 228, 0.7);
   --series-band: rgba(105, 219, 178, 0.18);
+  --chip-likely-text: #fcf6e4;
 }
 
 .performance-page :focus-visible {

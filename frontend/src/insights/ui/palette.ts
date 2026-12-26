@@ -34,9 +34,9 @@ export function seriesPalette(dark: boolean): SeriesPalette {
     slate: '#3a8070',
     ink: 'rgba(15, 57, 51, 0.7)',
     band: 'rgba(30, 95, 74, 0.12)',
-    paper: '#fcf6e4',
+    paper: '#edf5f0',
     likely: '#1e5f4a',
-    likelyText: '#fcf6e4',
+    likelyText: '#f4faf6',
   }
 }
 

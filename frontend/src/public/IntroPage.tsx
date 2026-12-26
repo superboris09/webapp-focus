@@ -16,6 +16,7 @@ import { useTheme } from './useTheme'
 
 const PaperGradient = lazy(() => import('./PaperGradient'))
 const SpotlightReveal = lazy(() => import('./SpotlightReveal'))
+const ScrollFireBeam = lazy(() => import('./ScrollFireBeam'))
 
 export default function IntroPage() {
   const { t } = useI18n()
@@ -64,12 +65,18 @@ export default function IntroPage() {
             <Suspense fallback={null}>
               <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
             </Suspense>
+            <Suspense fallback={null}>
+              <ScrollFireBeam night={night} still />
+            </Suspense>
             <div className="story-shade" ref={shadeRef} aria-hidden="true" />
           </>
         ) : (
           <>
             <Suspense fallback={null}>
               <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} />
+            </Suspense>
+            <Suspense fallback={null}>
+              <ScrollFireBeam night={night} />
             </Suspense>
             <div className="story-shade" ref={shadeRef} aria-hidden="true">
               {shadeReady ? (

@@ -1,7 +1,7 @@
 import { ShaderGradient, ShaderGradientCanvas } from '@shadergradient/react'
 import type { FocusTheme } from './useTheme'
 
-const PAPER = '#fcf6e4'
+const PAPER = '#edf5f0'
 const CLAY = '#69dbb2'
 const MOSS = '#51a387'
 const DARK_PAPER = '#051a13'
@@ -39,7 +39,7 @@ export default function PaperGradient({ animate, theme }: { animate: boolean; th
         uDensity={1.2}
         uFrequency={0}
         uAmplitude={2}
-        brightness={dark ? 0.42 : 1.15}
+        brightness={dark ? 0.42 : 0.98}
         grain="on"
         grainBlending={0.85}
         lightType="3d"
