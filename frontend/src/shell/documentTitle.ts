@@ -20,6 +20,8 @@ export function documentTitle(pathname: string) {
     '/signup': t('nav.titles.signUp'),
     '/signup/username': t('nav.titles.username'),
     '/login': t('nav.titles.logIn'),
+    '/forgot-password': t('nav.titles.forgotPassword'),
+    '/reset-password': t('nav.titles.resetPassword'),
     '/terms': t('nav.titles.terms'),
     '/privacy': t('nav.titles.privacy'),
     '/impressum': t('nav.titles.impressum'),

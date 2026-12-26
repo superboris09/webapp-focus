@@ -49,6 +49,8 @@ export const nav: WidenMessages<typeof EnNav> = {
     signUp: 'Registrieren · Focus',
     username: 'Benutzernamen wählen · Focus',
     logIn: 'Anmelden · Focus',
+    forgotPassword: 'Passwort vergessen · Focus',
+    resetPassword: 'Passwort zurücksetzen · Focus',
     terms: 'Nutzungsbedingungen · Focus',
     privacy: 'Datenschutz · Focus',
     impressum: 'Impressum · Focus',

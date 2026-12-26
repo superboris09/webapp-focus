@@ -92,6 +92,11 @@ async function dispatch(
     return
   }
 
+  if (pathname === '/api/forgot-password' || pathname === '/api/reset-password') {
+    await dispatchPasswordReset(application, pathname, req, res, trustProxyHops)
+    return
+  }
+
   if (pathname === '/api/auth/guest' || pathname === '/api/auth/guest/end') {
     await dispatchGuest(application, pathname, req, res, trustProxyHops)
     return
@@ -474,6 +479,41 @@ async function dispatchAccount(
         ? await application.identity.signup(body, cookieHeader(req), client)
         : await application.identity.login(body, cookieHeader(req), client)
     sendJson(res, pathname === '/api/signup' ? 201 : 200, result.student, result.setCookie)
+  } catch (error) {
+    writeIdentityError(res, error)
+  }
+}
+
+async function dispatchPasswordReset(
+  application: App,
+  pathname: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  trustProxyHops: number,
+): Promise<void> {
+  if (req.method !== 'POST') {
+    req.resume()
+    sendJson(res, 405, { error: 'method_not_allowed' })
+    return
+  }
+
+  const body = await readAccountBody(application, req, res)
+  if (body === undefined) return
+
+  try {
+    const client = { ip: clientAddress(req, trustProxyHops), secure: requestIsSecure(req, trustProxyHops) }
+    if (pathname === '/api/forgot-password') {
+      const result = await application.passwordReset.requestReset(body, client)
+      sendJson(res, 200, result)
+      return
+    }
+    const result = await application.passwordReset.completeReset(body, client)
+    const secure = requestIsSecure(req, trustProxyHops)
+    sendJson(res, 200, result, [
+      application.identity.clearSessionCookie(secure),
+      clearCookie(OAUTH_STATE_COOKIE, secure),
+      clearCookie(OAUTH_PENDING_COOKIE, secure),
+    ])
   } catch (error) {
     writeIdentityError(res, error)
   }

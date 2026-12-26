@@ -46,6 +46,8 @@ export const nav = {
     signUp: 'Sign up · Focus',
     username: 'Choose a username · Focus',
     logIn: 'Log in · Focus',
+    forgotPassword: 'Forgot password · Focus',
+    resetPassword: 'Reset password · Focus',
     terms: 'Terms · Focus',
     privacy: 'Privacy · Focus',
     impressum: 'Legal Notice · Focus',

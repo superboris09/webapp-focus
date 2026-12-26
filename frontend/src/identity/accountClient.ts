@@ -202,6 +202,83 @@ export function oauthStartPath(provider: 'google' | 'facebook', next: string | n
   return `/api/auth/${provider}/start${query}`
 }
 
+export const FORGOT_UNAVAILABLE = 'The account service is not connected. No reset email was sent.'
+export const RESET_UNAVAILABLE = 'The account service is not connected. The password was not changed.'
+export const FORGOT_SENT = 'If an account exists for that email, we sent a reset link.'
+export const RESET_INVALID = 'This reset link is invalid or has expired.'
+
+export type PasswordResetState = 'idle' | 'invalid' | 'submitting' | 'unavailable' | 'limited' | 'sent' | 'done'
+
+export type PasswordResetResult = {
+  state: PasswordResetState
+  errors: Record<string, string>
+  message: string
+}
+
+export const idlePasswordReset: PasswordResetResult = { state: 'idle', errors: {}, message: '' }
+
+export async function requestForgotPassword(email: string, locale: 'en' | 'de'): Promise<PasswordResetResult> {
+  return postPasswordReset(
+    '/api/forgot-password',
+    { email: email.trim(), locale },
+    { unavailable: FORGOT_UNAVAILABLE, success: 'sent', successMessage: FORGOT_SENT },
+  )
+}
+
+export async function requestResetPassword(token: string, password: string): Promise<PasswordResetResult> {
+  return postPasswordReset(
+    '/api/reset-password',
+    { token, password },
+    { unavailable: RESET_UNAVAILABLE, success: 'done', successMessage: '' },
+  )
+}
+
+async function postPasswordReset(
+  path: string,
+  body: unknown,
+  copy: { unavailable: string; success: 'sent' | 'done'; successMessage: string },
+): Promise<PasswordResetResult> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ACCOUNT_TIMEOUT_MS),
+    })
+  } catch {
+    return { state: 'unavailable', errors: {}, message: copy.unavailable }
+  }
+
+  if (response.status === 200) {
+    return { state: copy.success, errors: {}, message: copy.successMessage }
+  }
+
+  if (response.status === 429) {
+    const failure = await readFailure(response)
+    return {
+      state: 'limited',
+      errors: {},
+      message: tooManyAttempts(response.headers.get('Retry-After'), failure.message),
+    }
+  }
+
+  if (response.status === 400) {
+    const failure = await readFailure(response)
+    return {
+      state: 'invalid',
+      errors: failure.errors,
+      message: failure.message || INVALID_MESSAGE,
+    }
+  }
+
+  return { state: 'unavailable', errors: {}, message: copy.unavailable }
+}
+
 export const GUEST_UNAVAILABLE = 'Guest mode is not available right now. You were not signed in.'
 
 export async function requestGuest(): Promise<AccountResult> {

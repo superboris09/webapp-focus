@@ -64,6 +64,21 @@ export function loginErrors(username: string, password: string): Record<string, 
   return errors
 }
 
+export function forgotPasswordErrors(email: string): Record<string, string> {
+  const errors: Record<string, string> = {}
+  const emailMessage = emailError(email)
+  if (emailMessage) errors.email = emailMessage
+  return errors
+}
+
+export function resetPasswordErrors(password: string, confirm: string): Record<string, string> {
+  const errors: Record<string, string> = {}
+  const passwordMessage = signupPasswordError(password)
+  if (passwordMessage) errors.password = passwordMessage
+  if (confirm !== password) errors.confirm = t('auth.confirmPassword')
+  return errors
+}
+
 export function signupErrors(input: AccountInput): Record<string, string> {
   const errors: Record<string, string> = {}
   const usernameMessage = usernameError(input.username)

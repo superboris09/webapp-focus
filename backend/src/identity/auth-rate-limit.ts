@@ -35,6 +35,13 @@ export type AuthRateLimiter = {
   beginOAuth(ip: string): RateLimitDecision
   /** Reserve one guest-session creation from this address. */
   beginGuest(ip: string): RateLimitDecision
+  /**
+   * Reserve one forgot-password request for this email and address.
+   * A block does not add to the count and does not move the window.
+   */
+  beginForgotPassword(emailKey: string, ip: string): RateLimitDecision
+  /** Reserve one reset-password attempt from this address. */
+  beginResetPassword(ip: string): RateLimitDecision
 }
 
 export type AuthRateLimiterOptions = {
@@ -57,6 +64,12 @@ export const unlimitedAuthRateLimiter: AuthRateLimiter = {
   beginGuest() {
     return { limited: false }
   },
+  beginForgotPassword() {
+    return { limited: false }
+  },
+  beginResetPassword() {
+    return { limited: false }
+  },
 }
 
 export const authLimitKeys = {
@@ -77,6 +90,15 @@ export const authLimitKeys = {
   },
   guestIp(ip: string): string {
     return key('guest-ip', ip)
+  },
+  forgotPasswordIp(ip: string): string {
+    return key('forgot-password-ip', ip)
+  },
+  forgotPasswordEmail(emailKey: string): string {
+    return key('forgot-password-email', emailKey)
+  },
+  resetPasswordIp(ip: string): string {
+    return key('reset-password-ip', ip)
   },
 }
 
@@ -161,6 +183,46 @@ export function createAuthRateLimiter(db: SqlDatabase, options?: AuthRateLimiter
         const bucket = authLimitKeys.guestIp(ip)
         const state = readBucket(db, bucket, at, limits.guestIp.windowMs)
         const blocked = blocking([{ state, limit: limits.guestIp.limit }], at)
+        if (blocked) return blocked
+        writeBucket(db, bucket, state)
+        trimToMax(db, limits.maxBuckets)
+        return { limited: false }
+      })
+    },
+
+    beginForgotPassword(emailKey, ip) {
+      return db.transaction(() => {
+        const at = clock(now)
+        deleteExpired(db, at)
+        const address = readBucket(db, authLimitKeys.forgotPasswordIp(ip), at, limits.forgotPasswordIp.windowMs)
+        const email = readBucket(
+          db,
+          authLimitKeys.forgotPasswordEmail(emailKey),
+          at,
+          limits.forgotPasswordEmail.windowMs,
+        )
+        const blocked = blocking(
+          [
+            { state: address, limit: limits.forgotPasswordIp.limit },
+            { state: email, limit: limits.forgotPasswordEmail.limit },
+          ],
+          at,
+        )
+        if (blocked) return blocked
+        writeBucket(db, authLimitKeys.forgotPasswordIp(ip), address)
+        writeBucket(db, authLimitKeys.forgotPasswordEmail(emailKey), email)
+        trimToMax(db, limits.maxBuckets)
+        return { limited: false }
+      })
+    },
+
+    beginResetPassword(ip) {
+      return db.transaction(() => {
+        const at = clock(now)
+        deleteExpired(db, at)
+        const bucket = authLimitKeys.resetPasswordIp(ip)
+        const state = readBucket(db, bucket, at, limits.resetPasswordIp.windowMs)
+        const blocked = blocking([{ state, limit: limits.resetPasswordIp.limit }], at)
         if (blocked) return blocked
         writeBucket(db, bucket, state)
         trimToMax(db, limits.maxBuckets)

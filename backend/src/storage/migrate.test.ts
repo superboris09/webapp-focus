@@ -51,6 +51,7 @@ describe('migrations', () => {
       '0016_study_links.sql',
       '0017_account_email_verified.sql',
       '0018_guest_accounts.sql',
+      '0019_password_reset_tokens.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -80,6 +81,7 @@ describe('migrations', () => {
         '0016_study_links',
         '0017_account_email_verified',
         '0018_guest_accounts',
+        '0019_password_reset_tokens',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -103,6 +105,7 @@ describe('migrations', () => {
           '0016_study_links',
           '0017_account_email_verified',
           '0018_guest_accounts',
+          '0019_password_reset_tokens',
         ],
       )
 
@@ -128,6 +131,7 @@ describe('migrations', () => {
         'notes',
         'oauth_pending',
         'oauth_states',
+        'password_reset_tokens',
         'schema_migrations',
         'social_identities',
         'transition_warning_settings',
@@ -363,7 +367,13 @@ describe('migrations', () => {
       const older = join(directory, 'older')
       mkdirSync(older)
       for (const name of readdirSync(migrationsDirectory)) {
-        if (name === '0017_account_email_verified.sql' || name === '0018_guest_accounts.sql') continue
+        if (
+          name === '0017_account_email_verified.sql' ||
+          name === '0018_guest_accounts.sql' ||
+          name === '0019_password_reset_tokens.sql'
+        ) {
+          continue
+        }
         copyFileSync(join(migrationsDirectory, name), join(older, name))
       }
       migrate(db, older)
@@ -380,7 +390,11 @@ describe('migrations', () => {
       )
 
       const applied = migrate(db, migrationsDirectory)
-      assert.deepEqual(applied, ['0017_account_email_verified', '0018_guest_accounts'])
+      assert.deepEqual(applied, [
+        '0017_account_email_verified',
+        '0018_guest_accounts',
+        '0019_password_reset_tokens',
+      ])
       const saved = db.get(
         'SELECT id, email, email_key, email_verified FROM accounts WHERE id = ?',
         ['student-1'],
