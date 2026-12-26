@@ -208,13 +208,13 @@ function makeMatcap(night: boolean) {
   if (!ctx) return new THREE.Texture()
   const shade = ctx.createRadialGradient(24, 20, 2, 32, 34, 36)
   if (night) {
-    shade.addColorStop(0, '#ffffff')
-    shade.addColorStop(0.42, '#c9a6ff')
-    shade.addColorStop(1, '#ff7eb6')
+    shade.addColorStop(0, '#fcf6e4')
+    shade.addColorStop(0.42, '#69dbb2')
+    shade.addColorStop(1, '#f2cc5a')
   } else {
-    shade.addColorStop(0, '#f7f3ec')
-    shade.addColorStop(0.42, '#d9cfc3')
-    shade.addColorStop(1, '#6a6158')
+    shade.addColorStop(0, '#fffdf7')
+    shade.addColorStop(0.42, '#b7e4cf')
+    shade.addColorStop(1, '#1e5f4a')
   }
   ctx.fillStyle = shade
   ctx.fillRect(0, 0, 64, 64)

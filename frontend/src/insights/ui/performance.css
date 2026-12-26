@@ -17,24 +17,24 @@
 }
 
 .performance-page {
-  --series-actual: #2c4638;
-  --series-goal: #221c16;
-  --series-ochre: #a8741f;
-  --series-slate: #4f6475;
-  --series-ink: rgba(34, 28, 22, 0.7);
-  --series-band: rgba(44, 70, 56, 0.12);
-  --chip-likely: #2c4638;
-  --chip-likely-text: #fff;
+  --series-actual: #1e5f4a;
+  --series-goal: #0f3933;
+  --series-ochre: #7a4f10;
+  --series-slate: #3a8070;
+  --series-ink: rgba(15, 57, 51, 0.7);
+  --series-band: rgba(30, 95, 74, 0.12);
+  --chip-likely: #1e5f4a;
+  --chip-likely-text: #fcf6e4;
   scroll-behavior: smooth;
 }
 
 html[data-theme='dark'] .performance-page {
-  --series-actual: #8fb59c;
-  --series-goal: #efe6d6;
-  --series-ochre: #d8a957;
-  --series-slate: #9fb0c0;
-  --series-ink: rgba(246, 240, 230, 0.7);
-  --series-band: rgba(143, 181, 156, 0.18);
+  --series-actual: #69dbb2;
+  --series-goal: #fcf6e4;
+  --series-ochre: #f2cc5a;
+  --series-slate: #8eaa98;
+  --series-ink: rgba(252, 246, 228, 0.7);
+  --series-band: rgba(105, 219, 178, 0.18);
 }
 
 .performance-page :focus-visible {
@@ -579,7 +579,7 @@ html[data-theme='dark'] .verdict-likely {
 
 .health-switch.is-on .health-knob { background: var(--paper); }
 
-html[data-theme='dark'] .health-switch.is-on .health-knob { background: #1b1713; }
+html[data-theme='dark'] .health-switch.is-on .health-knob { background: #051a13; }
 
 .health-state { margin-left: auto; }
 
