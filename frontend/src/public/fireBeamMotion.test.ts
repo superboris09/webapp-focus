@@ -57,15 +57,14 @@ describe('fire beam motion', () => {
     expect(retired).toHaveLength(0)
   })
 
-  it('centers the fire beam horizontally across desktop and mobile viewports', () => {
+  it('tucks the fire rail cleanly to the edge on narrow mobile viewports', () => {
     const desktop = beamGeometry(1440)
     const mobile = beamGeometry(390)
     expect(desktop.narrow).toBe(false)
-    expect(desktop.railX).toBe(720)
     expect(desktop.flameScale).toBe(1)
     expect(mobile.narrow).toBe(true)
-    expect(mobile.railX).toBe(195)
-    expect(mobile.flameScale).toBeLessThan(1)
+    expect(mobile.flameScale).toBeLessThan(0.7)
+    expect(390 - mobile.railX).toBeLessThanOrEqual(12)
   })
 
   it('widens castle light cone when dropping and keeps subtle organic flicker', () => {

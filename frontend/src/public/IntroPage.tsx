@@ -88,7 +88,7 @@ export default function IntroPage() {
           </>
         )}
       </IntroEffectsBoundary>
-      <main className="intro-main">
+      <main>
         <section className="opening" ref={openingRef}>
           <p className="kicker">{t('home.kicker')}</p>
           <SplitScrollText
