@@ -6,67 +6,54 @@ import {
   dragonFireState,
   dragonGazeAngles,
   dragonIntroState,
-  project3D,
-  sampleDragonSpine,
 } from './dragonMotion'
 
-describe('dragon 3D entrance, gaze tracking, and fire breath choreography', () => {
-  it('shows distant swirling scales first with the head in shadows, then reveals head and eyes as it approaches in 3D', () => {
+describe('dragon right-side entrance, gaze tracking, and fire breath choreography', () => {
+  it('slides slowly in from the right edge once, fading in background scales and dragon head before settling permanently', () => {
     const start = dragonIntroState(0, false)
-    const earlyFade = dragonIntroState(0.85, false)
-    const midSwirl = dragonIntroState(2.4, false)
-    const nearClear = dragonIntroState(3.7, false)
+    const early = dragonIntroState(0.7, false)
+    const mid = dragonIntroState(2.0, false)
+    const nearEnd = dragonIntroState(3.4, false)
     const settled = dragonIntroState(DRAGON_INTRO_DURATION + 4, false)
 
-    // Initial fade-in: scales visible from far away while head and eyes stay shrouded in shadows.
+    // Starts off-screen to the right and hidden.
     expect(start.fadeOpacity).toBe(0)
-    expect(earlyFade.scalesOpacity).toBeGreaterThan(0.6)
-    expect(earlyFade.headReveal).toBe(0)
-    expect(earlyFade.eyeGlow).toBe(0)
-    expect(earlyFade.approachZ).toBeGreaterThan(4.2)
+    expect(start.slideOffsetX).toBe(1)
+    expect(start.headReveal).toBe(0)
+    expect(start.eyeGlow).toBe(0)
 
-    // Mid-swirl: dragon lunges closer in 3D perspective (smaller Z => larger projected scale) and head/eyes emerge.
-    expect(midSwirl.approachZ).toBeLessThan(earlyFade.approachZ)
-    expect(midSwirl.headReveal).toBeGreaterThan(0.2)
-    expect(midSwirl.eyeGlow).toBeGreaterThan(0.05)
-    expect(midSwirl.swirlTurns).toBeGreaterThan(earlyFade.swirlTurns)
+    // Early entrance: scales backdrop and faded silhouette begin gliding left from the right edge.
+    expect(early.fadeOpacity).toBeGreaterThan(0.35)
+    expect(early.scalesBackdropOpacity).toBeGreaterThan(0.3)
+    expect(early.slideOffsetX).toBeLessThan(1)
+    expect(early.slideOffsetX).toBeGreaterThan(0.4)
 
-    // Near clear-out and settled one-time finish (never loops back to intro).
-    expect(nearClear.approachZ).toBeLessThan(midSwirl.approachZ)
-    expect(nearClear.headReveal).toBeGreaterThan(0.9)
-    expect(nearClear.eyeGlow).toBeGreaterThan(0.9)
+    // Mid-entrance: continues moving monotonically toward final perch as head and eyes emerge.
+    expect(mid.slideOffsetX).toBeLessThan(early.slideOffsetX)
+    expect(mid.headReveal).toBeGreaterThan(early.headReveal)
+    expect(mid.eyeGlow).toBeGreaterThan(0.2)
+
+    // Near clear-out and permanent settled finish (never loops back).
+    expect(nearEnd.slideOffsetX).toBeLessThan(mid.slideOffsetX)
+    expect(nearEnd.headReveal).toBeGreaterThan(0.9)
+    expect(nearEnd.eyeGlow).toBeGreaterThan(0.95)
     expect(settled.settled).toBe(true)
     expect(settled.progress).toBe(1)
+    expect(settled.slideOffsetX).toBe(0)
     expect(settled.hazeOpacity).toBe(0)
     expect(settled.headReveal).toBe(1)
     expect(settled.eyeGlow).toBe(1)
-    expect(settled.swirlAmplitude).toBe(0)
-
-    // True 3D perspective: closer Z projects larger on screen.
-    const farProj = project3D({ x: 0.4, y: 0, z: earlyFade.approachZ }, 900, 450, 620)
-    const closeProj = project3D({ x: 0.4, y: 0, z: settled.approachZ }, 900, 450, 620)
-    expect(closeProj.scale).toBeGreaterThan(farProj.scale * 3)
+    expect(settled.scalesBackdropOpacity).toBe(1)
   })
 
   it('snaps directly to settled clear pose when reduced motion is enabled', () => {
     const reduced = dragonIntroState(0, true)
     expect(reduced.settled).toBe(true)
+    expect(reduced.slideOffsetX).toBe(0)
     expect(reduced.headReveal).toBe(1)
     expect(reduced.eyeGlow).toBe(1)
+    expect(reduced.scalesBackdropOpacity).toBe(1)
     expect(reduced.hazeOpacity).toBe(0)
-    expect(reduced.swirlAmplitude).toBe(0)
-  })
-
-  it('swirls spine segments through 3D depth during entrance and settles into an S-curved neck receding in Z', () => {
-    const head = { x: 0.12, y: -0.04, z: 1.18 }
-    const settled = dragonIntroState(DRAGON_INTRO_DURATION + 1, false)
-    const neck = sampleDragonSpine(0, settled, 5, 0, 0, head)
-    const tail = sampleDragonSpine(1, settled, 5, 0, 0, head)
-    expect(tail.z).toBeGreaterThan(neck.z + 1.5)
-
-    const early = dragonIntroState(1.0, false)
-    const earlyNeck = sampleDragonSpine(0, early, 1, 0, 0, head)
-    expect(earlyNeck.z).toBeGreaterThan(neck.z + 2)
   })
 
   it('tracks top, middle, and bottom feature options smoothly in pitch and pupil direction', () => {
