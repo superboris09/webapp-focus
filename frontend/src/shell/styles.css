@@ -429,6 +429,12 @@ main { position: relative; z-index: 1; padding-left: 0.55rem; }
     radial-gradient(ellipse 36% 30% at 4% 22%, rgba(250, 196, 92, 0.07) 0%, transparent 70%);
 }
 
+@media print {
+  .fire-beam-overlay {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .spotlight-image {
     object-position: 68% center;

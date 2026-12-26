@@ -6,9 +6,11 @@ import {
   beamSpread,
   decayDropEnergy,
   flickerFactor,
+  isScrollableContainer,
   scrollDropImpulse,
   scrollRatio,
   spawnDropPulse,
+  virtualScrollProgress,
 } from './fireBeamMotion'
 
 describe('fire beam motion', () => {
@@ -78,5 +80,17 @@ describe('fire beam motion', () => {
       expect(f).toBeGreaterThan(0.9)
       expect(f).toBeLessThan(1.1)
     }
+  })
+
+  it('detects genuinely scrollable inner containers and advances virtual scroll progress on short screens', () => {
+    expect(isScrollableContainer(800, 800)).toBe(false)
+    expect(isScrollableContainer(820, 800)).toBe(false)
+    expect(isScrollableContainer(900, 800)).toBe(true)
+
+    const down = virtualScrollProgress(0, 225, 900)
+    expect(down).toBeCloseTo(0.25, 5)
+    expect(virtualScrollProgress(down, -225, 900)).toBeCloseTo(0, 5)
+    expect(virtualScrollProgress(0.9, 500, 900)).toBe(1)
+    expect(virtualScrollProgress(0.1, -500, 900)).toBe(0)
   })
 })

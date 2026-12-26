@@ -18,6 +18,17 @@ export function scrollRatio(scrollY: number, scrollHeight: number, viewportHeigh
   return clamp01(scrollY / maxScroll)
 }
 
+export function isScrollableContainer(scrollHeight: number, clientHeight: number) {
+  return Number.isFinite(scrollHeight) && Number.isFinite(clientHeight) && scrollHeight - clientHeight > 24
+}
+
+export function virtualScrollProgress(currentProgress: number, deltaY: number, viewportHeight: number) {
+  const base = clamp01(currentProgress)
+  if (!Number.isFinite(deltaY) || deltaY === 0) return base
+  const span = Math.max(Number.isFinite(viewportHeight) ? viewportHeight : 0, 480)
+  return clamp01(base + deltaY / span)
+}
+
 export function beamHeadY(progress: number, viewportHeight: number, headerHeight: number) {
   const safeHeight = Math.max(viewportHeight, 1)
   const topAnchor = Math.max(headerHeight + 48, safeHeight * 0.22)
