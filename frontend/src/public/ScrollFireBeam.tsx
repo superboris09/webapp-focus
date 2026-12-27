@@ -285,39 +285,25 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
         outerGrad.addColorStop(0.76, `rgba(255, 168, 50, ${(0.62 * alphaScale).toFixed(3)})`)
         outerGrad.addColorStop(1, 'rgba(255, 128, 28, 0)')
       } else {
-        outerGrad.addColorStop(0, 'rgba(18, 140, 96, 0)')
-        outerGrad.addColorStop(0.3, `rgba(28, 168, 112, ${(0.38 * alphaScale).toFixed(3)})`)
-        outerGrad.addColorStop(0.76, `rgba(72, 214, 148, ${(0.66 * alphaScale).toFixed(3)})`)
-        outerGrad.addColorStop(1, 'rgba(34, 156, 108, 0)')
+        outerGrad.addColorStop(0, 'rgba(210, 74, 16, 0)')
+        outerGrad.addColorStop(0.3, `rgba(232, 102, 22, ${(0.38 * alphaScale).toFixed(3)})`)
+        outerGrad.addColorStop(0.76, `rgba(246, 146, 28, ${(0.66 * alphaScale).toFixed(3)})`)
+        outerGrad.addColorStop(1, 'rgba(226, 92, 20, 0)')
       }
       renderBand(1.0, outerGrad, 3.8 + energy * 2.8, 0.036, 0)
 
       const midGrad = ctx.createLinearGradient(0, topY, 0, bottomY)
-      if (dark) {
-        midGrad.addColorStop(0, 'rgba(255, 168, 48, 0)')
-        midGrad.addColorStop(0.35, `rgba(255, 198, 76, ${(0.62 * alphaScale).toFixed(3)})`)
-        midGrad.addColorStop(0.8, `rgba(255, 232, 138, ${(0.88 * alphaScale).toFixed(3)})`)
-        midGrad.addColorStop(1, 'rgba(255, 180, 62, 0)')
-      } else {
-        midGrad.addColorStop(0, 'rgba(72, 214, 148, 0)')
-        midGrad.addColorStop(0.35, `rgba(105, 230, 172, ${(0.62 * alphaScale).toFixed(3)})`)
-        midGrad.addColorStop(0.8, `rgba(176, 250, 210, ${(0.88 * alphaScale).toFixed(3)})`)
-        midGrad.addColorStop(1, 'rgba(92, 220, 160, 0)')
-      }
+      midGrad.addColorStop(0, 'rgba(255, 168, 48, 0)')
+      midGrad.addColorStop(0.35, `rgba(255, 198, 76, ${(0.62 * alphaScale).toFixed(3)})`)
+      midGrad.addColorStop(0.8, `rgba(255, 232, 138, ${(0.88 * alphaScale).toFixed(3)})`)
+      midGrad.addColorStop(1, 'rgba(255, 180, 62, 0)')
       renderBand(0.56, midGrad, 2.3 + energy * 1.7, 0.048, 0.5)
 
       const coreGrad = ctx.createLinearGradient(0, topY, 0, bottomY)
-      if (dark) {
-        coreGrad.addColorStop(0, 'rgba(255, 244, 200, 0)')
-        coreGrad.addColorStop(0.45, `rgba(255, 248, 214, ${(0.76 * alphaScale).toFixed(3)})`)
-        coreGrad.addColorStop(0.84, `rgba(255, 253, 238, ${(0.96 * alphaScale).toFixed(3)})`)
-        coreGrad.addColorStop(1, 'rgba(255, 234, 154, 0)')
-      } else {
-        coreGrad.addColorStop(0, 'rgba(214, 255, 232, 0)')
-        coreGrad.addColorStop(0.45, `rgba(226, 255, 238, ${(0.76 * alphaScale).toFixed(3)})`)
-        coreGrad.addColorStop(0.84, `rgba(244, 255, 248, ${(0.96 * alphaScale).toFixed(3)})`)
-        coreGrad.addColorStop(1, 'rgba(186, 250, 214, 0)')
-      }
+      coreGrad.addColorStop(0, 'rgba(255, 244, 200, 0)')
+      coreGrad.addColorStop(0.45, `rgba(255, 248, 214, ${(0.76 * alphaScale).toFixed(3)})`)
+      coreGrad.addColorStop(0.84, `rgba(255, 253, 238, ${(0.96 * alphaScale).toFixed(3)})`)
+      coreGrad.addColorStop(1, 'rgba(255, 234, 154, 0)')
       renderBand(0.24, coreGrad, 1.1 + energy * 0.9, 0.064, 1.1)
     }
 
@@ -338,10 +324,10 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
         halo.addColorStop(0.62, `rgba(232, 102, 26, ${(0.18 + energy * 0.12).toFixed(3)})`)
         halo.addColorStop(1, 'rgba(232, 90, 20, 0)')
       } else {
-        halo.addColorStop(0, `rgba(226, 255, 238, ${(0.82 + energy * 0.14).toFixed(3)})`)
-        halo.addColorStop(0.32, `rgba(92, 224, 158, ${(0.44 + energy * 0.18).toFixed(3)})`)
-        halo.addColorStop(0.66, `rgba(28, 168, 112, ${(0.15 + energy * 0.1).toFixed(3)})`)
-        halo.addColorStop(1, 'rgba(28, 168, 112, 0)')
+        halo.addColorStop(0, `rgba(255, 238, 172, ${(0.82 + energy * 0.14).toFixed(3)})`)
+        halo.addColorStop(0.32, `rgba(244, 144, 30, ${(0.44 + energy * 0.18).toFixed(3)})`)
+        halo.addColorStop(0.66, `rgba(220, 88, 18, ${(0.15 + energy * 0.1).toFixed(3)})`)
+        halo.addColorStop(1, 'rgba(220, 88, 18, 0)')
       }
       ctx.fillStyle = halo
       ctx.beginPath()
@@ -380,17 +366,10 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
         )
         ctx.closePath()
         const flameGrad = ctx.createLinearGradient(tx, y - tongue.h, tx, y + tailDown)
-        if (dark) {
-          flameGrad.addColorStop(0, 'rgba(255, 196, 72, 0.14)')
-          flameGrad.addColorStop(0.38, `rgba(255, 186, 62, ${tongue.alpha})`)
-          flameGrad.addColorStop(0.7, `rgba(255, 246, 206, ${tongue.alpha})`)
-          flameGrad.addColorStop(1, 'rgba(235, 92, 22, 0.08)')
-        } else {
-          flameGrad.addColorStop(0, 'rgba(120, 236, 176, 0.14)')
-          flameGrad.addColorStop(0.38, `rgba(52, 196, 132, ${tongue.alpha})`)
-          flameGrad.addColorStop(0.7, `rgba(226, 255, 238, ${tongue.alpha})`)
-          flameGrad.addColorStop(1, 'rgba(28, 156, 108, 0.08)')
-        }
+        flameGrad.addColorStop(0, 'rgba(255, 196, 72, 0.14)')
+        flameGrad.addColorStop(0.38, dark ? `rgba(255, 186, 62, ${tongue.alpha})` : `rgba(240, 120, 20, ${tongue.alpha})`)
+        flameGrad.addColorStop(0.7, `rgba(255, 246, 206, ${tongue.alpha})`)
+        flameGrad.addColorStop(1, 'rgba(235, 92, 22, 0.08)')
         ctx.fillStyle = flameGrad
         ctx.fill()
         ctx.restore()
@@ -491,16 +470,16 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
           'rgba(210, 120, 42, 0)',
         )
       } else {
-        // Day mode: glowing green castle light over the greenish-white background
+        // Day mode: gentle sunlit castle firelight sheen over the subtle light greenish-white background
         drawDirectionalCone(
           leftTorchX,
           leftTorchY,
           0.3,
           Math.max(320, width * 0.45),
           0.5,
-          `rgba(120, 236, 176, ${(0.072 * flicker).toFixed(3)})`,
-          `rgba(52, 196, 132, ${(0.032 * flicker).toFixed(3)})`,
-          'rgba(52, 196, 132, 0)',
+          `rgba(255, 206, 108, ${(0.072 * flicker).toFixed(3)})`,
+          `rgba(245, 176, 68, ${(0.032 * flicker).toFixed(3)})`,
+          'rgba(245, 176, 68, 0)',
         )
         drawDirectionalCone(
           headX,
@@ -508,9 +487,9 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
           Math.PI - 0.26,
           coneReach,
           coneSpread,
-          `rgba(92, 224, 158, ${(0.135 * ambientGlow * flicker).toFixed(3)})`,
-          `rgba(72, 214, 148, ${(0.062 * ambientGlow * flicker).toFixed(3)})`,
-          `rgba(72, 214, 148, ${(0.018 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(250, 178, 62, ${(0.135 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(246, 194, 88, ${(0.062 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(246, 194, 88, ${(0.018 * ambientGlow * flicker).toFixed(3)})`,
         )
         drawDirectionalCone(
           headX,
@@ -518,9 +497,9 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
           Math.PI + 0.16,
           coneReach * 0.76,
           coneSpread * 0.65,
-          `rgba(140, 242, 188, ${(0.1 * ambientGlow * flicker).toFixed(3)})`,
-          `rgba(64, 206, 142, ${(0.042 * ambientGlow * flicker).toFixed(3)})`,
-          'rgba(64, 206, 142, 0)',
+          `rgba(255, 206, 102, ${(0.1 * ambientGlow * flicker).toFixed(3)})`,
+          `rgba(248, 176, 64, ${(0.042 * ambientGlow * flicker).toFixed(3)})`,
+          'rgba(248, 176, 64, 0)',
         )
       }
 
@@ -547,15 +526,9 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
         )
         const tipR = (16 + pulse.intensity * 16) * flameScale
         const tipGlow = ctx.createRadialGradient(headX, pBot - 6 * flameScale, 0, headX, pBot - 6 * flameScale, tipR)
-        if (dark) {
-          tipGlow.addColorStop(0, `rgba(255, 248, 214, ${(0.85 * pulse.intensity).toFixed(3)})`)
-          tipGlow.addColorStop(0.42, `rgba(255, 162, 46, ${(0.42 * pulse.intensity).toFixed(3)})`)
-          tipGlow.addColorStop(1, 'rgba(255, 120, 24, 0)')
-        } else {
-          tipGlow.addColorStop(0, `rgba(226, 255, 238, ${(0.85 * pulse.intensity).toFixed(3)})`)
-          tipGlow.addColorStop(0.42, `rgba(72, 214, 148, ${(0.42 * pulse.intensity).toFixed(3)})`)
-          tipGlow.addColorStop(1, 'rgba(28, 168, 112, 0)')
-        }
+        tipGlow.addColorStop(0, `rgba(255, 248, 214, ${(0.85 * pulse.intensity).toFixed(3)})`)
+        tipGlow.addColorStop(0.42, `rgba(255, 162, 46, ${(0.42 * pulse.intensity).toFixed(3)})`)
+        tipGlow.addColorStop(1, 'rgba(255, 120, 24, 0)')
         ctx.fillStyle = tipGlow
         ctx.beginPath()
         ctx.arc(headX, pBot - 6 * flameScale, tipR, 0, Math.PI * 2)
@@ -571,15 +544,12 @@ export default function ScrollFireBeam({ night, still = false, routeKey = '' }: 
         const alpha = Math.sin(progress * Math.PI) * (dark ? 0.9 : 0.82)
         if (alpha <= 0.01) continue
         const glow = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.size * 3.1)
-        if (dark) {
-          glow.addColorStop(0, `rgba(255, 246, 208, ${alpha.toFixed(3)})`)
-          glow.addColorStop(0.45, `rgba(255, 168, 48, ${(alpha * 0.65).toFixed(3)})`)
-          glow.addColorStop(1, 'rgba(236, 98, 20, 0)')
-        } else {
-          glow.addColorStop(0, `rgba(226, 255, 238, ${alpha.toFixed(3)})`)
-          glow.addColorStop(0.45, `rgba(52, 196, 132, ${(alpha * 0.65).toFixed(3)})`)
-          glow.addColorStop(1, 'rgba(28, 156, 108, 0)')
-        }
+        glow.addColorStop(0, `rgba(255, 246, 208, ${alpha.toFixed(3)})`)
+        glow.addColorStop(
+          0.45,
+          dark ? `rgba(255, 168, 48, ${(alpha * 0.65).toFixed(3)})` : `rgba(236, 118, 22, ${(alpha * 0.65).toFixed(3)})`,
+        )
+        glow.addColorStop(1, 'rgba(236, 98, 20, 0)')
         ctx.fillStyle = glow
         ctx.beginPath()
         ctx.arc(e.x, e.y, e.size * 3.1, 0, Math.PI * 2)
