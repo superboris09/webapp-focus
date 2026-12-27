@@ -1,5 +1,12 @@
 import { UniqueConstraintError } from '../storage/errors.js'
-import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
+import type {
+  AccountRecord,
+  AccountRepository,
+  PasswordResetRecord,
+  PasswordResetRepository,
+  SessionRecord,
+  SessionRepository,
+} from './repository.js'
 
 export class MemoryAccountRepository implements AccountRepository {
   private readonly byId = new Map<string, AccountRecord>()
@@ -54,6 +61,30 @@ export class MemoryAccountRepository implements AccountRepository {
     if (!existing?.isGuest) return
     this.byId.set(id, { ...existing, lastActiveAt })
   }
+
+  updatePassword(
+    id: string,
+    passwordHash: string,
+    options?: { emailVerified?: boolean; emailKey?: string | null },
+  ): void {
+    const existing = this.byId.get(id)
+    if (!existing || existing.isGuest) return
+    const emailKey =
+      options && Object.hasOwn(options, 'emailKey') ? (options.emailKey ?? null) : existing.emailKey
+    if (emailKey !== null) {
+      for (const other of this.byId.values()) {
+        if (other.id !== id && other.emailKey === emailKey) {
+          throw new UniqueConstraintError('accounts.email_key')
+        }
+      }
+    }
+    this.byId.set(id, {
+      ...existing,
+      passwordHash,
+      emailVerified: options?.emailVerified === true ? true : existing.emailVerified,
+      emailKey,
+    })
+  }
 }
 
 export class MemorySessionRepository implements SessionRepository {
@@ -75,5 +106,45 @@ export class MemorySessionRepository implements SessionRepository {
 
   deleteByTokenHash(tokenHash: string): void {
     this.byHash.delete(tokenHash)
+  }
+
+  deleteByAccountId(accountId: string): void {
+    for (const [hash, session] of this.byHash) {
+      if (session.accountId === accountId) this.byHash.delete(hash)
+    }
+  }
+}
+
+export class MemoryPasswordResetRepository implements PasswordResetRepository {
+  private readonly byHash = new Map<string, PasswordResetRecord>()
+
+  transaction<T>(fn: () => T): T {
+    return fn()
+  }
+
+  insert(record: PasswordResetRecord): void {
+    if (this.byHash.has(record.tokenHash)) throw new UniqueConstraintError('password_reset_tokens.token_hash')
+    this.byHash.set(record.tokenHash, { ...record })
+  }
+
+  findByTokenHash(tokenHash: string): PasswordResetRecord | null {
+    const record = this.byHash.get(tokenHash)
+    return record ? { ...record } : null
+  }
+
+  deleteByTokenHash(tokenHash: string): void {
+    this.byHash.delete(tokenHash)
+  }
+
+  deleteByAccountId(accountId: string): void {
+    for (const [hash, record] of this.byHash) {
+      if (record.accountId === accountId) this.byHash.delete(hash)
+    }
+  }
+
+  deleteExpired(nowIso: string): void {
+    for (const [hash, record] of this.byHash) {
+      if (record.expiresAt <= nowIso) this.byHash.delete(hash)
+    }
   }
 }

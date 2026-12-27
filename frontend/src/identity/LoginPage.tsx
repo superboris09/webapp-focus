@@ -101,6 +101,9 @@ export default function LoginPage() {
               {t('auth.logIn')}
             </button>
             <p className="switch-page">
+              <Link to="/forgot-password">{t('auth.forgotPassword')}</Link>
+            </p>
+            <p className="switch-page">
               {t('auth.newHere')} <Link to={`/signup${nextLink}`}>{t('auth.createAccount')}</Link>
             </p>
           </form>

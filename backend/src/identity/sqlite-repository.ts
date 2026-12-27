@@ -1,6 +1,13 @@
 import { optionalText, requiredInteger, requiredText } from '../storage/rows.js'
 import type { SqlDatabase, SqlRow } from '../storage/sql.js'
-import type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
+import type {
+  AccountRecord,
+  AccountRepository,
+  PasswordResetRecord,
+  PasswordResetRepository,
+  SessionRecord,
+  SessionRepository,
+} from './repository.js'
 
 export class SqliteAccountRepository implements AccountRepository {
   constructor(private readonly db: SqlDatabase) {}
@@ -60,6 +67,24 @@ export class SqliteAccountRepository implements AccountRepository {
   touchGuest(id: string, lastActiveAt: string): void {
     this.db.run('UPDATE accounts SET last_active_at = ? WHERE id = ? AND is_guest = 1', [lastActiveAt, id])
   }
+
+  updatePassword(
+    id: string,
+    passwordHash: string,
+    options?: { emailVerified?: boolean; emailKey?: string | null },
+  ): void {
+    const existing = this.findById(id)
+    if (!existing || existing.isGuest) return
+    const emailVerified = options?.emailVerified === true ? 1 : existing.emailVerified ? 1 : 0
+    const emailKey =
+      options && Object.hasOwn(options, 'emailKey') ? (options.emailKey ?? null) : existing.emailKey
+    this.db.run(
+      `UPDATE accounts
+       SET password_hash = ?, email_verified = ?, email_key = ?
+       WHERE id = ? AND is_guest = 0`,
+      [passwordHash, emailVerified, emailKey, id],
+    )
+  }
 }
 
 export class SqliteSessionRepository implements SessionRepository {
@@ -95,6 +120,54 @@ export class SqliteSessionRepository implements SessionRepository {
 
   deleteByTokenHash(tokenHash: string): void {
     this.db.run('DELETE FROM login_sessions WHERE token_hash = ?', [tokenHash])
+  }
+
+  deleteByAccountId(accountId: string): void {
+    this.db.run('DELETE FROM login_sessions WHERE account_id = ?', [accountId])
+  }
+}
+
+export class SqlitePasswordResetRepository implements PasswordResetRepository {
+  constructor(private readonly db: SqlDatabase) {}
+
+  transaction<T>(fn: () => T): T {
+    return this.db.transaction(fn)
+  }
+
+  insert(record: PasswordResetRecord): void {
+    this.db.run(
+      `INSERT INTO password_reset_tokens (token_hash, account_id, expires_at, created_at)
+       VALUES (?, ?, ?, ?)`,
+      [record.tokenHash, record.accountId, record.expiresAt, record.createdAt],
+    )
+  }
+
+  findByTokenHash(tokenHash: string): PasswordResetRecord | null {
+    const row = this.db.get(
+      `SELECT token_hash, account_id, expires_at, created_at
+       FROM password_reset_tokens
+       WHERE token_hash = ?`,
+      [tokenHash],
+    )
+    if (!row) return null
+    return {
+      tokenHash: requiredText(row, 'token_hash'),
+      accountId: requiredText(row, 'account_id'),
+      expiresAt: requiredText(row, 'expires_at'),
+      createdAt: requiredText(row, 'created_at'),
+    }
+  }
+
+  deleteByTokenHash(tokenHash: string): void {
+    this.db.run('DELETE FROM password_reset_tokens WHERE token_hash = ?', [tokenHash])
+  }
+
+  deleteByAccountId(accountId: string): void {
+    this.db.run('DELETE FROM password_reset_tokens WHERE account_id = ?', [accountId])
+  }
+
+  deleteExpired(nowIso: string): void {
+    this.db.run('DELETE FROM password_reset_tokens WHERE expires_at <= ?', [nowIso])
   }
 }
 

@@ -26,6 +26,12 @@ export type AuthLimitSettings = {
   oauthIp: AuthLimitRule
   /** Guest session creation from one address. Same window as sign-up. */
   guestIp: AuthLimitRule
+  /** Forgot-password requests from one address. */
+  forgotPasswordIp: AuthLimitRule
+  /** Forgot-password requests for one email, counted across every address. */
+  forgotPasswordEmail: AuthLimitRule
+  /** Reset-password attempts from one address. */
+  resetPasswordIp: AuthLimitRule
   /** Most rows kept in `auth_rate_limits`. Expired rows are removed first. */
   maxBuckets: number
 }
@@ -37,6 +43,9 @@ export const AUTH_LIMITS: AuthLimitSettings = {
   signupIp: { limit: 20, windowMs: 60 * 60 * 1000 },
   oauthIp: { limit: 40, windowMs: 15 * 60 * 1000 },
   guestIp: { limit: 20, windowMs: 60 * 60 * 1000 },
+  forgotPasswordIp: { limit: 10, windowMs: 60 * 60 * 1000 },
+  forgotPasswordEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
+  resetPasswordIp: { limit: 20, windowMs: 15 * 60 * 1000 },
   maxBuckets: 10_000,
 }
 

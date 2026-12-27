@@ -31,6 +31,32 @@ export interface AccountRepository {
   /** Deletes the row only when it is a guest. Real accounts are left untouched. */
   deleteIfGuest(id: string): boolean
   touchGuest(id: string, lastActiveAt: string): void
+  /**
+   * Replaces the password hash on a real account. When `emailVerified` is true
+   * the account is marked verified. `emailKey`, when set, claims that address
+   * only if this row does not already hold a different key.
+   */
+  updatePassword(
+    id: string,
+    passwordHash: string,
+    options?: { emailVerified?: boolean; emailKey?: string | null },
+  ): void
+}
+
+export type PasswordResetRecord = {
+  tokenHash: string
+  accountId: string
+  expiresAt: string
+  createdAt: string
+}
+
+export interface PasswordResetRepository {
+  transaction<T>(fn: () => T): T
+  insert(record: PasswordResetRecord): void
+  findByTokenHash(tokenHash: string): PasswordResetRecord | null
+  deleteByTokenHash(tokenHash: string): void
+  deleteByAccountId(accountId: string): void
+  deleteExpired(nowIso: string): void
 }
 
 export interface SessionRepository {
@@ -38,4 +64,5 @@ export interface SessionRepository {
   insert(session: SessionRecord): void
   findByTokenHash(tokenHash: string): SessionRecord | null
   deleteByTokenHash(tokenHash: string): void
+  deleteByAccountId(accountId: string): void
 }

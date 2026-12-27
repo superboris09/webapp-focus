@@ -126,6 +126,18 @@ describe('auth rate limit', () => {
     })
   })
 
+  it('caps forgot-password requests per email and per address', () => {
+    withLimiter((limiter, _db, clock) => {
+      repeat(AUTH_LIMITS.forgotPasswordEmail.limit, () =>
+        allow(limiter.beginForgotPassword('ada@example.com', '203.0.113.21')),
+      )
+      deny(limiter.beginForgotPassword('ada@example.com', '203.0.113.22'), 60 * 60)
+      allow(limiter.beginForgotPassword('bea@example.com', '203.0.113.21'))
+      clock.now += AUTH_LIMITS.forgotPasswordEmail.windowMs
+      allow(limiter.beginForgotPassword('ada@example.com', '203.0.113.21'))
+    })
+  })
+
   it('caps guest session creation per address and expires that window', () => {
     withLimiter((limiter, _db, clock) => {
       repeat(AUTH_LIMITS.guestIp.limit, () => allow(limiter.beginGuest('203.0.113.11')))

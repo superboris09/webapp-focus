@@ -41,6 +41,7 @@ import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
 import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
 import { createIdentity } from './identity/index.js'
+import { createMailer, readMailConfig, type MailHttp, type MailRuntimeConfig, type Mailer } from './identity/mail.js'
 import { createOAuth } from './identity/oauth.js'
 import { readOAuthConfig, type OAuthRuntimeConfig } from './identity/oauth-config.js'
 import type { OAuthHttp } from './identity/oauth-providers.js'
@@ -49,7 +50,12 @@ import {
   SqliteOAuthStateRepository,
   SqliteSocialIdentityRepository,
 } from './identity/oauth-sqlite-repository.js'
-import { SqliteAccountRepository, SqliteSessionRepository } from './identity/sqlite-repository.js'
+import { createPasswordReset } from './identity/password-reset.js'
+import {
+  SqliteAccountRepository,
+  SqlitePasswordResetRepository,
+  SqliteSessionRepository,
+} from './identity/sqlite-repository.js'
 import { createNotes } from './notes/index.js'
 import { SqliteNoteRepository } from './notes/sqlite-repository.js'
 import { createPlanning } from './planning/index.js'
@@ -62,24 +68,44 @@ import type { SqlDatabase } from './storage/sql.js'
 /** Modules composed into the single application. */
 export function createApp(
   db: SqlDatabase,
-  options?: { now?: () => number; oauth?: OAuthRuntimeConfig; oauthHttp?: OAuthHttp },
+  options?: {
+    now?: () => number
+    oauth?: OAuthRuntimeConfig
+    oauthHttp?: OAuthHttp
+    mail?: MailRuntimeConfig
+    mailHttp?: MailHttp
+    mailer?: Mailer
+  },
 ) {
   const notes = createNotes(new SqliteNoteRepository(db))
   const rateLimits = options?.now
     ? createAuthRateLimiter(db, { now: options.now })
     : createAuthRateLimiter(db)
   const accounts = new SqliteAccountRepository(db)
-  const identity = createIdentity(accounts, new SqliteSessionRepository(db), rateLimits, {
+  const sessions = new SqliteSessionRepository(db)
+  const identity = createIdentity(accounts, sessions, rateLimits, {
     ...(options?.now ? { now: options.now } : {}),
     removeGuestFiles: (studentId) => notes.removeStudentFiles(studentId),
   })
   const oauthConfig = options?.oauth ?? readOAuthConfig()
+  const mailer =
+    options?.mailer ??
+    createMailer(options?.mail ?? readMailConfig(process.env, oauthConfig.publicBaseUrl), options?.mailHttp)
   return {
     identity: {
       name: 'identity' as const,
       implemented: true as const,
       ...identity,
     },
+    passwordReset: createPasswordReset({
+      accounts,
+      sessions,
+      tokens: new SqlitePasswordResetRepository(db),
+      mailer,
+      publicBaseUrl: oauthConfig.publicBaseUrl,
+      limits: rateLimits,
+      ...(options?.now ? { now: options.now } : {}),
+    }),
     rateLimits,
     purgeExpiredGuests() {
       return identity.purgeExpiredGuests()

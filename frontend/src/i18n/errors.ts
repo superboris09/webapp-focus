@@ -62,6 +62,10 @@ const EXACT: Record<string, string> = {
   'Could not continue with that sign-in. Try again, or use your username and password.': 'auth.oauthFailed',
   'An unverified account already uses that email. Sign in with your username and password.': 'auth.oauthUnverified',
   'If you already have an account, log in. A new one was not opened.': 'auth.signupExisting',
+  'If an account exists for that email, we sent a reset link.': 'auth.forgotSent',
+  'This reset link is invalid or has expired.': 'auth.resetInvalid',
+  'The account service is not connected. No reset email was sent.': 'auth.forgotUnavailable',
+  'The account service is not connected. The password was not changed.': 'auth.resetUnavailable',
 }
 
 const RATE_LIMIT = /^Too many attempts\. Please try again in (\d+) (minute|minutes)\.$/

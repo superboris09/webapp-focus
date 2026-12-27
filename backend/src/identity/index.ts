@@ -15,11 +15,28 @@ export { IdentityError, createIdentity, malformedAccountRequest } from './accoun
 export type { AuthClient, AuthResult, IdentityOptions, IdentityService, StudentView } from './accounts.js'
 export { GUEST_CLEANUP_MS, GUEST_IDLE_MS, GUEST_TTL_MS } from './guest.js'
 export { MemoryAccountRepository, MemorySessionRepository } from './memory-repository.js'
-export type { AccountRecord, AccountRepository, SessionRecord, SessionRepository } from './repository.js'
+export type {
+  AccountRecord,
+  AccountRepository,
+  PasswordResetRecord,
+  PasswordResetRepository,
+  SessionRecord,
+  SessionRepository,
+} from './repository.js'
 export { createOAuth } from './oauth.js'
 export type { OAuthService, PendingSocialView } from './oauth.js'
 export { readOAuthConfig, oauthProviderStatus } from './oauth-config.js'
 export type { OAuthRuntimeConfig } from './oauth-config.js'
+export { createMailer, passwordResetEmail, readMailConfig } from './mail.js'
+export type { Mailer, MailHttp, MailRuntimeConfig, PasswordResetMail } from './mail.js'
+export {
+  FORGOT_PASSWORD_OK,
+  RESET_EXPIRES_MINUTES,
+  RESET_LINK_INVALID,
+  RESET_TOKEN_TTL_MS,
+  createPasswordReset,
+} from './password-reset.js'
+export type { PasswordResetService } from './password-reset.js'
 export {
   SqliteOAuthPendingRepository,
   SqliteOAuthStateRepository,
