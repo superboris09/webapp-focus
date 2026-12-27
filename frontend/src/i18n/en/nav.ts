@@ -8,6 +8,7 @@ export const nav = {
   themeSwitch: 'Change theme',
   themeMenu: 'Themes',
   themeDragon: 'Dragon',
+  themeParticle: 'Particle',
   themeClassic: 'Classic',
   language: 'Language',
   languageSwitch: 'Switch language',

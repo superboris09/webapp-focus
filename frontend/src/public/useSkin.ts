@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 
 export const SKIN_KEY = 'focus-skin'
-export const SKINS = ['dragon', 'classic'] as const
+export const SKINS = ['dragon', 'particle', 'classic'] as const
 export type FocusSkin = (typeof SKINS)[number]
 export const DEFAULT_SKIN: FocusSkin = 'dragon'
 
 export function isSkin(value: unknown): value is FocusSkin {
-  return value === 'dragon' || value === 'classic'
+  return value === 'dragon' || value === 'particle' || value === 'classic'
 }
 
 export function readSkin(): FocusSkin {

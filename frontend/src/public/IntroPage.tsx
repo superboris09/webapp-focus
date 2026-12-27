@@ -16,6 +16,7 @@ import { useSkin } from './useSkin'
 import { useTheme } from './useTheme'
 
 const PaperGradient = lazy(() => import('./PaperGradient'))
+const ParticleField = lazy(() => import('./ParticleField'))
 const SpotlightReveal = lazy(() => import('./SpotlightReveal'))
 
 export default function IntroPage() {
@@ -28,6 +29,7 @@ export default function IntroPage() {
   const { skin } = useSkin()
   const night = theme === 'dark'
   const dragon = skin === 'dragon'
+  const particle = skin === 'particle'
   const [shadeReady, setShadeReady] = useState(false)
   useScrollProgress(stepsRef, 'enter')
 
@@ -69,13 +71,18 @@ export default function IntroPage() {
                 <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
               </Suspense>
             ) : null}
-            <div className="story-shade" ref={shadeRef} aria-hidden="true" />
+            <div className={particle ? 'story-shade is-steady' : 'story-shade'} ref={particle ? undefined : shadeRef} aria-hidden="true" />
           </>
         ) : (
           <>
             {dragon ? (
               <Suspense fallback={null}>
                 <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} />
+              </Suspense>
+            ) : null}
+            {particle ? (
+              <Suspense fallback={null}>
+                <ParticleField openingRef={openingRef} shadeRef={shadeRef} night={night} />
               </Suspense>
             ) : null}
             <div className="story-shade" ref={shadeRef} aria-hidden="true">

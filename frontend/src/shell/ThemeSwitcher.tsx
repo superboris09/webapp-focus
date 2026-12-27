@@ -43,7 +43,7 @@ export default function ThemeSwitcher() {
               className={skin === option ? 'theme-switcher-option is-active' : 'theme-switcher-option'}
               onClick={() => choose(option)}
             >
-              {option === 'dragon' ? t('nav.themeDragon') : t('nav.themeClassic')}
+              {option === 'dragon' ? t('nav.themeDragon') : option === 'particle' ? t('nav.themeParticle') : t('nav.themeClassic')}
             </button>
           ))}
         </div>

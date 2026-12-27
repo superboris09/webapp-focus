@@ -11,6 +11,7 @@ export const nav: WidenMessages<typeof EnNav> = {
   themeSwitch: 'Design wechseln',
   themeMenu: 'Designs',
   themeDragon: 'Drache',
+  themeParticle: 'Particle',
   themeClassic: 'Klassisch',
   language: 'Sprache',
   languageSwitch: 'Sprache wechseln',

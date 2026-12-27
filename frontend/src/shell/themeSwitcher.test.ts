@@ -41,6 +41,8 @@ describe('theme switcher', () => {
     await act(async () => {
       fab.click()
     })
+    const labels = [...container.querySelectorAll('.theme-switcher-option')].map((node) => node.textContent)
+    expect(labels).toEqual(['Dragon', 'Particle', 'Classic'])
     const classic = [...container.querySelectorAll('.theme-switcher-option')].find((node) => node.textContent === 'Classic') as HTMLButtonElement
     expect(classic).toBeTruthy()
     await act(async () => {
@@ -48,6 +50,17 @@ describe('theme switcher', () => {
     })
     expect(localStorage.getItem('focus-skin')).toBe('classic')
     expect(document.documentElement.dataset.skin).toBe('classic')
+
+    await act(async () => {
+      fab.click()
+    })
+    const particle = [...container.querySelectorAll('.theme-switcher-option')].find((node) => node.textContent === 'Particle') as HTMLButtonElement
+    expect(particle).toBeTruthy()
+    await act(async () => {
+      particle.click()
+    })
+    expect(localStorage.getItem('focus-skin')).toBe('particle')
+    expect(document.documentElement.dataset.skin).toBe('particle')
 
     await act(async () => {
       root.unmount()
