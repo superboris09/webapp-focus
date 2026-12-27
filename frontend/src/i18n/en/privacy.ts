@@ -30,7 +30,7 @@ export const privacy = {
     b: '(b) "session" for Guest Mode: a browser-session cookie without a fixed expiry, which the browser removes when the browser session ends.',
     c: '(c) "oauth_state": protects Google or Facebook sign-in against misuse; lasts 10 minutes.',
     d: '(d) "oauth_pending": temporarily holds a first-time Google or Facebook sign-up while you choose a username; lasts 15 minutes.',
-    p43: '4.3 Local storage in your browser (localStorage) stores, for example: your language choice (focus-language), your light/dark theme (focus-theme), which account last used this device (focus.device.user), Brain Dump entries, check-ins and reflections made without an account, timer and transition settings, the notes sidebar setting, and Study/timetable module and planning data.',
+    p43: '4.3 Local storage in your browser (localStorage) stores, for example: your language choice (focus-language), your light/dark theme (focus-theme), your visual theme (focus-skin), which account last used this device (focus.device.user), Brain Dump entries, check-ins and reflections made without an account, timer and transition settings, the notes sidebar setting, and Study/timetable module and planning data.',
     p44: '4.4 Session storage (sessionStorage) stores short-lived information for the current tab, such as a running timer and a Guest Mode tab marker (focus-guest-tab).',
     p45: '4.5 IndexedDB stores flashcard decks, learning progress and images imported into flashcards, and caches images used for the home page animation.',
     p46: '4.6 Data stored only in your browser stays on your device and is not sent to us unless a feature syncs it to your account. You can delete it at any time by clearing site data in your browser.',

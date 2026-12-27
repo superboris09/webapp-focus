@@ -6,12 +6,14 @@ import '@fontsource/rubik/500.css'
 import '@fontsource/rubik/600.css'
 import '@fontsource/rubik/700.css'
 import { hydrateLanguage, LanguageProvider } from './i18n'
+import { applySkin, readSkin } from './public/useSkin'
 import { applyTheme, readTheme } from './public/useTheme'
 import { ensureGuestSessionReady } from './identity/guestSession'
 import App from './shell/App'
 import './shell/styles.css'
 
 applyTheme(readTheme())
+applySkin(readSkin())
 hydrateLanguage()
 
 void ensureGuestSessionReady().finally(() => {

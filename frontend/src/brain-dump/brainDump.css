@@ -347,7 +347,7 @@ html.reduce-motion .brain-dump-dialog {
   position: fixed;
   z-index: 36;
   right: max(0.85rem, env(safe-area-inset-right));
-  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + 3.75rem);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -492,7 +492,7 @@ html.reduce-motion .brain-dump-dialog {
 @media (max-width: 640px) {
   .brain-dump-corner {
     right: max(0.7rem, env(safe-area-inset-right));
-    bottom: max(0.7rem, env(safe-area-inset-bottom));
+    bottom: calc(max(0.7rem, env(safe-area-inset-bottom)) + 3.6rem);
   }
 
   .brain-dump-popover {

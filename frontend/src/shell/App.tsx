@@ -40,7 +40,9 @@ import QuickCapture from '../brain-dump/QuickCapture'
 import BrainDumpCorner from '../brain-dump/BrainDumpCorner'
 import GuestNotice from '../identity/GuestNotice'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
+import { useSkin } from '../public/useSkin'
 import { useTheme } from '../public/useTheme'
+import ThemeSwitcher from './ThemeSwitcher'
 
 // Load the presentation page and its animation dependencies dynamically so they stay out of the static entry.
 const IntroPage = lazy(() => import('../public/IntroPage'))
@@ -67,6 +69,7 @@ export default function App() {
   const { pathname } = useLocation()
   const { language, t } = useI18n()
   const { theme } = useTheme()
+  const { skin } = useSkin()
   const reduced = usePrefersReducedMotion()
   useScrollRestoration()
 
@@ -84,7 +87,7 @@ export default function App() {
     <TransitionProvider>
     <FireBeamBoundary>
       <Suspense fallback={null}>
-        <ScrollFireBeam night={theme === 'dark'} still={reduced} routeKey={pathname} />
+        {skin === 'dragon' ? <ScrollFireBeam night={theme === 'dark'} still={reduced} routeKey={pathname} /> : null}
       </Suspense>
     </FireBeamBoundary>
     <div id="app-content">
@@ -138,6 +141,7 @@ export default function App() {
     </div>
     <QuickCapture />
     <BrainDumpCorner />
+    <ThemeSwitcher />
     </TransitionProvider>
     </FocusTimerProvider>
     </ModuleProvider>
