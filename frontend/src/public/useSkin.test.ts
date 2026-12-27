@@ -13,6 +13,7 @@ describe('skin updates', () => {
 
   it('accepts only the known skins', () => {
     expect(isSkin('dragon')).toBe(true)
+    expect(isSkin('particle')).toBe(true)
     expect(isSkin('classic')).toBe(true)
     expect(isSkin('forest')).toBe(false)
     expect(skinForFocusEvent(new Event('focus-skin'), () => 'dragon')).toBe('dragon')
