@@ -12,6 +12,7 @@ import SplitScrollText from './SplitScrollText'
 import { INTRO_GUEST_HREF } from './introCopy'
 import { usePrefersReducedMotion } from './usePrefersReducedMotion'
 import { useScrollProgress } from './useScrollProgress'
+import { useSkin } from './useSkin'
 import { useTheme } from './useTheme'
 
 const PaperGradient = lazy(() => import('./PaperGradient'))
@@ -24,7 +25,9 @@ export default function IntroPage() {
   const stepsRef = useRef<HTMLElement>(null)
   const reduced = usePrefersReducedMotion()
   const { theme } = useTheme()
+  const { skin } = useSkin()
   const night = theme === 'dark'
+  const dragon = skin === 'dragon'
   const [shadeReady, setShadeReady] = useState(false)
   useScrollProgress(stepsRef, 'enter')
 
@@ -61,16 +64,20 @@ export default function IntroPage() {
       <IntroEffectsBoundary>
         {reduced ? (
           <>
-            <Suspense fallback={null}>
-              <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
-            </Suspense>
+            {dragon ? (
+              <Suspense fallback={null}>
+                <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} still />
+              </Suspense>
+            ) : null}
             <div className="story-shade" ref={shadeRef} aria-hidden="true" />
           </>
         ) : (
           <>
-            <Suspense fallback={null}>
-              <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} />
-            </Suspense>
+            {dragon ? (
+              <Suspense fallback={null}>
+                <SpotlightReveal openingRef={openingRef} shadeRef={shadeRef} night={night} />
+              </Suspense>
+            ) : null}
             <div className="story-shade" ref={shadeRef} aria-hidden="true">
               {shadeReady ? (
                 <Suspense fallback={null}>

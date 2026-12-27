@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { ownerForSave } from '../device/owner'
 import { readPresence } from '../device/presence'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
+import { useSkin } from '../public/useSkin'
 import { fetchWeek } from '../reflection/client'
 import { loadReflectionNudge, type NudgeDecision } from '../reflection/nudge'
 import { writeDismissedWeek } from '../reflection/guestStore'
@@ -25,6 +26,7 @@ import {
 export default function DashboardPage() {
   const { t } = useI18n()
   const reduced = usePrefersReducedMotion()
+  const { skin } = useSkin()
   const navigate = useNavigate()
   const [focusId, setFocusId] = useState(INITIAL_FEATURE_ID)
   const [soonId, setSoonId] = useState<string | null>(null)
@@ -132,12 +134,14 @@ export default function DashboardPage() {
           {t('dashboard.help')}
         </p>
         <div className="select-stage" ref={stageRef}>
-          <DragonCompanion
-            focusId={focusId}
-            targetPoint={targetPoint}
-            reduced={reduced}
-            pan={heroPan(focusId, reduced)}
-          />
+          {skin === 'dragon' ? (
+            <DragonCompanion
+              focusId={focusId}
+              targetPoint={targetPoint}
+              reduced={reduced}
+              pan={heroPan(focusId, reduced)}
+            />
+          ) : null}
           <div className="select-lockup">
             <p className="select-kicker">{t('dashboard.kicker')}</p>
             <h1 className="select-title">{t('dashboard.title')}</h1>
