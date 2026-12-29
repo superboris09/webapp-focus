@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import { parseRequestUrl, pathnameOf, type SendJson } from '../http/request.js'
 import { aggregatePerformance, isValidTimeZone, type PerformanceFacts } from './domain.js'
 
-export type SendJson = (res: ServerResponse, status: number, body: unknown) => void
+export type { SendJson }
 
 export type PerformanceReader = {
   load(studentId: string): PerformanceFacts
@@ -33,31 +34,23 @@ export async function handlePerformanceRequest(
     sendJson(res, 400, { error: 'invalid_query', message: 'That timezone is not recognized.' })
     return
   }
-  const snapshot = aggregatePerformance(reader.load(studentId), {
-    studentId,
-    timeZone,
-    now: now(),
-  })
-  sendJson(res, 200, snapshot)
+  try {
+    const snapshot = aggregatePerformance(reader.load(studentId), {
+      studentId,
+      timeZone,
+      now: now(),
+    })
+    sendJson(res, 200, snapshot)
+  } catch {
+    sendJson(res, 500, { error: 'internal' })
+  }
 }
 
 function queryTimeZone(req: IncomingMessage): string | null {
-  let url: URL
-  try {
-    url = new URL(req.url ?? '/', 'http://127.0.0.1')
-  } catch {
-    return null
-  }
+  const url = parseRequestUrl(req)
+  if (!url) return null
   const raw = url.searchParams.get('tz')
   const timeZone = (raw ?? 'UTC').trim()
   if (!isValidTimeZone(timeZone)) return null
   return timeZone
-}
-
-function pathnameOf(req: IncomingMessage): string | null {
-  try {
-    return new URL(req.url ?? '/', 'http://127.0.0.1').pathname
-  } catch {
-    return null
-  }
 }

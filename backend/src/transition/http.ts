@@ -1,11 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import { pathnameOf, readJsonResult, type SendJson } from '../http/request.js'
 import { SETTINGS_INVALID } from './domain.js'
 import { TransitionSettingsError, type TransitionSettingsService } from './service.js'
 
 const MAX_BODY_BYTES = 8 * 1024
 
-export type SendJson = (res: ServerResponse, status: number, body: unknown) => void
+export type { SendJson }
 
 /**
  * Owner routes for heads-up preferences. The HTTP edge resolves the student
@@ -36,7 +37,7 @@ export async function handleTransitionRequest(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    const body = await readBody(req)
+    const body = await readJsonResult(req, MAX_BODY_BYTES)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: SETTINGS_INVALID })
       return
@@ -48,51 +49,5 @@ export async function handleTransitionRequest(
       return
     }
     throw error
-  }
-}
-
-function readBody(req: IncomingMessage): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let settled = false
-    const fail = () => {
-      if (settled) return
-      settled = true
-      resolve({ ok: false })
-    }
-    req.on('data', (chunk: Buffer) => {
-      if (settled) return
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        fail()
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => {
-      if (settled) return
-      settled = true
-      const raw = Buffer.concat(chunks).toString('utf8').trim()
-      if (raw.length === 0) {
-        resolve({ ok: false })
-        return
-      }
-      try {
-        resolve({ ok: true, value: JSON.parse(raw) as unknown })
-      } catch {
-        resolve({ ok: false })
-      }
-    })
-    req.on('error', fail)
-  })
-}
-
-function pathnameOf(req: IncomingMessage): string | null {
-  try {
-    return new URL(req.url ?? '/', 'http://127.0.0.1').pathname
-  } catch {
-    return null
   }
 }

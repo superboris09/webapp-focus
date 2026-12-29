@@ -1,12 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import {
+  decodePathSegment,
+  parseRequestUrl,
+  pathnameOf,
+  readJsonResult,
+  type SendJson,
+} from '../http/request.js'
 import { isBucket, TEXT_INVALID, type Bucket } from './domain.js'
 import { BrainDumpError, type BrainDumpService } from './service.js'
 
-const MAX_BODY_BYTES = 16 * 1024
 const ITEM_PATH = /^\/api\/brain-dump\/([^/]+)$/
 
-export type SendJson = (res: ServerResponse, status: number, body: unknown) => void
+export type { SendJson }
 
 /**
  * Owner routes for the brain dump. The HTTP edge resolves the student first.
@@ -32,7 +38,7 @@ export async function handleBrainDumpRequest(
       return
     }
     const match = ITEM_PATH.exec(pathname)
-    const id = match ? decodePart(match[1]) : null
+    const id = match ? decodePathSegment(match[1]) : null
     if (!id) {
       req.resume()
       sendJson(res, 404, { error: 'not_found' })
@@ -70,7 +76,7 @@ async function handleCollection(
     sendJson(res, 405, { error: 'method_not_allowed' })
     return
   }
-  const body = await readBody(req)
+  const body = await readJsonResult(req)
   if (!body.ok) {
     sendJson(res, 400, { error: 'invalid_body', message: TEXT_INVALID })
     return
@@ -88,7 +94,7 @@ async function handleItem(
   sendJson: SendJson,
 ): Promise<void> {
   if (req.method === 'PATCH') {
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Nothing to update.' })
       return
@@ -107,70 +113,11 @@ async function handleItem(
 }
 
 function readBucket(req: IncomingMessage): Bucket | null | 'invalid' {
-  let url: URL
-  try {
-    url = new URL(req.url ?? '/', 'http://127.0.0.1')
-  } catch {
-    return 'invalid'
-  }
+  const url = parseRequestUrl(req)
+  if (!url) return 'invalid'
   const values = url.searchParams.getAll('bucket')
   if (values.length === 0) return null
   if (values.length !== 1) return 'invalid'
   const bucket = values[0]
   return isBucket(bucket) ? bucket : 'invalid'
-}
-
-function readBody(req: IncomingMessage): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let settled = false
-    const fail = () => {
-      if (settled) return
-      settled = true
-      resolve({ ok: false })
-    }
-    req.on('data', (chunk: Buffer) => {
-      if (settled) return
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        fail()
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => {
-      if (settled) return
-      settled = true
-      const raw = Buffer.concat(chunks).toString('utf8').trim()
-      if (raw.length === 0) {
-        resolve({ ok: false })
-        return
-      }
-      try {
-        resolve({ ok: true, value: JSON.parse(raw) as unknown })
-      } catch {
-        resolve({ ok: false })
-      }
-    })
-    req.on('error', fail)
-  })
-}
-
-function pathnameOf(req: IncomingMessage): string | null {
-  try {
-    return new URL(req.url ?? '/', 'http://127.0.0.1').pathname
-  } catch {
-    return null
-  }
-}
-
-function decodePart(raw: string | undefined): string | null {
-  if (raw === undefined || raw.length === 0) return null
-  try {
-    return decodeURIComponent(raw)
-  } catch {
-    return null
-  }
 }

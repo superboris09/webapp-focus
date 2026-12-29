@@ -39,6 +39,10 @@ export const nav = {
   notFoundTitle: 'This address is not on the site.',
   notFoundBody: 'The page may have moved.',
   notFoundHome: 'Return to the introduction',
+  pageFailedKicker: 'This page stopped',
+  pageFailedTitle: 'This screen could not stay open.',
+  pageFailedBody: 'The rest of Focus is still available. You can try this page again or open another one.',
+  pageFailedRetry: 'Try this page again',
   titles: {
     home: 'Focus',
     dashboard: 'Dashboard · Focus',

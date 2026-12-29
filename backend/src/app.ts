@@ -1,23 +1,6 @@
-import Fastify, { type FastifyInstance } from 'fastify'
-import healthRoutes from './modules/health/health.routes.js'
-
-export type BuildAppOptions = {
-  logger?: boolean
-}
-
-export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger: options.logger ?? true,
-  })
-
-  await app.register(healthRoutes, { prefix: '/api' })
-
-  return app
-}
-
 /**
  * Composition root for one modular monolith.
- * This file does not listen. src/main.ts opens the database and starts the HTTP API.
+ * This file does not listen. `src/main.ts` opens the database and starts the HTTP API.
  *
  * Later, still inside this one process:
  * - a Postgres driver behind the same repository interfaces
@@ -31,17 +14,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
  * The frontend public site, login, and signup stay in the frontend modules.
  */
 
+import Fastify, { type FastifyInstance } from 'fastify'
+
 import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
 import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
 import { createCheckIn } from './check-in/index.js'
-import { createReflection } from './reflection/index.js'
-import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
-import { createTransitionWarnings } from './transition/index.js'
-import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
 import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
 import { createIdentity } from './identity/index.js'
-import { createMailer, readMailConfig, type MailHttp, type MailRuntimeConfig, type Mailer } from './identity/mail.js'
+import {
+  createMailer,
+  readMailConfig,
+  type MailHttp,
+  type MailRuntimeConfig,
+  type Mailer,
+} from './identity/mail.js'
 import { createOAuth } from './identity/oauth.js'
 import { readOAuthConfig, type OAuthRuntimeConfig } from './identity/oauth-config.js'
 import type { OAuthHttp } from './identity/oauth-providers.js'
@@ -56,41 +43,64 @@ import {
   SqlitePasswordResetRepository,
   SqliteSessionRepository,
 } from './identity/sqlite-repository.js'
+import healthRoutes from './modules/health/health.routes.js'
 import { createNotes } from './notes/index.js'
 import { SqliteNoteRepository } from './notes/sqlite-repository.js'
+import { createPerformance } from './performance/index.js'
 import { createPlanning } from './planning/index.js'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
 import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository.js'
-import { createPerformance } from './performance/index.js'
 import { publicSite } from './public/index.js'
+import { createReflection } from './reflection/index.js'
+import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
 import type { SqlDatabase } from './storage/sql.js'
+import { createTransitionWarnings } from './transition/index.js'
+import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 
-/** Modules composed into the single application. */
-export function createApp(
-  db: SqlDatabase,
-  options?: {
-    now?: () => number
-    oauth?: OAuthRuntimeConfig
-    oauthHttp?: OAuthHttp
-    mail?: MailRuntimeConfig
-    mailHttp?: MailHttp
-    mailer?: Mailer
-  },
-) {
+export type BuildAppOptions = {
+  logger?: boolean
+}
+
+export type CreateAppOptions = {
+  now?: () => number
+  oauth?: OAuthRuntimeConfig
+  oauthHttp?: OAuthHttp
+  mail?: MailRuntimeConfig
+  mailHttp?: MailHttp
+  mailer?: Mailer
+}
+
+/** Lightweight Fastify instance exposing `/api/health` for compatibility health-route tests. */
+export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: options.logger ?? true,
+  })
+  await app.register(healthRoutes, { prefix: '/api' })
+  return app
+}
+
+/** Modules composed into the single production application. */
+export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
   const notes = createNotes(new SqliteNoteRepository(db))
   const rateLimits = options?.now
     ? createAuthRateLimiter(db, { now: options.now })
     : createAuthRateLimiter(db)
+
   const accounts = new SqliteAccountRepository(db)
   const sessions = new SqliteSessionRepository(db)
   const identity = createIdentity(accounts, sessions, rateLimits, {
     ...(options?.now ? { now: options.now } : {}),
     removeGuestFiles: (studentId) => notes.removeStudentFiles(studentId),
   })
+
   const oauthConfig = options?.oauth ?? readOAuthConfig()
   const mailer =
     options?.mailer ??
-    createMailer(options?.mail ?? readMailConfig(process.env, oauthConfig.publicBaseUrl), options?.mailHttp)
+    createMailer(
+      options?.mail ?? readMailConfig(process.env, oauthConfig.publicBaseUrl),
+      options?.mailHttp,
+    )
+
   return {
     identity: {
       name: 'identity' as const,
@@ -124,7 +134,9 @@ export function createApp(
     public: publicSite,
     notes,
     checkIn: createCheckIn(new SqliteCheckInRepository(db)),
-    performance: options?.now ? createPerformance(db, () => new Date(options.now!())) : createPerformance(db),
+    performance: options?.now
+      ? createPerformance(db, () => new Date(options.now!()))
+      : createPerformance(db),
     reflection: createReflection(new SqliteReflectionRepository(db)),
     transitionWarnings: createTransitionWarnings(new SqliteTransitionRepository(db)),
     brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
