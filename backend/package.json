@@ -12,7 +12,7 @@
     "check": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "fastify": "^5.6.1",
+    "fastify": "^5.12.9",
     "busboy": "^1.6.0"
   },
   "devDependencies": {
