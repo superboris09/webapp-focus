@@ -263,7 +263,13 @@ export default function DragonCompanion({ focusId, targetPoint, reduced, pan }: 
     let prevNow = performance.now()
 
     if (reduced) {
-      const drawStatic = () => renderFrame(0.016, 0)
+      const drawStatic = () => {
+        try {
+          renderFrame(0.016, 0)
+        } catch (error) {
+          console.error(error)
+        }
+      }
       redrawRef.current = drawStatic
       drawStatic()
       const onResize = () => {
@@ -287,7 +293,12 @@ export default function DragonCompanion({ focusId, targetPoint, reduced, pan }: 
       const dt = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000))
       prevNow = now
       elapsed += dt
-      renderFrame(dt, now / 1000)
+      try {
+        renderFrame(dt, now / 1000)
+      } catch (error) {
+        stopped = true
+        console.error(error)
+      }
     }
 
     frame = requestAnimationFrame(tick)

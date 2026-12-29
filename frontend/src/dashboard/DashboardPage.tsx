@@ -12,6 +12,7 @@ import { useI18n } from '../i18n'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import '../reflection/reflection.css'
+import FeatureBoundary from '../shell/FeatureBoundary'
 import DragonCompanion, { type DragonTargetPoint } from './DragonCompanion'
 import {
   FEATURE_MENU,
@@ -135,12 +136,14 @@ export default function DashboardPage() {
         </p>
         <div className="select-stage" ref={stageRef}>
           {skin === 'dragon' ? (
-            <DragonCompanion
-              focusId={focusId}
-              targetPoint={targetPoint}
-              reduced={reduced}
-              pan={heroPan(focusId, reduced)}
-            />
+            <FeatureBoundary silent>
+              <DragonCompanion
+                focusId={focusId}
+                targetPoint={targetPoint}
+                reduced={reduced}
+                pan={heroPan(focusId, reduced)}
+              />
+            </FeatureBoundary>
           ) : null}
           <div className="select-lockup">
             <p className="select-kicker">{t('dashboard.kicker')}</p>

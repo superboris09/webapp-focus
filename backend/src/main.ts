@@ -31,7 +31,11 @@ async function main(): Promise<void> {
   const application = createApp(db)
   // Probe preview tools. A first start after integration must not delete existing note files.
   // Operators may explicitly enable the orphan sweep once database/file ownership is verified.
-  await application.notes.prepare({ ...process.env, NOTES_ORPHAN_SWEEP: process.env.NOTES_ORPHAN_SWEEP ?? '0' })
+  try {
+    await application.notes.prepare({ ...process.env, NOTES_ORPHAN_SWEEP: process.env.NOTES_ORPHAN_SWEEP ?? '0' })
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error)
+  }
   await application.purgeExpiredGuests()
   const guestCleanup = setInterval(() => {
     void application.purgeExpiredGuests().catch((error: unknown) => {

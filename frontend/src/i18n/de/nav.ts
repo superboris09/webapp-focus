@@ -42,6 +42,10 @@ export const nav: WidenMessages<typeof EnNav> = {
   notFoundTitle: 'Diese Adresse gibt es auf der Website nicht.',
   notFoundBody: 'Die Seite wurde möglicherweise verschoben.',
   notFoundHome: 'Zurück zur Einführung',
+  pageFailedKicker: 'Diese Seite ist stehen geblieben',
+  pageFailedTitle: 'Dieser Bildschirm konnte nicht geöffnet bleiben.',
+  pageFailedBody: 'Der Rest von Focus ist weiter da. Du kannst diese Seite erneut versuchen oder eine andere öffnen.',
+  pageFailedRetry: 'Diese Seite erneut versuchen',
   titles: {
     home: 'Focus',
     dashboard: 'Dashboard · Focus',

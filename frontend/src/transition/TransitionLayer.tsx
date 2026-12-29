@@ -47,6 +47,11 @@ export function useTransitionUi(): TransitionUi {
   return value
 }
 
+/** Lets the timer page open without heads-up settings when that provider fails. */
+export function TransitionFallbackProvider({ children }: { children: ReactNode }) {
+  return <TransitionUiContext.Provider value={{ openSettings: () => {} }}>{children}</TransitionUiContext.Provider>
+}
+
 export function TransitionProvider({ children }: { children: ReactNode }) {
   const { language } = useI18n()
   const timer = useFocusTimer()

@@ -34,12 +34,16 @@ export async function handlePerformanceRequest(
     sendJson(res, 400, { error: 'invalid_query', message: 'That timezone is not recognized.' })
     return
   }
-  const snapshot = aggregatePerformance(reader.load(studentId), {
-    studentId,
-    timeZone,
-    now: now(),
-  })
-  sendJson(res, 200, snapshot)
+  try {
+    const snapshot = aggregatePerformance(reader.load(studentId), {
+      studentId,
+      timeZone,
+      now: now(),
+    })
+    sendJson(res, 200, snapshot)
+  } catch {
+    sendJson(res, 500, { error: 'internal' })
+  }
 }
 
 function queryTimeZone(req: IncomingMessage): string | null {
