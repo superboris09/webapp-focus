@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { Outlet, useMatch, useNavigate } from 'react-router-dom'
+
 import { signedOutForCertain } from '../device'
 import { mapUserFacingMessage, useI18n } from '../i18n'
 import { readCurrentStudent } from '../identity/accountClient'
 import { usePrefersReducedMotion } from '../public/usePrefersReducedMotion'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
+import StudyLinkPicker from '../study-link/StudyLinkPicker'
+import type { StudyLinkValue } from '../study-link/options'
 import ConfirmDialog from './ConfirmDialog'
 import DocumentGrid from './DocumentGrid'
 import DocumentViewer, { viewerFileUrl } from './DocumentViewer'
-import { NOTES_LOGIN_HREF, NOTES_SIGNUP_HREF, guestSignInCopy, writesRequireSignIn, type NotesPrincipal } from './guestGate'
+import { writesRequireSignIn, type NotesPrincipal } from './guestGate'
+import { dragHasFiles } from './noteDrag'
 import {
   createTopic,
   deleteDocument,
@@ -23,7 +27,9 @@ import {
   updateDocument,
   updateTopic,
   uploadDocuments,
+  type NotesFailure,
 } from './notesClient'
+import { GuestPanel, SignInDialog } from './NotesGuestViews'
 import {
   SIDEBAR_STORAGE_KEY,
   deleteNotesCopy,
@@ -45,11 +51,8 @@ import {
   type WeekPoint,
 } from './notesModel'
 import NotesToolbar from './NotesToolbar'
-import StudyLinkPicker from '../study-link/StudyLinkPicker'
-import type { StudyLinkValue } from '../study-link/options'
 import TopicSidebar from './TopicSidebar'
 import WeeklyStudyChart from './WeeklyStudyChart'
-import { dragHasFiles } from './noteDrag'
 import './notes.css'
 
 export default function NotesPage() {
@@ -59,6 +62,7 @@ export default function NotesPage() {
   const wide = useMinWidth(760)
   const match = useMatch('/notes/d/:documentId')
   const routeId = match?.params.documentId
+
   const [principal, setPrincipal] = useState<NotesPrincipal>('unknown')
   const [topics, setTopics] = useState<NoteTopic[]>([])
   const [documents, setDocuments] = useState<NoteDocument[]>([])
@@ -79,6 +83,7 @@ export default function NotesPage() {
   const [dropping, setDropping] = useState(false)
   const [opened, setOpened] = useState<NoteDocument | null>(null)
   const [viewerMissing, setViewerMissing] = useState(false)
+
   const filterRef = useRef(filter)
   filterRef.current = filter
   const signedIn = principal === 'student'
@@ -160,6 +165,47 @@ export default function NotesPage() {
     }
   }, [routeId, documents, principal])
 
+  const needSignIn = () => setSignIn(true)
+
+  const dropToGuestIfConfirmed = async () => {
+    if (await signedOutForCertain(localStorage)) {
+      setPrincipal('guest')
+      needSignIn()
+      return true
+    }
+    setBanner(t('notes.accountUnreachable'))
+    return false
+  }
+
+  const ensureStudent = () => {
+    if (!writesRequireSignIn(principal)) return true
+    needSignIn()
+    return false
+  }
+
+  /** Shared error handling for authenticated Notes mutations (redirects expired sessions to guest). */
+  const handleFailure = async (failure: NotesFailure, notFoundMessage?: string) => {
+    if (failure.kind === 'unauthenticated') {
+      await dropToGuestIfConfirmed()
+      return
+    }
+    setBanner(failure.kind === 'not_found' && notFoundMessage ? notFoundMessage : failure.message)
+  }
+
+  const runTopicMutation = async <T,>(
+    request: () => Promise<{ ok: true; data: T } | NotesFailure>,
+    onSuccess?: () => Promise<void> | void,
+  ) => {
+    if (!ensureStudent()) return
+    const result = await request()
+    if (!result.ok) {
+      await handleFailure(result)
+      return
+    }
+    if (onSuccess) await onSuccess()
+    else await refresh()
+  }
+
   async function refresh(nextFilter = filterRef.current) {
     const [topicResult, documentResult, weekResult] = await Promise.all([
       listTopics(),
@@ -206,33 +252,11 @@ export default function NotesPage() {
     if (!ensureStudent()) return
     const result = await updateDocument(id, link)
     if (!result.ok) {
-      if (result.kind === 'unauthenticated') {
-        await dropToGuestIfConfirmed()
-        return
-      }
-      setBanner(result.message)
+      await handleFailure(result)
       return
     }
     setDocuments((current) => current.map((document) => (document.id === id ? result.data : document)))
     setOpened((current) => (current && current.id === id ? result.data : current))
-  }
-
-  const needSignIn = () => setSignIn(true)
-
-  const dropToGuestIfConfirmed = async () => {
-    if (await signedOutForCertain(localStorage)) {
-      setPrincipal('guest')
-      needSignIn()
-      return true
-    }
-    setBanner(t('notes.accountUnreachable'))
-    return false
-  }
-
-  const ensureStudent = () => {
-    if (!writesRequireSignIn(principal)) return true
-    needSignIn()
-    return false
   }
 
   const onUpload = async (files: File[], topicId: string | null) => {
@@ -243,10 +267,7 @@ export default function NotesPage() {
       setFileErrors(checked.rejected)
       return
     }
-    const result = await uploadDocuments(
-      checked.accepted,
-      target,
-    )
+    const result = await uploadDocuments(checked.accepted, target)
     if (!result.ok) {
       if (result.kind === 'unauthenticated') {
         await dropToGuestIfConfirmed()
@@ -288,11 +309,7 @@ export default function NotesPage() {
     setConfirmDelete(false)
     const result = ids.length === 1 ? await deleteDocument(ids[0] ?? '') : await deleteDocuments(ids)
     if (!result.ok) {
-      if (result.kind === 'unauthenticated') {
-        await dropToGuestIfConfirmed()
-        return
-      }
-      setBanner(result.kind === 'not_found' ? t('notes.deleteFailed') : result.message)
+      await handleFailure(result, t('notes.deleteFailed'))
       return
     }
     setSelected([])
@@ -302,11 +319,16 @@ export default function NotesPage() {
   }
 
   const topicLabel =
-    filter === 'all' ? t('notes.allNotes') : filter === 'uncategorized' ? t('notes.uncategorized') : topics.find((topic) => topic.id === filter)?.name ?? t('notes.topic')
+    filter === 'all'
+      ? t('notes.allNotes')
+      : filter === 'uncategorized'
+        ? t('notes.uncategorized')
+        : topics.find((topic) => topic.id === filter)?.name ?? t('notes.topic')
 
   const viewing = routeId ? documents.find((document) => document.id === routeId) ?? opened : null
   const deleteCopy = deleteNotesCopy(selected.length)
-  const emptyWeekLabel = weekNote === 'unavailable' ? t('notes.studyUnavailable') : weekNote === 'none' ? t('notes.noStudy') : ''
+  const emptyWeekLabel =
+    weekNote === 'unavailable' ? t('notes.studyUnavailable') : weekNote === 'none' ? t('notes.noStudy') : ''
 
   return (
     <>
@@ -332,67 +354,25 @@ export default function NotesPage() {
               setAnchorId(null)
             }}
             onCreate={(name) => {
-              if (!ensureStudent()) return
-              const error = topicNameError(name)
-              if (error) return
-              void createTopic(name).then(async (result) => {
-                if (!result.ok) {
-                  if (result.kind === 'unauthenticated') {
-                    await dropToGuestIfConfirmed()
-                    return
-                  }
-                  setBanner(result.message)
-                  return
-                }
-                await refresh()
-              })
+              if (topicNameError(name)) return
+              void runTopicMutation(() => createTopic(name))
             }}
-            onRename={(id, name) => {
-              if (!ensureStudent()) return
-              void updateTopic(id, { name }).then(async (result) => {
-                if (!result.ok) {
-                  if (result.kind === 'unauthenticated') {
-                    await dropToGuestIfConfirmed()
-                    return
-                  }
-                  setBanner(result.message)
-                  return
-                }
-                await refresh()
-              })
-            }}
-            onLinkTopic={(id, link) => {
-              if (!ensureStudent()) return
-              void updateTopic(id, link).then(async (result) => {
-                if (!result.ok) {
-                  if (result.kind === 'unauthenticated') {
-                    await dropToGuestIfConfirmed()
-                    return
-                  }
-                  setBanner(result.message)
-                  return
-                }
-                await refresh()
-              })
-            }}
-            onDelete={(topic) => {
-              if (!ensureStudent()) return
-              void deleteTopic(topic.id).then(async (result) => {
-                if (!result.ok) {
-                  if (result.kind === 'unauthenticated') {
-                    await dropToGuestIfConfirmed()
-                    return
-                  }
-                  setBanner(result.message)
-                  return
-                }
-                if (filter === topic.id) setFilter('all')
-                await refresh(filter === topic.id ? 'all' : filterRef.current)
-              })
-            }}
+            onRename={(id, name) => void runTopicMutation(() => updateTopic(id, { name }))}
+            onLinkTopic={(id, link) => void runTopicMutation(() => updateTopic(id, link))}
+            onDelete={(topic) =>
+              void runTopicMutation(
+                () => deleteTopic(topic.id),
+                async () => {
+                  const nextFilter = filter === topic.id ? 'all' : filterRef.current
+                  if (filter === topic.id) setFilter('all')
+                  await refresh(nextFilter)
+                },
+              )
+            }
             onDropDocuments={(topicId, ids) => void onMove(ids, topicId)}
             onDropFiles={(topicId, files) => void onUpload(files, topicId)}
           />
+
           <div className="notes-main">
             <NotesToolbar
               topicLabel={topicLabel}
@@ -452,9 +432,7 @@ export default function NotesPage() {
                 </ul>
               ) : null}
               {!signedIn && principal !== 'unknown' ? <GuestPanel /> : null}
-              {signedIn && libraryMissing ? (
-                <p className="notes-empty">{t('notes.libraryMissing')}</p>
-              ) : null}
+              {signedIn && libraryMissing ? <p className="notes-empty">{t('notes.libraryMissing')}</p> : null}
               {signedIn && !libraryMissing && documents.length === 0 && principal === 'student' ? (
                 <p className="notes-empty">{t('notes.empty')}</p>
               ) : null}
@@ -541,63 +519,6 @@ export default function NotesPage() {
         />
       ) : null}
     </>
-  )
-}
-
-function GuestPanel() {
-  const { t } = useI18n()
-  return (
-    <section className="notes-guest" aria-label={t('notes.signIn')}>
-      <p className="kicker">{t('notes.guestKicker')}</p>
-      <h2>{guestSignInCopy()}</h2>
-      <p>{t('notes.guestLead')}</p>
-      <div className="notes-guest-actions">
-        <Link className="button button-solid" to={NOTES_LOGIN_HREF}>
-          {t('notes.logIn')}
-        </Link>
-        <Link className="button" to={NOTES_SIGNUP_HREF}>
-          {t('notes.signUp')}
-        </Link>
-      </div>
-    </section>
-  )
-}
-
-function SignInDialog({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (!dialog.open) dialog.showModal()
-    return () => {
-      if (dialog.open) dialog.close()
-    }
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      className="notes-dialog"
-      aria-labelledby="notes-signin-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <h2 id="notes-signin-title">{guestSignInCopy()}</h2>
-      <p>{t('notes.guestNoLibrary')}</p>
-      <div className="notes-dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
-          {t('notes.notNow')}
-        </button>
-        <Link className="button" to={NOTES_SIGNUP_HREF}>
-          {t('notes.signUp')}
-        </Link>
-        <Link className="button button-solid" to={NOTES_LOGIN_HREF}>
-          {t('notes.logIn')}
-        </Link>
-      </div>
-    </dialog>
   )
 }
 

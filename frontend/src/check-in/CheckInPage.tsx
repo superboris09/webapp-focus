@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+
 import { guestItems } from '../brain-dump/actions'
 import { listBrainItems } from '../brain-dump/client'
 import { readPresence, signedOutForCertain, viewerFor } from '../device'
@@ -8,22 +9,25 @@ import { mapUserFacingMessage, useI18n } from '../i18n'
 import { returnQuery } from '../identity/returnPath'
 import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
-import { flushAccountCheckIns, importGuestCheckIns, mergeHeldCheckIns, pendingGuestCount, persistCheckIn, visibleCheckIns, type SaveResult } from './actions'
-import { listCheckIns, saveCheckIn, savePhoneCheckIn } from './client'
-import InsightsPanel from './InsightsPanel'
-import StudyLinkPicker from '../study-link/StudyLinkPicker'
 import type { StudyLinkValue } from '../study-link/options'
 import {
-  ENERGIES,
-  MOODS,
+  flushAccountCheckIns,
+  importGuestCheckIns,
+  mergeHeldCheckIns,
+  pendingGuestCount,
+  persistCheckIn,
+  visibleCheckIns,
+  type SaveResult,
+} from './actions'
+import CheckInForm from './CheckInForm'
+import { listCheckIns, saveCheckIn, savePhoneCheckIn } from './client'
+import InsightsPanel from './InsightsPanel'
+import {
   completeCheckIn,
-  energyLabel,
-  moodLabel,
   openTasks,
   readPromptEnabled,
   storageLabel,
   suggest,
-  taskFitCopy,
   timerHref,
   writePromptEnabled,
   type CheckIn,
@@ -96,6 +100,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       let nextItems = local
       let problem = ''
       let guests = 0
+
       if (presence.mode === 'student' && presence.userId) {
         await flushAccountCheckIns({
           storage: localStorage,
@@ -119,10 +124,7 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
         } else {
           resolved = 'offline'
           nextItems = local
-          problem =
-            listed.status === 401
-              ? t('checkIn.accountUnreachable')
-              : listed.message
+          problem = listed.status === 401 ? t('checkIn.accountUnreachable') : listed.message
         }
       }
       if (!active) return
@@ -278,6 +280,12 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
     if (energyRef.current) scheduleNoteSave()
   }
 
+  const onStudyLink = (next: StudyLinkValue) => {
+    linkRef.current = next
+    setStudyLink(next)
+    if (energyRef.current) void enqueueSave()
+  }
+
   const onPrompt = () => {
     const next = !promptOn
     const written = writePromptEnabled(localStorage, next)
@@ -355,14 +363,15 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
       <main className="check-in">
         <p className="kicker">{kicker}</p>
         <h1>{title}</h1>
-        <p className="check-in-lead">
-          {view === 'insights' ? t('checkIn.insightsLead') : t('checkIn.lead')}
-        </p>
+        <p className="check-in-lead">{view === 'insights' ? t('checkIn.insightsLead') : t('checkIn.lead')}</p>
         {phase === 'loading' ? <p className="check-in-note">{t('checkIn.opening')}</p> : null}
-        {phase === 'ready' && mode === 'student' ? <p className="check-in-note">{storageLabel(mode, guestAccount)}</p> : null}
+        {phase === 'ready' && mode === 'student' ? (
+          <p className="check-in-note">{storageLabel(mode, guestAccount)}</p>
+        ) : null}
         {phase === 'ready' && mode !== 'student' ? (
           <p className="check-in-note">
-            {storageLabel(mode)} <Link to={signIn}>{t('checkIn.signIn')}</Link>{t('checkIn.signInKeep')}
+            {storageLabel(mode)} <Link to={signIn}>{t('checkIn.signIn')}</Link>
+            {t('checkIn.signInKeep')}
           </p>
         ) : null}
         {mode === 'student' && guestCount > 0 ? (
@@ -391,165 +400,29 @@ export default function CheckInPage({ view = 'check-in' }: { view?: 'check-in' |
             </p>
           </>
         ) : (
-          <>
-            <div className="check-in-actions">
-              <button type="button" className="button" onClick={onSkip}>
-                {t('checkIn.skip')}
-              </button>
-            </div>
-            <form
-              className="check-in-form"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (suggestion) void onStart()
-              }}
-            >
-              <fieldset className="check-in-choices" aria-describedby="check-in-energy-hint">
-                <legend>{t('checkIn.energyLegend')}</legend>
-                {ENERGIES.map((option, index) => (
-                  <label key={option.id} className="check-in-choice">
-                    <input
-                      ref={index === 0 ? firstEnergy : undefined}
-                      type="radio"
-                      name="energy"
-                      value={option.id}
-                      checked={energy === option.id}
-                      onChange={() => onEnergy(option.id)}
-                    />
-                    <span>{energyLabel(option.id)}</span>
-                  </label>
-                ))}
-              </fieldset>
-              <p className="check-in-hint" id="check-in-energy-hint">
-                {t('checkIn.energyHint')}
-              </p>
-
-              <fieldset className="check-in-choices is-mood">
-                <legend>{t('checkIn.moodLegend')}</legend>
-                {MOODS.map((option) => (
-                  <label key={option.id} className="check-in-choice">
-                    <input
-                      type="radio"
-                      name="mood"
-                      value={option.id}
-                      checked={mood === option.id}
-                      onChange={() => onMood(option.id)}
-                    />
-                    <span>{moodLabel(option.id)}</span>
-                  </label>
-                ))}
-              </fieldset>
-              {mood ? (
-                <button type="button" className="button" onClick={() => onMood(mood)}>
-                  {t('checkIn.clearMood')}
-                </button>
-              ) : null}
-
-              <label htmlFor="check-in-note">{t('checkIn.noteLabel')}</label>
-              <input
-                id="check-in-note"
-                className="check-in-note-field"
-                type="text"
-                maxLength={280}
-                value={note}
-                placeholder={t('checkIn.notePlaceholder')}
-                aria-describedby="check-in-note-hint"
-                onChange={(event) => onNote(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.preventDefault()
-                }}
-              />
-              <p id="check-in-note-hint" className="check-in-hint">
-                {t('checkIn.noteHint')}
-              </p>
-              <StudyLinkPicker
-                id="check-in-study-link"
-                legend={t('checkIn.linkCheckIn')}
-                value={studyLink}
-                onChange={(next) => {
-                  linkRef.current = next
-                  setStudyLink(next)
-                  if (energyRef.current) void enqueueSave()
-                }}
-              />
-
-              {suggestion ? (
-                <section className="check-in-suggestion" aria-labelledby="check-in-suggestion-heading">
-                  <p className="check-in-kicker">{suggestion.sizeLabel}</p>
-                  <h2 id="check-in-suggestion-heading">{t('checkIn.minutes', { count: suggestion.minutes })}</h2>
-                  <p role="status">{suggestion.summary}</p>
-                  <p className="check-in-fit">{taskFitCopy(suggestion)}</p>
-                  {tasksNote ? <p className="check-in-hint">{tasksNote}</p> : null}
-                  {suggestion.tasks.length > 0 ? (
-                    <ul className="check-in-tasks">
-                      {suggestion.tasks.map((task) => (
-                        <li key={task.id}>
-                          <p>{task.text}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <div className="check-in-actions">
-                    <button type="button" className="button button-solid" disabled={saving} onClick={() => void onStart()}>
-                      {saving ? t('checkIn.saving') : t('checkIn.startMinutes', { count: suggestion.minutes })}
-                    </button>
-                    <Link className="button" to="/brain-dump">
-                      {t('checkIn.brainDumpTasks')}
-                    </Link>
-                  </div>
-                </section>
-              ) : null}
-            </form>
-
-            {error ? (
-              <div className="check-in-held" role="alert">
-                <p>{mapUserFacingMessage(error)}</p>
-                {held ? (
-                  <p>
-                    {t('checkIn.stillOnPage', { energy: energyLabel(held.energy) })}
-                    {held.note ? `: ${held.note}` : ''}.
-                  </p>
-                ) : null}
-                {held ? (
-                  <button type="button" className="button" onClick={() => void enqueueSave()}>
-                    {t('checkIn.tryAgain')}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {status ? (
-              <p className="check-in-note" role="status">
-                {mapUserFacingMessage(status)}
-              </p>
-            ) : null}
-
-            <div className="check-in-setting">
-              <button
-                type="button"
-                className="theme-switch"
-                role="switch"
-                aria-checked={promptOn}
-                onClick={onPrompt}
-              >
-                <span className="theme-switch-track" aria-hidden="true">
-                  <span className="theme-switch-thumb" />
-                </span>
-                {t('checkIn.reminderOnTimer')}
-              </button>
-              {promptProblem ? (
-                <p className="check-in-alert" role="alert">
-                  {promptProblem}
-                </p>
-              ) : (
-                <p className="check-in-hint">{t('checkIn.reminderHint')}</p>
-              )}
-            </div>
-            <p className="check-in-actions">
-              <Link className="button" to="/check-in/insights">
-                {t('checkIn.seePattern')}
-              </Link>
-            </p>
-          </>
+          <CheckInForm
+            firstEnergyRef={firstEnergy}
+            energy={energy}
+            mood={mood}
+            note={note}
+            studyLink={studyLink}
+            suggestion={suggestion}
+            tasksNote={tasksNote}
+            saving={saving}
+            error={error}
+            held={held}
+            status={status}
+            promptOn={promptOn}
+            promptProblem={promptProblem}
+            onEnergy={onEnergy}
+            onMood={onMood}
+            onNote={onNote}
+            onStudyLink={onStudyLink}
+            onSkip={() => void onSkip()}
+            onStart={() => void onStart()}
+            onRetrySave={() => void enqueueSave()}
+            onTogglePrompt={onPrompt}
+          />
         )}
       </main>
       <SiteFooter />

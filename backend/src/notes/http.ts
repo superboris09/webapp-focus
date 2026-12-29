@@ -1,23 +1,24 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
+import {
+  decodePathSegment,
+  isRecord,
+  parseRequestUrl,
+  pathnameOf,
+  readJsonResult,
+  type SendBytes,
+  type SendJson,
+} from '../http/request.js'
 import { isUuid, type DocumentFilter } from './domain.js'
 import type { FilePayload, LibraryResult } from './library.js'
 import type { NotesService } from './service.js'
 
-const MAX_BODY_BYTES = 16 * 1024
 const DOCUMENT_ACTION = /^\/api\/notes\/documents\/([^/]+)(?:\/(file|thumb|progress|share))?$/
 const TOPIC_PATH = /^\/api\/notes\/topics\/([^/]+)$/
 const SHARE_FILE = /^\/api\/share\/n\/([^/]+)\/file$/
 const SHARE_PATH = /^\/api\/share\/n\/([^/]+)$/
 
-export type SendJson = (res: ServerResponse, status: number, body: unknown) => void
-
-export type SendBytes = (
-  res: ServerResponse,
-  status: number,
-  bytes: Buffer,
-  headers: Record<string, string>,
-) => void
+export type { SendBytes, SendJson }
 
 /**
  * Owner routes. The HTTP edge resolves the student before this runs.
@@ -69,7 +70,7 @@ export async function handlePublicShare(
       return
     }
     req.resume()
-    const token = decodePart(fileMatch[1])
+    const token = decodePathSegment(fileMatch[1])
     const kind = readKind(req)
     if (token === null || kind === 'invalid') {
       sendJson(res, kind === 'invalid' && token !== null ? 400 : 404, kind === 'invalid' && token !== null
@@ -98,7 +99,7 @@ export async function handlePublicShare(
     return
   }
   req.resume()
-  const token = decodePart(match[1])
+  const token = decodePathSegment(match[1])
   if (token === null) {
     sendJson(res, 404, { error: 'not_found' })
     return
@@ -135,7 +136,7 @@ async function handleTopics(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Enter a topic name.' })
       return
@@ -145,14 +146,14 @@ async function handleTopics(
   }
 
   const match = TOPIC_PATH.exec(pathname)
-  const topicId = match ? decodePart(match[1]) : null
+  const topicId = match ? decodePathSegment(match[1]) : null
   if (!topicId || !isUuid(topicId.toLowerCase())) {
     req.resume()
     sendJson(res, 404, { error: 'not_found' })
     return
   }
   if (req.method === 'PATCH') {
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Nothing to update.' })
       return
@@ -215,7 +216,7 @@ async function handleDocuments(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Choose notes to delete.' })
       return
@@ -230,7 +231,7 @@ async function handleDocuments(
     sendJson(res, 404, { error: 'not_found' })
     return
   }
-  const documentId = decodePart(match[1])
+  const documentId = decodePathSegment(match[1])
   const action = match[2] ?? null
   if (!documentId || !isUuid(documentId.toLowerCase())) {
     req.resume()
@@ -263,7 +264,7 @@ async function handleDocuments(
       sendJson(res, 405, { error: 'method_not_allowed' })
       return
     }
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Progress was not accepted.' })
       return
@@ -287,7 +288,7 @@ async function handleDocuments(
     return
   }
   if (req.method === 'PATCH') {
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Nothing to update.' })
       return
@@ -318,7 +319,7 @@ async function handleShareOwner(
   sendJson: SendJson,
 ): Promise<void> {
   if (req.method === 'POST') {
-    const body = await readBody(req)
+    const body = await readJsonResult(req)
     if (!body.ok || !isRecord(body.value)) {
       sendJson(res, 400, { error: 'invalid_body', message: 'Share request was not accepted.' })
       return
@@ -385,12 +386,8 @@ function sendLibrary<T>(res: ServerResponse, result: LibraryResult<T>, sendJson:
 }
 
 function readDocumentFilter(req: IncomingMessage): DocumentFilter | 'invalid' {
-  let url: URL
-  try {
-    url = new URL(req.url ?? '/', 'http://127.0.0.1')
-  } catch {
-    return 'invalid'
-  }
+  const url = parseRequestUrl(req)
+  if (!url) return 'invalid'
   const values = url.searchParams.getAll('topicId')
   if (values.length === 0) return { kind: 'all' }
   if (values.length !== 1) return 'invalid'
@@ -402,12 +399,8 @@ function readDocumentFilter(req: IncomingMessage): DocumentFilter | 'invalid' {
 }
 
 function readKind(req: IncomingMessage): 'original' | 'preview' | 'invalid' {
-  let url: URL
-  try {
-    url = new URL(req.url ?? '/', 'http://127.0.0.1')
-  } catch {
-    return 'invalid'
-  }
+  const url = parseRequestUrl(req)
+  if (!url) return 'invalid'
   const values = url.searchParams.getAll('kind')
   if (values.length !== 1) return 'invalid'
   if (values[0] === 'original' || values[0] === 'preview') return values[0]
@@ -453,63 +446,4 @@ function contentDisposition(disposition: 'inline' | 'attachment', filename: stri
   const ascii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_') || 'download'
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
   return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encoded}`
-}
-
-function readBody(req: IncomingMessage): Promise<{ ok: true; value: unknown } | { ok: false }> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let settled = false
-    const fail = () => {
-      if (settled) return
-      settled = true
-      resolve({ ok: false })
-    }
-    req.on('data', (chunk: Buffer) => {
-      if (settled) return
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
-        fail()
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => {
-      if (settled) return
-      settled = true
-      const raw = Buffer.concat(chunks).toString('utf8').trim()
-      if (raw.length === 0) {
-        resolve({ ok: false })
-        return
-      }
-      try {
-        resolve({ ok: true, value: JSON.parse(raw) as unknown })
-      } catch {
-        resolve({ ok: false })
-      }
-    })
-    req.on('error', fail)
-  })
-}
-
-function pathnameOf(req: IncomingMessage): string | null {
-  try {
-    return new URL(req.url ?? '/', 'http://127.0.0.1').pathname
-  } catch {
-    return null
-  }
-}
-
-function decodePart(raw: string | undefined): string | null {
-  if (raw === undefined || raw.length === 0) return null
-  try {
-    return decodeURIComponent(raw)
-  } catch {
-    return null
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }

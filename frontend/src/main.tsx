@@ -11,6 +11,10 @@ import { applyTheme, readTheme } from './public/useTheme'
 import { ensureGuestSessionReady } from './identity/guestSession'
 import App from './shell/App'
 import './shell/styles.css'
+import './shell/chrome.css'
+import './public/public.css'
+import './identity/account.css'
+import './dashboard/dashboard.css'
 
 applyTheme(readTheme())
 applySkin(readSkin())

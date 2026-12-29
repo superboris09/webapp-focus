@@ -331,31 +331,12 @@ export default function BrainDumpCorner() {
               {pending.length === 0 ? (
                 <p className="brain-dump-popover-empty">{t('brainDump.cornerEmpty')}</p>
               ) : (
-                <ul className="brain-dump-popover-list">
-                  {pending.map((item) => (
-                    <li key={item.id}>
-                      <p className="brain-dump-text">{item.text}</p>
-                      <div className="brain-dump-popover-actions">
-                        <button
-                          type="button"
-                          className="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void onComplete(item)}
-                        >
-                          {t('brainDump.cornerDone')}
-                        </button>
-                        <button
-                          type="button"
-                          className="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void onDismiss(item)}
-                        >
-                          {t('brainDump.discard')}
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <PendingThoughtList
+                  items={pending}
+                  busyId={busyId}
+                  onComplete={(item) => void onComplete(item)}
+                  onDismiss={(item) => void onDismiss(item)}
+                />
               )}
               <Link className="text-link" to="/brain-dump" onClick={() => setOpen(false)}>
                 {t('brainDump.cornerOpenPage')}
@@ -412,37 +393,13 @@ export default function BrainDumpCorner() {
                 {mapUserFacingMessage(error)}
               </p>
             ) : null}
-            <ul className="brain-dump-popover-list">
-              {pending.map((item) => (
-                <li
-                  key={item.id}
-                  className={capturedDuringSession(item, startedAt) ? 'is-this-session' : undefined}
-                >
-                  {capturedDuringSession(item, startedAt) ? (
-                    <p className="brain-dump-session-flag">{t('brainDump.reminderThisSession')}</p>
-                  ) : null}
-                  <p className="brain-dump-text">{item.text}</p>
-                  <div className="brain-dump-popover-actions">
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === item.id}
-                      onClick={() => void onComplete(item)}
-                    >
-                      {t('brainDump.cornerDone')}
-                    </button>
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busyId === item.id}
-                      onClick={() => void onDismiss(item)}
-                    >
-                      {t('brainDump.discard')}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <PendingThoughtList
+              items={pending}
+              busyId={busyId}
+              sessionStartedAt={startedAt}
+              onComplete={(item) => void onComplete(item)}
+              onDismiss={(item) => void onDismiss(item)}
+            />
             <div className="brain-dump-dialog-actions">
               <button type="button" className="button button-solid" onClick={closeReminder}>
                 {t('brainDump.reminderKeep')}
@@ -458,5 +415,52 @@ export default function BrainDumpCorner() {
         </div>
       ) : null}
     </>
+  )
+}
+
+function PendingThoughtList({
+  items,
+  busyId,
+  sessionStartedAt,
+  onComplete,
+  onDismiss,
+}: {
+  items: BrainItem[]
+  busyId: string | null
+  sessionStartedAt?: string
+  onComplete: (item: BrainItem) => void
+  onDismiss: (item: BrainItem) => void
+}) {
+  const { t } = useI18n()
+  return (
+    <ul className="brain-dump-popover-list">
+      {items.map((item) => {
+        const fromSession = Boolean(sessionStartedAt && capturedDuringSession(item, sessionStartedAt))
+        return (
+          <li key={item.id} className={fromSession ? 'is-this-session' : undefined}>
+            {fromSession ? <p className="brain-dump-session-flag">{t('brainDump.reminderThisSession')}</p> : null}
+            <p className="brain-dump-text">{item.text}</p>
+            <div className="brain-dump-popover-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={busyId === item.id}
+                onClick={() => onComplete(item)}
+              >
+                {t('brainDump.cornerDone')}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={busyId === item.id}
+                onClick={() => onDismiss(item)}
+              >
+                {t('brainDump.discard')}
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
