@@ -5,7 +5,11 @@ import SiteFooter from '../shell/SiteFooter'
 import SiteHeader from '../shell/SiteHeader'
 import { useModules } from '../modules/useModules'
 import type { StudyModule } from '../modules/module.types'
-import { OrganizerRepository, ORGANIZER_STORAGE_KEY } from './organizer.repository'
+import { ORGANIZER_STORAGE_KEY } from './organizer.repository'
+import { openOrganizerStore } from '../learning-sync/openStores'
+import { LocalOrganizerStore, type OrganizerStore } from './accountOrganizerRepository'
+import AccountImportBanner from '../learning-sync/AccountImportBanner'
+import { SESSION_CHANGED_EVENT } from '../identity/guestSession'
 import { acceptSemesterProposal, CATEGORIES, categoryLabel, changeModuleStatus, normalizeProfile, originalSemesterOf, parseOrganizer, proposeSemesters, semesterLoad,
   semesterNumbers, STATUSES, statusLabel, studyProgress, type OrganizerDocument, type OrganizerModule, type SemesterProposal, type StudyProfile } from './organizer'
 import './study.css'
@@ -38,7 +42,7 @@ export default function StudyPage() {
   const { t, formatNumber } = useI18n()
   const cp = (value: number) => formatNumber(value, { maximumFractionDigits: 1 })
   const message = (error: unknown) => error instanceof Error ? error.message : t('study.saveFailed')
-  const [repository] = useState(() => new OrganizerRepository())
+  const [repository, setRepository] = useState<OrganizerStore | null>(null)
   const [document, setDocument] = useState<OrganizerDocument | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState<{ key: string; params?: Record<string, string | number> } | null>(null)
@@ -50,29 +54,46 @@ export default function StudyPage() {
   const modules = useModules()
   const editorRef = useRef<HTMLElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
-  function load() {
-    try {
-      setDocument(repository.load()); setError(''); setExternalChange(false); setProposal(null); setEditing(null); setImportOpen(false)
+  const repositoryRef = useRef<OrganizerStore | null>(null)
+  repositoryRef.current = repository
+  function load(store: OrganizerStore | null = repository) {
+    if (!store) return
+    void store.load().then((loaded) => {
+      setDocument(loaded); setError(''); setExternalChange(false); setProposal(null); setEditing(null); setImportOpen(false)
       setNotice({ key: 'study.loaded' })
-    } catch (cause) { setError(t('study.loadFailed', { detail: message(cause) })) }
+    }).catch((cause: unknown) => { setError(t('study.loadFailed', { detail: message(cause) })) })
   }
   useEffect(() => {
-    load()
+    let active = true
+    const bind = () => {
+      void openOrganizerStore().then((store) => {
+        if (!active) return
+        setRepository(store)
+        load(store)
+      }).catch((cause: unknown) => { if (active) setError(t('study.loadFailed', { detail: message(cause) })) })
+    }
+    bind()
     const onStorage = (event: StorageEvent) => {
+      if (!(repositoryRef.current instanceof LocalOrganizerStore)) return
       if (event.key === ORGANIZER_STORAGE_KEY || event.key === null) setExternalChange(true)
     }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-    // Repository is fixed for this mounted page. Loading must not follow draft edits.
-  }, [repository])
+    window.addEventListener(SESSION_CHANGED_EVENT, bind)
+    return () => {
+      active = false
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener(SESSION_CHANGED_EVENT, bind)
+    }
+    // Loading follows the signed-in store, not draft edits.
+  }, [])
   useEffect(() => { if (error) errorRef.current?.focus() }, [error])
   useEffect(() => {
     if (editing) editorRef.current?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')?.focus()
   }, [editing])
-  function save(candidate: OrganizerDocument, expected: OrganizerDocument | null = document): boolean {
-    if (!document) return false
+  async function save(candidate: OrganizerDocument, expected: OrganizerDocument | null = document): Promise<boolean> {
+    if (!document || !repository) return false
     try {
-      const saved = repository.save(candidate, expected ?? document)
+      const saved = await repository.save(candidate, expected ?? document)
       setDocument(saved); setError(''); setNotice({ key: 'study.saved' }); setProposal(null)
       return true
     } catch (cause) { setError(message(cause)); setNotice(null); return false }
@@ -93,6 +114,7 @@ export default function StudyPage() {
         <p>{t('study.lead')}</p></div>
         <nav aria-label={t('study.navLabel')}><a href="#study-modules">{t('study.navModules')}</a><a href="#study-workspace" onClick={() => setStudyView('overview')}>{t('study.overview')}</a><a href="#study-workspace" onClick={() => setStudyView('planning')}>{t('study.planning')}</a><Link to="/timetable/calendar">{t('study.calendar')}</Link></nav>
       </header>
+      <AccountImportBanner onImported={() => load()} />
       <p className="study-local">{t('study.localStorage')}</p>
       {error && <p ref={errorRef} tabIndex={-1} className="study-error" role="alert">{error}</p>}
       <p role="status" className="study-notice">{notice ? t(notice.key, notice.params) : ''}</p>
@@ -117,8 +139,8 @@ export default function StudyPage() {
         <section id="study-modules" className="study-section">
           <div className="study-section-heading"><h2>{t('study.yourModules')}</h2><div className="study-actions"><button type="button" disabled={externalChange} onClick={() => openEditor('new')}>{t('study.addModule')}</button><button type="button" className="study-secondary" disabled={externalChange || importOpen} onClick={() => setImportOpen(true)}>{t('study.importPlan')}</button></div></div>
           {importOpen && <StudyImageImport document={document} focusModules={modules.error ? [] : modules.modules} disabled={externalChange}
-            onClose={() => setImportOpen(false)} onConfirm={(result, expected) => {
-              if (!save(result.document, expected)) return false
+            onClose={() => setImportOpen(false)} onConfirm={async (result, expected) => {
+              if (!(await save(result.document, expected))) return false
               setImportOpen(false)
               setNotice({ key: 'study.importDone', params: { added: result.added, matched: result.matched, skipped: result.skipped } })
               return true
@@ -133,13 +155,15 @@ export default function StudyPage() {
               focusModules={modules.modules} focusReady={modules.hasLoaded && !modules.error && !modules.isLoading}
               document={document} disabled={externalChange} onCancel={() => setEditing(null)} onSave={entry => {
                 const exists = document.modules.some(m => m.id === entry.id)
-                if (save({ ...document, modules: exists ? document.modules.map(m => m.id === entry.id ? entry : m) : [...document.modules, entry] })) setEditing(null)
+                void save({ ...document, modules: exists ? document.modules.map(m => m.id === entry.id ? entry : m) : [...document.modules, entry] }).then(saved => { if (saved) setEditing(null) })
               }} />
           </section>}
           <details className="study-module-management"><summary>{t('study.manageModules', { count: document.modules.length })}</summary>
           <ModuleList document={document} focusModules={modules.modules} disabled={externalChange} onEdit={openEditor} onRemove={entry => {
             if (window.confirm(t('study.removeConfirm', { name: entry.name }))) {
-              if (save({ ...document, modules: document.modules.filter(m => m.id !== entry.id) }) && editing !== 'new' && editing?.id === entry.id) setEditing(null)
+              void save({ ...document, modules: document.modules.filter(m => m.id !== entry.id) }).then(saved => {
+                if (saved && editing !== 'new' && editing?.id === entry.id) setEditing(null)
+              })
             }
           }} />
           </details>
@@ -161,7 +185,7 @@ export default function StudyPage() {
             <h3>{t('study.reviewProposal')}</h3><ul>{proposal.assignments.map(a => <li key={a.id}>{t('study.proposalItem', { name: document.modules.find(m => m.id === a.id)?.name ?? '', semester: a.semester })}</li>)}</ul>
             <p>{t('study.loadAfterProposal', { loads: semesterNumbers(document.profile).map(n => t('study.semesterLoadItem', { n, credits: cp(semesterLoad(document.modules, n) + proposal.assignments.filter(a => a.semester === n).reduce((s, a) => s + document.modules.find(m => m.id === a.id)!.credits, 0)) })).join(' · ') })}</p>
             <div className="study-actions"><button type="button" disabled={externalChange} onClick={() => {
-              try { save(acceptSemesterProposal(document, proposal)) } catch (cause) { setError(message(cause)) }
+              try { void save(acceptSemesterProposal(document, proposal)) } catch (cause) { setError(message(cause)) }
             }}>{t('study.confirmProposal')}</button><button type="button" className="study-secondary" onClick={() => { setProposal(null); setNotice({ key: 'study.proposalDiscarded' }) }}>{t('study.discardProposal')}</button></div>
           </section>}
         </section>
@@ -177,7 +201,7 @@ export default function StudyPage() {
   </div>
 }
 
-function ProfileForm({ profile, disabled, onSave }: { profile: StudyProfile; disabled: boolean; onSave: (profile: StudyProfile) => boolean }) {
+function ProfileForm({ profile, disabled, onSave }: { profile: StudyProfile; disabled: boolean; onSave: (profile: StudyProfile) => boolean | Promise<boolean> }) {
   const { t } = useI18n()
   const message = (error: unknown) => error instanceof Error ? error.message : t('study.saveFailed')
   const [draft, setDraft] = useState(profile)
@@ -185,7 +209,12 @@ function ProfileForm({ profile, disabled, onSave }: { profile: StudyProfile; dis
   useUnsavedWarning(JSON.stringify(draft) !== JSON.stringify(profile))
   function submit(event: FormEvent) {
     event.preventDefault()
-    try { onSave(normalizeProfile(draft)); setError('') } catch (cause) { setError(message(cause)) }
+    void (async () => {
+      try {
+        if (!(await onSave(normalizeProfile(draft)))) return
+        setError('')
+      } catch (cause) { setError(message(cause)) }
+    })()
   }
   return <form onSubmit={submit}>
     <fieldset disabled={disabled}><legend>{t('study.profileLegend')}</legend>

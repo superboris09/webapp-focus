@@ -8,7 +8,7 @@ import SiteFooter from '../../shell/SiteFooter'
 import SiteHeader from '../../shell/SiteHeader'
 import { fetchBackendPerformance, localTimeZone } from '../data/backendPerformance'
 import { buildLiveSnapshot } from '../data/liveInsights'
-import { readTimetableFacts } from '../data/timetableFacts'
+import { loadTimetableFacts } from '../data/timetableFacts'
 import { INSIGHTS_CONFIG } from '../domain/config'
 import { mondayOf } from '../domain/dates'
 import { pickNextAction } from '../domain/nextAction'
@@ -53,13 +53,13 @@ export default function PerformancePage() {
   useEffect(() => {
     let live = true
     const timeZone = localTimeZone()
-    fetchBackendPerformance(timeZone).then((backend) => {
+    Promise.all([fetchBackendPerformance(timeZone), loadTimetableFacts()]).then(([backend, timetable]) => {
       if (!live) return
       setSnapshot(
         buildLiveSnapshot({
           today: clockToday,
           backend,
-          timetable: readTimetableFacts(),
+          timetable,
         }),
       )
     })

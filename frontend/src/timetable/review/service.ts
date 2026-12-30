@@ -1,5 +1,5 @@
 import { canonical } from '../planning/preview'
-import { LocalAcceptanceDataReader, type AcceptanceOptions } from '../planning/acceptance'
+import { type AcceptanceOptions } from '../planning/acceptance'
 import { ActivityRevisionConflictError } from '../learning-activity/errors'
 import type { LearningActivityStore } from '../learning-activity/store'
 import type { CarryoverPreview } from './types'
@@ -11,6 +11,7 @@ import type { StudyModule } from '../../modules/module.types'
 import { weekStart } from '../learning-blocks/calendar'
 import { dateInZone } from '../sessions/time'
 import { t } from '../../i18n/translate'
+import { clearAcceptanceGuards } from '../../learning-sync/source'
 
 type ReviewSources = { activity?: LearningActivityDocument; modules: readonly DeepReadonly<StudyModule>[]; planning: DeepReadonly<PlanningDocument> }
 
@@ -38,7 +39,7 @@ export function confirmCarryover(store: LearningActivityStore, preview: Carryove
       return { receipt: existing, alreadyApplied: true }
     }
     try {
-      const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
+      const current = await (options.reader ?? (await (await import('../planning/accountAcceptanceReader')).currentAcceptanceReader())).read()
       const activity = current.activity
       if (!activity || reviewSourceVersion(current) !== captured.sourceVersion || activity.revision !== captured.activityRevision || current.planning.revision !== captured.planningRevision) throw new ActivityRevisionConflictError()
       const now = options.now ?? (() => new Date().toISOString()), confirmedAt = now()
@@ -62,6 +63,8 @@ export function confirmCarryover(store: LearningActivityStore, preview: Carryove
         if (receipt?.requestFingerprint === requestFingerprint) return { receipt, alreadyApplied: true }
       } catch { /* Preserve the original error. */ }
       throw cause
+    } finally {
+      clearAcceptanceGuards()
     }
   })
 }
@@ -70,7 +73,7 @@ export function confirmCarryover(store: LearningActivityStore, preview: Carryove
 export function captureWeeklyGoals(store: LearningActivityStore, weekOf: string, options: AcceptanceOptions = {}) {
   weekOf = weekStart(weekOf)
   return store.execute('save', async () => {
-    const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
+    const current = await (options.reader ?? (await (await import('../planning/accountAcceptanceReader')).currentAcceptanceReader())).read()
     if (!current.activity) throw new Error(t('timetable.review.loadFailed'))
     const now = options.now ?? (() => new Date().toISOString())
     const snapshot = buildGoalSnapshot({ weekOf, planningInstant: now(), modules: current.modules, settings: current.planning.settings, existingBlocks: current.blocks, sessions: current.activity.sessions }, current.activity,
@@ -80,9 +83,13 @@ export function captureWeeklyGoals(store: LearningActivityStore, weekOf: string,
       if (existing) return existing
       throw new Error(t('timetable.review.noPastGoals'))
     }
-    return store.repository.saveWeeklyGoalSnapshot(snapshot, current.activity.revision, () => {
-      current.assertUnchanged()
-      if (snapshot.weekStart < weekStart(dateInZone(now(), snapshot.timeZone))) throw new ActivityRevisionConflictError()
-    })
+    try {
+      return await store.repository.saveWeeklyGoalSnapshot(snapshot, current.activity.revision, () => {
+        current.assertUnchanged()
+        if (snapshot.weekStart < weekStart(dateInZone(now(), snapshot.timeZone))) throw new ActivityRevisionConflictError()
+      })
+    } finally {
+      clearAcceptanceGuards()
+    }
   })
 }

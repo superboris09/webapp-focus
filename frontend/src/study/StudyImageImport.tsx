@@ -8,7 +8,7 @@ import { suggestStudyCatalog, TU_DARMSTADT_CATALOG } from './studyCatalog'
 
 type Props = {
   document: OrganizerDocument; focusModules: readonly StudyModule[]; disabled: boolean
-  onConfirm: (result: ImportResult, expected: OrganizerDocument) => boolean; onClose: () => void
+  onConfirm: (result: ImportResult, expected: OrganizerDocument) => boolean | Promise<boolean>; onClose: () => void
   recognize?: typeof recognizeStudyImage
 }
 export default function StudyImageImport({ document, focusModules, disabled, onConfirm, onClose, recognize = recognizeStudyImage }: Props) {
@@ -105,13 +105,15 @@ export default function StudyImageImport({ document, focusModules, disabled, onC
   function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || disabled || stale || mode === 'pending') return
-    try {
-      const result = mode === 'catalog' && suggestion
-        ? prepareCatalogImport(source, rows, focusModules, () => crypto.randomUUID(), suggestion.catalog.id, programConfirmed && poConfirmed)
-        : prepareImageImport(source, rows, focusModules, () => crypto.randomUUID())
-      if (!result.added && !result.matched && mode !== 'catalog') throw new Error(t('study.importAllSkipped'))
-      if (!onConfirm(result, source)) setError(t('study.importSaveFailed'))
-    } catch (cause) { setError(cause instanceof Error ? cause.message : t('study.importImpossible')) }
+    void (async () => {
+      try {
+        const result = mode === 'catalog' && suggestion
+          ? prepareCatalogImport(source, rows, focusModules, () => crypto.randomUUID(), suggestion.catalog.id, programConfirmed && poConfirmed)
+          : prepareImageImport(source, rows, focusModules, () => crypto.randomUUID())
+        if (!result.added && !result.matched && mode !== 'catalog') throw new Error(t('study.importAllSkipped'))
+        if (!(await onConfirm(result, source))) setError(t('study.importSaveFailed'))
+      } catch (cause) { setError(cause instanceof Error ? cause.message : t('study.importImpossible')) }
+    })()
   }
   return <section className="study-import study-card" ref={panel} tabIndex={-1} aria-labelledby="study-import-title">
     <h3 id="study-import-title">{t('study.importTitle')}</h3>

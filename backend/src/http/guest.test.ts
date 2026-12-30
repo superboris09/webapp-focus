@@ -9,6 +9,7 @@ import { createApp } from '../app.js'
 import { AUTH_LIMITS } from '../identity/auth-limits.js'
 import { GUEST_IDLE_MS } from '../identity/guest.js'
 import { NOTES_ROOT } from '../notes/index.js'
+import { FLASHCARDS_ROOT } from '../flashcards/index.js'
 import { multipart, pdfBytes } from '../notes/test-support.js'
 import { migrate } from '../storage/migrate.js'
 import { migrationsDirectory } from '../storage/paths.js'
@@ -222,6 +223,27 @@ describe('ephemeral guest sessions', { concurrency: false }, () => {
       cookie: guest.cookie,
       body: JSON.stringify({ durationSeconds: 90, mode: 'work' }),
     })
+    const workspace = {
+      format: 'focus-flashcards-workspace',
+      version: 1,
+      stores: {
+        archives: [],
+        imports: [],
+        moduleLinks: [],
+        learning: [],
+        learningCounters: [],
+        assets: [],
+        safetySnapshots: [],
+        workspaces: [],
+      },
+    }
+    const cards = await fetch(`${base}/api/flashcards/workspace?expectedRevision=0`, {
+      method: 'PUT',
+      headers: { cookie: guest.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(workspace),
+    })
+    assert.equal(cards.status, 200)
+    assert.equal(existsSync(join(FLASHCARDS_ROOT, guest.id, 'workspace.json')), true)
 
     const ended = await api('/api/auth/guest/end', { method: 'POST', cookie: guest.cookie, body: '{}' })
     assert.equal(ended.status, 200)
@@ -233,6 +255,7 @@ describe('ephemeral guest sessions', { concurrency: false }, () => {
     assert.equal(tableCount('login_sessions', guest.id), 0)
     assert.equal(existsSync(join(NOTES_ROOT, guest.id)), false)
     assert.equal(existsSync(join(NOTES_ROOT, guest.id, guestDoc)), false)
+    assert.equal(existsSync(join(FLASHCARDS_ROOT, guest.id)), false)
 
     assert.equal(accountCount(real.id), 1)
     assert.equal((await api('/api/me', { cookie: real.cookie })).status, 200)

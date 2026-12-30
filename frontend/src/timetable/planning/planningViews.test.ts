@@ -44,7 +44,7 @@ describe('Planungseinstellungen im Focus-Design', () => {
   it('zeigt drei Bereiche, lokale Speicherung und editierbare Startwerte ohne Schreiben', async () => {
     const { render, memory } = await setup()
     const html = render(createElement(PlanningSettingsPage))
-    for (const text of ['Persönliche Planungseinstellungen', 'Wann kann ich lernen?', 'Wann habe ich feste Termine?', 'Wie viel möchte ich lernen?', 'Nur lokal', 'Lernzeiten speichern',
+    for (const text of ['Persönliche Planungseinstellungen', 'Wann kann ich lernen?', 'Wann habe ich feste Termine?', 'Wie viel möchte ich lernen?', 'Abgemeldet bleiben sie in diesem Browser', 'Lernzeiten speichern',
       'Montag', 'Sonntag', 'Erlaubte Lernzeitfenster', 'Wann lernst du am liebsten?', 'Vormittag', 'Nachmittag', 'Abend', 'Flexibel', 'Blockdauer, Pausen und Zeitzone']) expect(html).toContain(text)
     expect(html).toContain('aria-pressed="true"')
     expect(html).toContain('value="09:00"')

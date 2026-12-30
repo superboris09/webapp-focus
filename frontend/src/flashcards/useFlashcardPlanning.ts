@@ -2,17 +2,36 @@ import { useEffect, useMemo, useState } from 'react'
 import { FlashcardsRepository } from './repository'
 import { planningDecks } from './integration'
 import { useI18n } from '../i18n'
+import { openFlashcardsRepository } from '../learning-sync/openStores'
+import { SESSION_CHANGED_EVENT } from '../identity/guestSession'
 
 export function useFlashcardPlanning() {
   const { t, language } = useI18n()
-  const [repository] = useState(() => new FlashcardsRepository())
+  const [repository, setRepository] = useState<FlashcardsRepository | null>(null)
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<FlashcardsRepository['readPlanningSnapshot']>>>({ states: [], links: [] })
   const [now, setNow] = useState(Date.now), [loaded, setLoaded] = useState(false), [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
+    let active = true
+    const bind = () => {
+      void openFlashcardsRepository().then((next) => {
+        if (active) setRepository(next)
+      }).catch(() => {
+        if (active) { setError(t('flashcards.planning.loadFailed')); setLoaded(true) }
+      })
+    }
+    bind()
+    window.addEventListener(SESSION_CHANGED_EVENT, bind)
+    return () => {
+      active = false
+      window.removeEventListener(SESSION_CHANGED_EVENT, bind)
+    }
+  }, [t])
+  useEffect(() => {
+    if (!repository) return
     let active = true, pending = false
     async function refresh() {
-      if (pending) return
+      if (pending || !repository) return
       pending = true
       try {
         const next = await repository.readPlanningSnapshot()

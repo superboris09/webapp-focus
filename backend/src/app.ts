@@ -20,6 +20,8 @@ import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
 import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
 import { createCheckIn } from './check-in/index.js'
 import { SqliteCheckInRepository } from './check-in/sqlite-repository.js'
+import { createFlashcards, SqliteFlashcardWorkspaceRepository } from './flashcards/index.js'
+import { SqliteLearningDocumentRepository } from './learning-docs/sqlite-repository.js'
 import { createAuthRateLimiter } from './identity/auth-rate-limit.js'
 import { createIdentity } from './identity/index.js'
 import {
@@ -48,12 +50,16 @@ import { createNotes } from './notes/index.js'
 import { SqliteNoteRepository } from './notes/sqlite-repository.js'
 import { createPerformance } from './performance/index.js'
 import { createPlanning } from './planning/index.js'
+import { handleLearningActivityRequest, handlePlanningSettingsRequest } from './planning/learning-http.js'
+import { createLearningActivityService, createPlanningSettingsService } from './planning/learning-service.js'
 import { SqliteFocusSessionRepository } from './planning/sqlite-repository.js'
 import { SqliteStudyTimeRepository } from './planning/sqlite-study-repository.js'
 import { publicSite } from './public/index.js'
 import { createReflection } from './reflection/index.js'
 import { SqliteReflectionRepository } from './reflection/sqlite-repository.js'
 import type { SqlDatabase } from './storage/sql.js'
+import { createStudyModules, SqliteStudyModuleRepository } from './study-modules/index.js'
+import { createStudyOrganizer } from './study-organizer/index.js'
 import { createTransitionWarnings } from './transition/index.js'
 import { SqliteTransitionRepository } from './transition/sqlite-repository.js'
 
@@ -82,6 +88,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 /** Modules composed into the single production application. */
 export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
   const notes = createNotes(new SqliteNoteRepository(db))
+  const flashcards = createFlashcards(new SqliteFlashcardWorkspaceRepository(db))
   const rateLimits = options?.now
     ? createAuthRateLimiter(db, { now: options.now })
     : createAuthRateLimiter(db)
@@ -90,8 +97,19 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
   const sessions = new SqliteSessionRepository(db)
   const identity = createIdentity(accounts, sessions, rateLimits, {
     ...(options?.now ? { now: options.now } : {}),
-    removeGuestFiles: (studentId) => notes.removeStudentFiles(studentId),
+    removeGuestFiles: async (studentId) => {
+      await notes.removeStudentFiles(studentId)
+      await flashcards.removeStudentFiles(studentId)
+    },
   })
+
+  const studyModules = createStudyModules(new SqliteStudyModuleRepository(db))
+  const planningSettings = createPlanningSettingsService(new SqliteLearningDocumentRepository(db, 'planning_settings'))
+  const learningActivity = createLearningActivityService(new SqliteLearningDocumentRepository(db, 'learning_activity'), {
+    modules: (studentId) => studyModules.revision(studentId),
+    planning: (studentId) => planningSettings.load(studentId).revision,
+  })
+  const studyOrganizer = createStudyOrganizer(new SqliteLearningDocumentRepository(db, 'study_organizer'))
 
   const oauthConfig = options?.oauth ?? readOAuthConfig()
   const mailer =
@@ -133,6 +151,29 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
     planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
     public: publicSite,
     notes,
+    studyModules,
+    planningSettings: {
+      handleRequest(
+        req: Parameters<typeof handlePlanningSettingsRequest>[0],
+        res: Parameters<typeof handlePlanningSettingsRequest>[1],
+        studentId: string,
+        sendJson: Parameters<typeof handlePlanningSettingsRequest>[4],
+      ) {
+        return handlePlanningSettingsRequest(req, res, studentId, planningSettings, sendJson)
+      },
+    },
+    learningActivity: {
+      handleRequest(
+        req: Parameters<typeof handleLearningActivityRequest>[0],
+        res: Parameters<typeof handleLearningActivityRequest>[1],
+        studentId: string,
+        sendJson: Parameters<typeof handleLearningActivityRequest>[4],
+      ) {
+        return handleLearningActivityRequest(req, res, studentId, learningActivity, sendJson)
+      },
+    },
+    studyOrganizer,
+    flashcards,
     checkIn: createCheckIn(new SqliteCheckInRepository(db)),
     performance: options?.now
       ? createPerformance(db, () => new Date(options.now!()))

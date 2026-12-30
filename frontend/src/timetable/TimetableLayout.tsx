@@ -9,6 +9,7 @@ import { LearningBlockProvider, useLearningBlocks } from './learning-blocks/Lear
 import { WeeklyPlanPreviewProvider } from './planning/WeeklyPlanPreviewProvider'
 import './timetable.css'
 import FeedbackMessage from './ui/FeedbackMessage'
+import AccountImportBanner from '../learning-sync/AccountImportBanner'
 
 export function LearningDataErrors() {
   const { t } = useI18n()
@@ -51,7 +52,7 @@ export default function TimetableLayout() {
           </details>
         </div>
       </div>
-      <div id="learning-content" tabIndex={-1}><LearningDataErrors /><ModuleDataStatus showReload={false} /></div>
+      <div id="learning-content" tabIndex={-1}><AccountImportBanner /><LearningDataErrors /><ModuleDataStatus showReload={false} /></div>
     </main>
     <SiteFooter compact />
   </div></WeeklyPlanPreviewProvider></LearningBlockProvider></WeeklyPlanningProvider>
