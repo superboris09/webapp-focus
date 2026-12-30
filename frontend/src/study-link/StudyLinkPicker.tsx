@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n'
+import { loadTimetableFacts, type TimetableFacts } from '../insights/data/timetableFacts'
+import { emptyActivityDocument } from '../timetable/learning-activity/types'
 import { EMPTY_STUDY_LINK, studyLinkOptions, tasksForModule, type StudyLinkValue } from './options'
 import './studyLink.css'
 
@@ -13,7 +15,17 @@ type Props = {
 
 export default function StudyLinkPicker({ id, value, onChange, disabled, legend }: Props) {
   const { t } = useI18n()
-  const options = useMemo(() => studyLinkOptions(), [])
+  const [facts, setFacts] = useState<TimetableFacts>(() => ({ modules: [], activity: emptyActivityDocument() }))
+  useEffect(() => {
+    let active = true
+    void loadTimetableFacts().then((next) => {
+      if (active) setFacts(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  const options = useMemo(() => studyLinkOptions(facts), [facts])
   const tasks = tasksForModule(options.tasks, value.moduleId)
   const empty = options.modules.length === 0 && options.tasks.length === 0
 

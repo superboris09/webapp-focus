@@ -1,6 +1,6 @@
 import type { LearningActivityStore } from '../../learning-activity/store'
 import { ActivityRevisionConflictError } from '../../learning-activity/errors'
-import { LocalAcceptanceDataReader, type AcceptanceOptions } from '../acceptance'
+import { type AcceptanceOptions } from '../acceptance'
 import { canonical, planningSourceVersion } from '../preview'
 import { createPlanningClock } from '../engine/clock'
 import { isTimestamp } from '../../../modules/module.validation'
@@ -8,6 +8,7 @@ import { validateAdaptiveChanges } from './engine'
 import type { AdaptiveInput, ReschedulePreview } from './types'
 import { buildGoalSnapshot, carryoverAdditions } from '../../review/goals'
 import { t } from '../../../i18n/translate'
+import { clearAcceptanceGuards } from '../../../learning-sync/source'
 
 export function rescheduleExpired(preview: ReschedulePreview, instant: string): boolean {
   if (!isTimestamp(instant)) return true
@@ -36,7 +37,7 @@ export function applyReschedule(store: LearningActivityStore, preview: Reschedul
     }
     if (!captured.changes.length) throw new Error(t('timetable.adaptive.noChanges'))
     try {
-      const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
+      const current = await (options.reader ?? (await (await import('../accountAcceptanceReader')).currentAcceptanceReader())).read()
       const activity = current.activity ?? loaded
       if (activity.revision !== captured.activityRevision || canonical(activity) !== captured.activityVersion || current.planning.revision !== captured.planningRevision
         || planningSourceVersion(current.modules, current.blocks, current.planning, activity.revision) !== captured.sourceVersion) throw new ActivityRevisionConflictError()
@@ -68,6 +69,8 @@ export function applyReschedule(store: LearningActivityStore, preview: Reschedul
         if (receipt?.requestFingerprint === requestFingerprint) return { receipt, alreadyApplied: true }
       } catch { /* Keep the original actionable read/validation/write error. */ }
       throw cause
+    } finally {
+      clearAcceptanceGuards()
     }
   })
 }

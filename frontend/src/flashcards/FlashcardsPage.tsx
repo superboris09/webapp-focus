@@ -5,6 +5,9 @@ import { useModules } from '../modules/useModules'
 import { useI18n } from '../i18n'
 import { MAX_BACKUP_BYTES, type BackupPreview } from './preview'
 import { FlashcardsRepository, deckCards, type ImportCheck, type ImportSummary, type StoredImport } from './repository'
+import { openFlashcardsRepository } from '../learning-sync/openStores'
+import AccountImportBanner from '../learning-sync/AccountImportBanner'
+import { SESSION_CHANGED_EVENT } from '../identity/guestSession'
 import CardContent from './CardContent'
 import './flashcards.css'
 import LearningSession, { useStudyClock } from './LearningSession'
@@ -163,7 +166,7 @@ export default function FlashcardsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.toString()
   const handledSearch = useRef<string | null>(null)
-  const [repository] = useState(() => new FlashcardsRepository())
+  const [repository, setRepository] = useState<FlashcardsRepository | null>(null)
   const [imports, setImports] = useState<ImportSummary[]>([])
   const [learning, setLearning] = useState<LearningDeck[]>([])
   const now = useStudyClock()
@@ -181,9 +184,26 @@ export default function FlashcardsPage() {
   const importLock = useRef(false)
   const studyLock = useRef(false)
   async function load() {
+    if (!repository) return
     const [entries, snapshot] = await Promise.all([repository.list(), repository.readPlanningSnapshot()])
     setImports(entries); setLearning(snapshot.states); setLoaded(true)
   }
+  useEffect(() => {
+    let active = true
+    const bind = () => {
+      void openFlashcardsRepository().then((next) => {
+        if (!active) return
+        setLoaded(false)
+        setRepository(next)
+      }).catch(cause => { if (active) setError(message(cause)) })
+    }
+    bind()
+    window.addEventListener(SESSION_CHANGED_EVENT, bind)
+    return () => {
+      active = false
+      window.removeEventListener(SESSION_CHANGED_EVENT, bind)
+    }
+  }, [])
   useEffect(() => { void load().catch(cause => setError(message(cause))) }, [repository])
   useEffect(() => {
     const refresh = () => { void load().catch(cause => setError(message(cause))) }
@@ -191,6 +211,10 @@ export default function FlashcardsPage() {
     return () => window.removeEventListener('focus', refresh)
   }, [repository])
   useEffect(() => {
+    handledSearch.current = null
+  }, [repository])
+  useEffect(() => {
+    if (!repository) return
     if (handledSearch.current === search) return
     handledSearch.current = search
     const current = ++selectionGeneration.current
@@ -223,6 +247,7 @@ export default function FlashcardsPage() {
       .finally(() => { if (current === selectionGeneration.current) setBusy(false) })
   }, [repository, search, setSearchParams, t])
   async function select(file: File | undefined) {
+    if (!repository) return
     const current = ++generation.current
     setCandidate(null); setConfirmed(false); setError(''); setNotice('')
     if (!file) return
@@ -235,7 +260,7 @@ export default function FlashcardsPage() {
     finally { if (current === generation.current) setBusy(false) }
   }
   async function commit() {
-    if (!candidate || !confirmed || candidate.check.kind !== 'new' || importLock.current) return
+    if (!repository || !candidate || !confirmed || candidate.check.kind !== 'new' || importLock.current) return
     importLock.current = true; setBusy(true); setError(''); setNotice('')
     try {
       const result = await repository.importBackup(candidate.preview, candidate.preview.fingerprint)
@@ -246,6 +271,7 @@ export default function FlashcardsPage() {
     finally { importLock.current = false; setBusy(false) }
   }
   async function open(importId: string, deckId: number) {
+    if (!repository) return
     setBusy(false)
     const params = new URLSearchParams({ import: importId, deck: String(deckId) })
     handledSearch.current = params.toString(); setSearchParams(params)
@@ -260,7 +286,7 @@ export default function FlashcardsPage() {
     } catch (cause) { if (current === selectionGeneration.current) setError(message(cause)) }
   }
   async function startLearning(scope: StudyScope) {
-    if (!selection || studyLock.current) return
+    if (!repository || !selection || studyLock.current) return
     const current = selectionGeneration.current
     studyLock.current = true; setBusy(true); setError('')
     try {
@@ -278,7 +304,7 @@ export default function FlashcardsPage() {
     if (selection) void open(selection.archive.fingerprint, selection.deckId)
     void load().catch(cause => setError(message(cause)))
   }
-  if (selection && view !== 'deck') return <div className="cards-shell"><SiteHeader /><main className="cards-page">
+  if (selection && view !== 'deck' && repository) return <div className="cards-shell"><SiteHeader /><main className="cards-page">
     <Link to="/timetable">{t('flashcards.page.backToToday')}</Link>{error && <p role="alert">{error}</p>}
     {view === 'learn' ? <LearningSession initial={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
       : view === 'history' ? <HistoryPanel state={selection.state} backup={selection.archive.backup} repository={repository} onExit={exitLearning} />
@@ -288,15 +314,17 @@ export default function FlashcardsPage() {
   return <div className="cards-shell"><SiteHeader /><main className="cards-page">
     <header><p>{t('flashcards.page.kicker')}</p><h1>{t('flashcards.page.title')}</h1><p>{t('flashcards.page.lede')}</p></header>
     <Link to="/timetable">{t('flashcards.page.backToToday')}</Link>
+    <AccountImportBanner onImported={() => { void load().catch(cause => setError(message(cause))) }} />
     <aside className="cards-warning"><strong>{t('flashcards.page.localTitle')}</strong><p>{t('flashcards.page.localBody')}</p></aside>
-    <button type="button" onClick={() => setCreating(!creating)}>{t('flashcards.page.createDeck')}</button>
-    <button type="button" onClick={() => { void repository.exportWorkspace().then(source => {
+    <button type="button" disabled={!repository} onClick={() => setCreating(!creating)}>{t('flashcards.page.createDeck')}</button>
+    <button type="button" disabled={!repository} onClick={() => { if (!repository) return; void repository.exportWorkspace().then(source => {
       const url = URL.createObjectURL(new Blob([source], { type: 'application/json' })), link = document.createElement('a'); link.href = url; link.download = 'focus-karteikarten-gesamtsicherung.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     }).catch(cause => setError(message(cause))) }}>{t('flashcards.page.downloadWorkspace')}</button>
-    <button type="button" onClick={() => { void repository.exportMobileAll().then(source => {
+    <button type="button" disabled={!repository} onClick={() => { if (!repository) return; void repository.exportMobileAll().then(source => {
       const url = URL.createObjectURL(new Blob([source], {type:'application/json'})), link=document.createElement('a'); link.href=url; link.download='lernkarten-backup-alle-stapel.json'; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000)
     }).catch(cause=>setError(message(cause))) }}>{t('flashcards.page.downloadMobileAll')}</button>
     {creating && <form className="cards-form" onSubmit={event => { event.preventDefault(); if (busy) return; setBusy(true); setError('')
+      if (!repository) return
       void repository.createDeck(newName, newCategory).then(async created => { setCreating(false); setNewName(''); await load(); await open(created.importId, created.deckId) }).catch(cause => setError(message(cause))).finally(() => setBusy(false))
     }}><Field label={t('flashcards.page.deckName')}><input required maxLength={500} value={newName} onChange={e => setNewName(e.target.value)} /></Field><Field label={t('flashcards.page.category')}><select value={newCategory} onChange={e => setNewCategory(e.target.value as 'sprache'|'universitaet')}><option value="universitaet">{t('flashcards.page.university')}</option><option value="sprache">{t('flashcards.page.language')}</option></select></Field><button disabled={busy}>{t('flashcards.page.createDeckSubmit')}</button></form>}
     {error && <p role="alert" className="cards-error">{error}</p>}<p role="status">{notice}</p>
@@ -311,7 +339,7 @@ export default function FlashcardsPage() {
         <button type="button" disabled={busy} onClick={() => { setCandidate(null); setConfirmed(false) }}>{t('flashcards.page.closePreview')}</button></>}
       <p className="cards-muted">{t('flashcards.page.importNote')}</p>
     </section></details>
-    <WorkspaceTransfer repository={repository} onImported={() => { void load().catch(cause => setError(message(cause))) }} />
+    {repository && <WorkspaceTransfer repository={repository} onImported={() => { void load().catch(cause => setError(message(cause))) }} />}
     <section aria-labelledby="cards-decks"><h2 id="cards-decks">{t('flashcards.page.yourDecks')}</h2>
       <button type="button" disabled={busy} onClick={() => { setError(''); void load().catch(cause => setError(message(cause))) }}>{t('flashcards.page.reloadOverview')}</button>
       {!loaded && !error && <p>{t('flashcards.page.loadingDecks')}</p>}
@@ -328,8 +356,8 @@ export default function FlashcardsPage() {
         {state?.visit && <span>{t('flashcards.page.sessionResumable')}</span>}
       </button>}))}</div>
     </section>
-    {!!learning.filter(state => state.deleted).length && <details><summary>{t('flashcards.page.restoreRemoved')}</summary>{learning.filter(state => state.deleted).map(state => <button key={`${state.importId}:${state.deckId}`} type="button" onClick={() => { void repository.catalogCommand(state.importId, state.deckId, { kind: 'restore-deck', expectedRevision: state.revision, actionId: crypto.randomUUID() }).then(() => load()).catch(cause => setError(message(cause))) }}>{t('flashcards.page.restoreDeck', { name: activeDeck(state).name })}</button>)}</details>}
+    {!!learning.filter(state => state.deleted).length && <details><summary>{t('flashcards.page.restoreRemoved')}</summary>{learning.filter(state => state.deleted).map(state => <button key={`${state.importId}:${state.deckId}`} type="button" onClick={() => { if (!repository) return; void repository.catalogCommand(state.importId, state.deckId, { kind: 'restore-deck', expectedRevision: state.revision, actionId: crypto.randomUUID() }).then(() => load()).catch(cause => setError(message(cause))) }}>{t('flashcards.page.restoreDeck', { name: activeDeck(state).name })}</button>)}</details>}
     <details><summary>{t('flashcards.page.examPriorities')}</summary>{examPriorities(learning, now).map(priority => <details key={priority.deckId}><summary>{t('flashcards.page.examPrioritySummary', { rank: priority.rank, score: priority.score, summary: priority.summary })}</summary>{priority.factors.map(factor => <p key={factor.key}>{t('flashcards.page.examPriorityFactor', { label: factor.label, weight: Math.round(factor.weight * 100), detail: factor.detail })}</p>)}</details>)}</details>
-    {selection && !selection.state.deleted && <DeckDetails key={`${selection.archive.fingerprint}:${selection.deckId}`} {...selection} repository={repository} busy={busy} onLearn={scope => { void startLearning(scope) }} onBrowse={() => setView('cards')} onChanged={exitLearning} onHistory={() => setView('history')} onExam={() => setView('exam')} />}
+    {selection && repository && !selection.state.deleted && <DeckDetails key={`${selection.archive.fingerprint}:${selection.deckId}`} {...selection} repository={repository} busy={busy} onLearn={scope => { void startLearning(scope) }} onBrowse={() => setView('cards')} onChanged={exitLearning} onHistory={() => setView('history')} onExam={() => setView('exam')} />}
   </main><SiteFooter compact /></div>
 }

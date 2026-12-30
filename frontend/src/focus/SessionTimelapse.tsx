@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import { useI18n } from '../i18n'
 import { labelForLink } from '../study-link/options'
+import { loadTimetableFacts, type TimetableFacts } from '../insights/data/timetableFacts'
+import { emptyActivityDocument } from '../timetable/learning-activity/types'
 import {
   formatSpan,
   formatWhen,
@@ -25,6 +28,16 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
   const { t } = useI18n()
   const note = historyNote(view)
   const recent = [...view.sessions].reverse()
+  const [facts, setFacts] = useState<TimetableFacts>(() => ({ modules: [], activity: emptyActivityDocument() }))
+  useEffect(() => {
+    let active = true
+    void loadTimetableFacts().then((next) => {
+      if (active) setFacts(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <section className="timer-lapse" aria-labelledby="timer-lapse-title">
@@ -73,7 +86,7 @@ export default function SessionTimelapse({ view, range, onRange }: SessionTimela
                 <span className="timer-lapse-length">{formatSpan(sessionSpan(session))}</span>
                 {session.moduleId || session.taskId ? (
                   <span className="timer-lapse-link">
-                    {labelForLink({ moduleId: session.moduleId ?? null, taskId: session.taskId ?? null })}
+                    {labelForLink({ moduleId: session.moduleId ?? null, taskId: session.taskId ?? null }, facts)}
                   </span>
                 ) : null}
               </li>

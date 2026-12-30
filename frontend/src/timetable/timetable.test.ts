@@ -188,7 +188,7 @@ describe('Einbindung in die Focus-Navigation', () => {
     for (const path of ['/timetable', '/timetable/calendar', '/timetable/progress', '/timetable/modules', '/timetable/settings', '/timetable/modules/new', `/timetable/modules/${id}`, `/timetable/modules/${id}/edit`]) {
       const html = render(createElement(App), path)
       expect(html).toContain('Dein Studium im Blick.')
-      expect(html).toContain('keinem Benutzerkonto zugeordnet')
+       expect(html).toContain('Abgemeldet bleiben sie in diesem Browser')
       expect(html).toContain('href="/dashboard"')
       expect(html).toContain('href="/timetable/settings"')
       expect(html).toContain('<h1 class="focus-sr-only">Dein Studium im Blick.</h1>')

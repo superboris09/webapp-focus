@@ -160,6 +160,41 @@ async function dispatch(
     return
   }
 
+  if (pathname === '/api/study-modules' || pathname.startsWith('/api/study-modules/')) {
+    const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
+    if (studentId === null) return
+    await application.studyModules.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/planning-settings') {
+    const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
+    if (studentId === null) return
+    await application.planningSettings.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/learning-activity') {
+    const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
+    if (studentId === null) return
+    await application.learningActivity.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/study-organizer') {
+    const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
+    if (studentId === null) return
+    await application.studyOrganizer.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/flashcards/workspace') {
+    const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
+    if (studentId === null) return
+    await application.flashcards.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
   req.resume()
   sendJson(res, 404, { error: 'not_found' })
 }

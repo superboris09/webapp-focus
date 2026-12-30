@@ -30,9 +30,9 @@ export const privacy = {
     b: '(b) "session" for Guest Mode: a browser-session cookie without a fixed expiry, which the browser removes when the browser session ends.',
     c: '(c) "oauth_state": protects Google or Facebook sign-in against misuse; lasts 10 minutes.',
     d: '(d) "oauth_pending": temporarily holds a first-time Google or Facebook sign-up while you choose a username; lasts 15 minutes.',
-    p43: '4.3 Local storage in your browser (localStorage) stores, for example: your language choice (focus-language), your light/dark theme (focus-theme), your visual theme (focus-skin), which account last used this device (focus.device.user), Brain Dump entries, check-ins and reflections made without an account, timer and transition settings, the notes sidebar setting, and Study/timetable module and planning data.',
+    p43: '4.3 Local storage in your browser (localStorage) stores, for example: your language choice (focus-language), your light/dark theme (focus-theme), your visual theme (focus-skin), which account last used this device (focus.device.user), Brain Dump entries, check-ins and reflections made without an account, timer and transition settings, the notes sidebar setting, and, while you are signed out, subjects, planning, the week, and the study organizer.',
     p44: '4.4 Session storage (sessionStorage) stores short-lived information for the current tab, such as a running timer and a Guest Mode tab marker (focus-guest-tab).',
-    p45: '4.5 IndexedDB stores flashcard decks, learning progress and images imported into flashcards, and caches images used for the home page animation.',
+    p45: '4.5 IndexedDB stores flashcard decks, learning progress and images imported into flashcards while you are signed out, keeps a cache of the signed-in flashcard workspace, and caches images used for the home page animation.',
     p46: '4.6 Data stored only in your browser stays on your device and is not sent to us unless a feature syncs it to your account. You can delete it at any time by clearing site data in your browser.',
   },
   s5: {
@@ -52,12 +52,12 @@ export const privacy = {
   },
   s7: {
     title: '7. Guest Mode',
-    p71: '7.1 You can try Focus in Guest Mode without registering. A temporary guest account is created on our server, and data you create in Guest Mode (for example notes, uploads, Brain Dump entries, check-ins and timer sessions) is stored with it.',
+    p71: '7.1 You can try Focus in Guest Mode without registering. A temporary guest account is created on our server, and data you create in Guest Mode (for example notes, uploads, Brain Dump entries, check-ins, timer sessions, subjects, the week, the study organizer and flashcards) is stored with it.',
     p72: '7.2 The guest account and its data, including uploaded files, are deleted when you choose "Exit guest", when a leftover guest cookie is found in a new tab, after 12 hours without activity, or after 24 hours at the latest. The server checks for expired guest accounts every 15 minutes.',
   },
   s8: {
     title: '8. Your study data and content',
-    p81: '8.1 If you are signed in, we store the study data you create: Pomodoro/focus sessions, Brain Dump entries, energy check-ins (energy level and, optionally, mood and a note), weekly reflections, transition reminder settings, timetable links, and reading progress and study time for notes.',
+    p81: '8.1 If you are signed in, we store the study data you create: Pomodoro/focus sessions, Brain Dump entries, energy check-ins (energy level and, optionally, mood and a note), weekly reflections, transition reminder settings, subjects, planning settings, the week, the study organizer, flashcards, timetable links, and reading progress and study time for notes.',
     p82: '8.2 Notes: you can upload files such as text, images, PDFs, Word and PowerPoint documents. We store the file, its name, type, size and upload date, your topics, and previews generated on our own server (for Word and PowerPoint files, using LibreOffice on our server).',
     p83: '8.3 Check-ins and reflections may contain personal notes about how you feel. Please avoid entering sensitive information you do not want stored.',
     p84: '8.4 Legal basis: Art. 6(1)(b) GDPR.',

@@ -1,6 +1,6 @@
 # webapp-focus
 
-Focus combines a browser-local timetable, study organizer and FSRS flashcards with a focus timer, accounts, Notes, Brain Dump, check-ins and weekly reflection. Existing local learning data is not automatically assigned to an account. The frontend is a Vite app. The backend is a TypeScript Node ESM process that listens on `127.0.0.1:3001`.
+Focus keeps a signed-in student's subjects, week, study organizer and flashcards on the account, together with the focus timer, Notes, Brain Dump, check-ins and weekly reflection. Signed-out use stays in the browser. Existing local learning data is not automatically assigned to an account. The frontend is a Vite app. The backend is a TypeScript Node ESM process that listens on `127.0.0.1:3001`.
 
 ## Node.js
 
@@ -126,6 +126,11 @@ Current files:
 - `0015_social_identities.sql` — `social_identities`, `oauth_states`, and `oauth_pending`
 - `0018_guest_accounts.sql` — `is_guest`, `last_active_at`, and `expires_at` on `accounts`
 - `0019_password_reset_tokens.sql` — hashed one-time password reset tokens
+- `0020_study_modules.sql` — signed-in subjects and their revision
+- `0021_planning_settings.sql` — one planning-settings document per student
+- `0022_learning_activity.sql` — one learning-activity document per student
+- `0023_study_organizer.sql` — one study-organizer document per student
+- `0024_flashcard_workspaces.sql` — flashcard workspace metadata; bytes live under `backend/data/flashcards`
 
 `0003_notes.sql` does not add a notes repository. The table matches the notes document shape: text ids, `student_id` referencing `accounts`, nullable `topic_id` with no topics table yet, integer `0`/`1` for `thumb_available` and `preview_pdf_available`, and ISO-8601 `created_at`, `updated_at`, and nullable `deleted_at`.
 

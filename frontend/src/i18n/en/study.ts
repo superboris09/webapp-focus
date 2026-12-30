@@ -10,7 +10,7 @@ export const study = {
   planning: 'My semester plan',
   calendar: 'Calendar',
   localStorage:
-    'Saved locally in this browser and not linked to an account. No synchronization. Clearing browser data deletes this information.',
+    'Signed in, this organizer follows your account. Signed out, it stays in this browser. A browser copy is brought into an empty account only when you choose to.',
   loaded: 'Organizer loaded.',
   loadFailed: 'The organizer could not be loaded. {detail}',
   saved: 'Saved.',

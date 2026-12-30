@@ -15,6 +15,7 @@ import type { StudySession } from '../sessions/types'
 import type { LearningActivityDocument } from '../learning-activity/types'
 import { buildGoalSnapshot, carryoverAdditions } from '../review/goals'
 import { t } from '../../i18n/translate'
+import { clearAcceptanceGuards } from '../../learning-sync/source'
 
 export type AcceptPlanRequest = { preview: PlanPreview; externalEpoch: number }
 export type AcceptanceData = {
@@ -75,7 +76,7 @@ export async function acceptPreview(repository: LearningBlockRepository, request
   }
   if (preview.invalidated || preview.externalEpoch !== externalEpoch) throw new PlanAcceptanceConflictError(t('timetable.planning.previewOutdated'))
   try {
-    const current = await (options.reader ?? new LocalAcceptanceDataReader()).read()
+    const current = await (options.reader ?? (await (await import('./accountAcceptanceReader')).currentAcceptanceReader())).read()
     if (current.planning.revision !== preview.planningRevision || planningSourceVersion(current.modules, current.blocks, current.planning, current.activityRevision ?? 0) !== preview.sourceVersion) throw new PlanAcceptanceConflictError()
     const now = options.now ?? (() => new Date().toISOString())
     const acceptedAt = now()
@@ -111,5 +112,7 @@ export async function acceptPreview(repository: LearningBlockRepository, request
       if (accepted?.requestFingerprint === requestFingerprint) return { blocks: await repository.list(), receipt: accepted, alreadyAccepted: true }
     } catch { /* The first error remains the actionable failure. */ }
     throw cause
+  } finally {
+    clearAcceptanceGuards()
   }
 }

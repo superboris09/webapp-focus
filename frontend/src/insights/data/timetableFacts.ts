@@ -12,6 +12,24 @@ export type TimetableFacts = {
 
 const EMPTY: TimetableFacts = { modules: [], activity: emptyActivityDocument() }
 
+/** Signed-in accounts read the server copy. Signed-out use reads this browser. */
+export async function loadTimetableFacts(): Promise<TimetableFacts> {
+  const { resolveLearningSource } = await import('../../learning-sync/source')
+  const source = await resolveLearningSource()
+  if (source.kind !== 'account') return readTimetableFacts()
+  try {
+    const { ApiModuleRepository } = await import('../../modules/apiModuleRepository')
+    const { AccountLearningActivityRepository } = await import('../../timetable/learning-blocks/accountLearningRepository')
+    const [modules, activity] = await Promise.all([
+      new ApiModuleRepository().list(),
+      new AccountLearningActivityRepository().load(),
+    ])
+    return { modules, activity }
+  } catch {
+    return EMPTY
+  }
+}
+
 /** Reads this browser's timetable. Corrupt or missing data becomes an empty timetable. */
 export function readTimetableFacts(storage: Pick<Storage, 'getItem'> | null = defaultStorage()): TimetableFacts {
   if (!storage) return EMPTY

@@ -28,7 +28,7 @@ export const terms: WidenMessages<typeof EnTerms> = {
     title: '3. Konto, Social Login und Gastmodus',
     p31: '3.1 Registrierung: Für bestimmte Funktionen (z. B. das Speichern hochgeladener Lernunterlagen, Synchronisierung und Teilen-Links) ist ein Konto erforderlich. Die Anmeldung erfolgt mit Benutzername, E-Mail-Adresse und Passwort oder über unterstützte Drittanbieter (Google- oder Facebook-Login). Zugangsdaten sind vertraulich zu behandeln.',
     p32: '3.2 Drittanbieter-Login: Bei der Anmeldung über Google oder Facebook gelten ergänzend die Nutzungs- und Datenschutzbedingungen des jeweiligen Anbieters.',
-    p33: '3.3 Temporärer Gastmodus & lokale Browser-Daten: Teile von Focus können ohne dauerhaftes Konto genutzt werden. Daten und hochgeladene Dateien im Gastmodus sind temporär und werden beim Beenden des Gastmodus oder nach Ablauf der Sitzung automatisch gelöscht. Bestimmte Funktionen ohne Konto (z. B. Brain Dump oder Modulfortschritt im Bereich Study) werden ausschließlich lokal im Browser gespeichert.',
+    p33: '3.3 Temporärer Gastmodus & lokale Browser-Daten: Teile von Focus können ohne dauerhaftes Konto genutzt werden. Daten und hochgeladene Dateien im Gastmodus sind temporär und werden beim Beenden des Gastmodus oder nach Ablauf der Sitzung automatisch gelöscht. Solange du abgemeldet bist, bleiben manche Lerndaten wie Brain Dump, Fächer, die Woche, der Studienorganizer und Karteikarten in deinem Browser, bis du eine Kopie ausdrücklich in ein leeres Konto übernimmst.',
     p34: '3.4 Kontosicherheit: Bei Verdacht auf unbefugten Zugriff informiere uns bitte umgehend unter [KONTAKT-E-MAIL].',
   },
   s4: {

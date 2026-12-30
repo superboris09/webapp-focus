@@ -13,7 +13,7 @@ export const study: WidenMessages<typeof EnStudy> = {
   planning: 'Meine Semesterplanung',
   calendar: 'Kalender',
   localStorage:
-    'Lokal in diesem Browser gespeichert, keinem Konto zugeordnet. Keine Synchronisierung. Beim Löschen der Browserdaten gehen diese Daten verloren.',
+    'Angemeldet folgt dieser Organizer deinem Konto. Abgemeldet bleibt er in diesem Browser. Eine Browser-Kopie kommt nur dann in ein leeres Konto, wenn du das ausdrücklich wählst.',
   loaded: 'Organizer geladen.',
   loadFailed: 'Organizer konnte nicht geladen werden. {detail}',
   saved: 'Gespeichert.',

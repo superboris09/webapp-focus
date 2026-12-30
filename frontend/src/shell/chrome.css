@@ -1,5 +1,15 @@
 /* Persistent application chrome: header, navigation, controls, guest notice, buttons, footer. */
 
+.account-import {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-raised);
+}
+.account-import p { margin: 0 0 0.6rem; }
+.account-import button { font: inherit; }
+
 .site-header {
   position: sticky;
   top: 0;

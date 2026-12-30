@@ -50,9 +50,9 @@ export const home = {
   timetableSummary:
     'Plan your week, review learning blocks and progress, and start linked flashcard decks. Your calendar changes only when you confirm a plan.',
   studySummary:
-    'Keep your modules, credits, and semester plan in one place. Progress stays in this browser and is not linked to an account.',
+    'Keep your modules, credits, and semester plan in one place. Signed in, that progress follows your account.',
   flashcardsSummary:
-    'Open decks, review cards, and keep learning progress from the mobile backup. Flashcards stay in this browser.',
+    'Open decks, review cards, and keep learning progress from the mobile backup. Signed in, flashcards follow your account.',
   termsKicker: 'Terms',
   termsTitle: 'Draft terms for a personal study account.',
   termsP1:

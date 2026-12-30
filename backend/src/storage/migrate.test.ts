@@ -52,6 +52,11 @@ describe('migrations', () => {
       '0017_account_email_verified.sql',
       '0018_guest_accounts.sql',
       '0019_password_reset_tokens.sql',
+      '0020_study_modules.sql',
+      '0021_planning_settings.sql',
+      '0022_learning_activity.sql',
+      '0023_study_organizer.sql',
+      '0024_flashcard_workspaces.sql',
     ])
     const sql = files.map((name) => readFileSync(join(migrationsDirectory, name), 'utf8')).join('\n')
     for (const pattern of FORBIDDEN) {
@@ -82,6 +87,11 @@ describe('migrations', () => {
         '0017_account_email_verified',
         '0018_guest_accounts',
         '0019_password_reset_tokens',
+        '0020_study_modules',
+        '0021_planning_settings',
+        '0022_learning_activity',
+        '0023_study_organizer',
+        '0024_flashcard_workspaces',
       ])
       const applied = db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version')
       assert.deepEqual(
@@ -106,6 +116,11 @@ describe('migrations', () => {
           '0017_account_email_verified',
           '0018_guest_accounts',
           '0019_password_reset_tokens',
+          '0020_study_modules',
+          '0021_planning_settings',
+          '0022_learning_activity',
+          '0023_study_organizer',
+          '0024_flashcard_workspaces',
         ],
       )
 
@@ -121,8 +136,10 @@ describe('migrations', () => {
         'auth_rate_limits',
         'brain_dump_items',
         'check_ins',
+        'flashcard_workspaces',
         'focus_cancellations',
         'focus_sessions',
+        'learning_activity',
         'login_sessions',
         'note_progress',
         'note_share_links',
@@ -132,8 +149,12 @@ describe('migrations', () => {
         'oauth_pending',
         'oauth_states',
         'password_reset_tokens',
+        'planning_settings',
         'schema_migrations',
         'social_identities',
+        'study_module_sets',
+        'study_modules',
+        'study_organizer',
         'transition_warning_settings',
         'weekly_reflections',
       ])
@@ -370,7 +391,12 @@ describe('migrations', () => {
         if (
           name === '0017_account_email_verified.sql' ||
           name === '0018_guest_accounts.sql' ||
-          name === '0019_password_reset_tokens.sql'
+          name === '0019_password_reset_tokens.sql' ||
+          name === '0020_study_modules.sql' ||
+          name === '0021_planning_settings.sql' ||
+          name === '0022_learning_activity.sql' ||
+          name === '0023_study_organizer.sql' ||
+          name === '0024_flashcard_workspaces.sql'
         ) {
           continue
         }
@@ -394,6 +420,11 @@ describe('migrations', () => {
         '0017_account_email_verified',
         '0018_guest_accounts',
         '0019_password_reset_tokens',
+        '0020_study_modules',
+        '0021_planning_settings',
+        '0022_learning_activity',
+        '0023_study_organizer',
+        '0024_flashcard_workspaces',
       ])
       const saved = db.get(
         'SELECT id, email, email_key, email_verified FROM accounts WHERE id = ?',

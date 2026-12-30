@@ -1,4 +1,5 @@
-import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useModules } from '../../modules/useModules'
 import { LearningActivityContext } from '../learning-activity/LearningActivityContext'
 import { LearningBlockContext } from '../learning-blocks/LearningBlockProvider'
 import { StudySessionService } from './service'
@@ -10,7 +11,12 @@ export function useSessionActivities() {
   const store = provided ?? blocks?.activityStore
   if (!store) throw new Error(t('timetable.blocks.needSessionStore'))
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const service = useMemo(() => new StudySessionService(store), [store])
+  const modules = useModules()
+  const moduleIds = useRef(modules.modules)
+  moduleIds.current = modules.modules
+  const service = useMemo(() => new StudySessionService(store, {
+    moduleIds: async () => moduleIds.current.map((module) => module.id),
+  }), [store])
   return { ...snapshot, store, service }
 }
 /** One explicit instant per view; refresh at boundaries without requiring a page reload. */

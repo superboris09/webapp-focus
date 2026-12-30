@@ -33,9 +33,9 @@ export const privacy: WidenMessages<typeof EnPrivacy> = {
     b: '(b) „session“ im Gastmodus: ein Browser-Sitzungscookie ohne feste Laufzeit, das der Browser am Ende der Browser-Sitzung entfernt.',
     c: '(c) „oauth_state“: schützt die Anmeldung mit Google oder Facebook vor Missbrauch; Laufzeit 10 Minuten.',
     d: '(d) „oauth_pending“: speichert eine erstmalige Registrierung mit Google oder Facebook vorübergehend, während du einen Benutzernamen wählst; Laufzeit 15 Minuten.',
-    p43: '4.3 Der lokale Speicher deines Browsers (localStorage) speichert zum Beispiel: deine Sprachwahl (focus-language), dein helles/dunkles Design (focus-theme), dein visuelles Design (focus-skin), welches Konto dieses Gerät zuletzt genutzt hat (focus.device.user), Brain-Dump-Einträge, Check-ins und Reflexionen ohne Konto, Timer- und Übergangseinstellungen, die Einstellung der Notizen-Seitenleiste sowie Modul- und Planungsdaten aus Study/Stundenplan.',
+    p43: '4.3 Der lokale Speicher deines Browsers (localStorage) speichert zum Beispiel: deine Sprachwahl (focus-language), dein helles/dunkles Design (focus-theme), dein visuelles Design (focus-skin), welches Konto dieses Gerät zuletzt genutzt hat (focus.device.user), Brain-Dump-Einträge, Check-ins und Reflexionen ohne Konto, Timer- und Übergangseinstellungen, die Einstellung der Notizen-Seitenleiste sowie, solange du abgemeldet bist, Fächer, Planung, die Woche und den Studienorganizer.',
     p44: '4.4 Der Sitzungsspeicher (sessionStorage) speichert kurzlebige Informationen für den aktuellen Tab, etwa einen laufenden Timer und eine Tab-Markierung für den Gastmodus (focus-guest-tab).',
-    p45: '4.5 IndexedDB speichert Karteikarten-Stapel, Lernfortschritt und in Karteikarten importierte Bilder und zwischenspeichert Bilder für die Animation der Startseite.',
+    p45: '4.5 IndexedDB speichert Karteikarten-Stapel, Lernfortschritt und in Karteikarten importierte Bilder, solange du abgemeldet bist, hält eine Zwischenkopie des angemeldeten Karteikartenstands und zwischenspeichert Bilder für die Animation der Startseite.',
     p46: '4.6 Daten, die nur in deinem Browser gespeichert sind, bleiben auf deinem Gerät und werden nicht an uns übermittelt, außer eine Funktion synchronisiert sie mit deinem Konto. Du kannst sie jederzeit löschen, indem du die Websitedaten in deinem Browser löschst.',
   },
   s5: {
@@ -55,12 +55,12 @@ export const privacy: WidenMessages<typeof EnPrivacy> = {
   },
   s7: {
     title: '7. Gastmodus',
-    p71: '7.1 Du kannst Focus im Gastmodus ohne Registrierung ausprobieren. Auf unserem Server wird ein temporäres Gastkonto angelegt, mit dem die im Gastmodus erstellten Daten (z. B. Notizen, Uploads, Brain-Dump-Einträge, Check-ins und Timer-Sitzungen) gespeichert werden.',
+    p71: '7.1 Du kannst Focus im Gastmodus ohne Registrierung ausprobieren. Auf unserem Server wird ein temporäres Gastkonto angelegt, mit dem die im Gastmodus erstellten Daten (z. B. Notizen, Uploads, Brain-Dump-Einträge, Check-ins, Timer-Sitzungen, Fächer, die Woche, der Studienorganizer und Karteikarten) gespeichert werden.',
     p72: '7.2 Das Gastkonto und seine Daten, einschließlich hochgeladener Dateien, werden gelöscht, wenn du „Gast beenden“ wählst, wenn ein übrig gebliebenes Gast-Cookie in einem neuen Tab gefunden wird, nach 12 Stunden ohne Aktivität oder spätestens nach 24 Stunden. Der Server prüft alle 15 Minuten auf abgelaufene Gastkonten.',
   },
   s8: {
     title: '8. Deine Lerndaten und Inhalte',
-    p81: '8.1 Wenn du angemeldet bist, speichern wir die von dir erstellten Lerndaten: Pomodoro-/Fokus-Sitzungen, Brain-Dump-Einträge, Energie-Check-ins (Energielevel und optional Stimmung und eine Notiz), Wochenreflexionen, Einstellungen für Übergangserinnerungen, Verknüpfungen zum Stundenplan sowie Lesefortschritt und Lernzeit bei Notizen.',
+    p81: '8.1 Wenn du angemeldet bist, speichern wir die von dir erstellten Lerndaten: Pomodoro-/Fokus-Sitzungen, Brain-Dump-Einträge, Energie-Check-ins (Energielevel und optional Stimmung und eine Notiz), Wochenreflexionen, Einstellungen für Übergangserinnerungen, Fächer, Planungseinstellungen, die Woche, den Studienorganizer, Karteikarten, Verknüpfungen zum Stundenplan sowie Lesefortschritt und Lernzeit bei Notizen.',
     p82: '8.2 Notizen: Du kannst Dateien wie Texte, Bilder, PDFs, Word- und PowerPoint-Dokumente hochladen. Wir speichern die Datei, ihren Namen, Typ, ihre Größe und das Upload-Datum, deine Themen sowie Vorschauen, die auf unserem eigenen Server erstellt werden (bei Word- und PowerPoint-Dateien mit LibreOffice auf unserem Server).',
     p83: '8.3 Check-ins und Reflexionen können persönliche Notizen über dein Befinden enthalten. Bitte gib keine sensiblen Informationen ein, die du nicht gespeichert haben möchtest.',
     p84: '8.4 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.',
