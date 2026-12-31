@@ -12,6 +12,7 @@ import {
   reviseAccount,
   type AccountResult,
 } from './accountClient'
+import { notifySessionChanged } from './guestSession'
 import AccountSummary from './AccountSummary'
 import ContinueAsGuest from './ContinueAsGuest'
 import ProviderButtons from './ProviderButtons'
@@ -46,7 +47,10 @@ export default function LoginPage() {
     try {
       const next = await requestLogin(username, password)
       setResult(next)
-      if (next.state === 'authenticated') navigate(destination)
+      if (next.state === 'authenticated') {
+        notifySessionChanged()
+        navigate(destination)
+      }
     } finally {
       busy.current = false
     }

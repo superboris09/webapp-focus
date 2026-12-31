@@ -5,12 +5,37 @@ import { t } from '../i18n/translate'
 
 type WorkspaceView = { revision: number; workspace: unknown }
 
+const cacheTails = new Map<string, Promise<unknown>>()
+
+/** One account cache write at a time, including pulls from separate repository instances. */
+function withCacheLock<T>(name: string, run: () => Promise<T>): Promise<T> {
+  const previous = cacheTails.get(name) ?? Promise.resolve()
+  const next = previous.then(run, run)
+  cacheTails.set(name, next.then(() => undefined, () => undefined))
+  return next
+}
+
 /** Account flashcards use a student-scoped IndexedDB cache. The server copy is the source of truth. */
 export class AccountFlashcardsRepository extends FlashcardsRepository {
   private revision = 0
   private pulled = false
+  private pullTask: Promise<void> | null = null
+  private lockHeld = false
   private readonly factoryRef: IDBFactory | undefined
   private readonly database: string
+
+  /** Nested flashcard writes call back into this repository, so the cache lock must be reentrant. */
+  private async withLock<T>(run: () => Promise<T>): Promise<T> {
+    if (this.lockHeld) return run()
+    return withCacheLock(this.database, async () => {
+      this.lockHeld = true
+      try {
+        return await run()
+      } finally {
+        this.lockHeld = false
+      }
+    })
+  }
 
   constructor(studentId: string, factory: IDBFactory | undefined = globalThis.indexedDB) {
     const database = `${FLASHCARDS_DATABASE}:${studentId}`
@@ -19,7 +44,20 @@ export class AccountFlashcardsRepository extends FlashcardsRepository {
     this.database = database
   }
 
-  private async pull(): Promise<void> {
+  private pull(): Promise<void> {
+    if (!this.pullTask) {
+      this.pullTask = this.pullNow().finally(() => {
+        this.pullTask = null
+      })
+    }
+    return this.pullTask
+  }
+
+  private pullNow(): Promise<void> {
+    return this.withLock(() => this.pullNowUnlocked())
+  }
+
+  private async pullNowUnlocked(): Promise<void> {
     const meta = await learningJson<WorkspaceView>('/api/flashcards/workspace?meta=1')
     if (this.pulled && meta.revision === this.revision) return
     const remote = await learningJson<WorkspaceView>('/api/flashcards/workspace', { timeoutMs: 120_000 })
@@ -57,23 +95,25 @@ export class AccountFlashcardsRepository extends FlashcardsRepository {
   }
 
   private async writeThrough<T>(run: () => Promise<T>): Promise<T> {
-    await this.pull()
-    const before = await super.exportWorkspace()
-    try {
-      const result = await run()
-      const after = await super.exportWorkspace()
-      if (after !== before) await this.push()
-      return result
-    } catch (cause) {
-      this.pulled = false
-      await deleteDatabase(this.factoryRef, this.database)
-      if (before) {
-        const checked = await inspectWorkspace(before)
-        await super.importWorkspace(before, checked.digest)
+    return this.withLock(async () => {
+      await this.pullNowUnlocked()
+      const before = await super.exportWorkspace()
+      try {
+        const result = await run()
+        const after = await super.exportWorkspace()
+        if (after !== before) await this.push()
+        return result
+      } catch (cause) {
+        this.pulled = false
+        await deleteDatabase(this.factoryRef, this.database)
+        if (before) {
+          const checked = await inspectWorkspace(before)
+          await super.importWorkspace(before, checked.digest)
+        }
+        this.pulled = true
+        throw cause
       }
-      this.pulled = true
-      throw cause
-    }
+    })
   }
 
   override list() {
@@ -162,6 +202,5 @@ function deleteDatabase(factory: IDBFactory | undefined, name: string): Promise<
     const request = factory.deleteDatabase(name)
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error ?? new Error(t('flashcards.errors.indexedDb')))
-    request.onblocked = () => resolve()
   })
 }

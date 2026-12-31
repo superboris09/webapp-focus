@@ -22,6 +22,7 @@ export function ModuleProvider({ children, repository }: { children: ReactNode; 
     if (repository) return
     let active = true
     const bind = () => {
+      setReady(false)
       void openModuleRepository().then((next) => {
         if (!active) return
         setStore(new ModuleStore(new ModuleService(next)))

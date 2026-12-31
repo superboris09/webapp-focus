@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { MotionValue } from 'framer-motion'
 import { applyHeaderSession, completeLogout } from '../device'
 import { readAccountSession, requestLogout, type Student } from '../identity/accountClient'
-import { SESSION_CHANGED_EVENT, ensureGuestSessionReady } from '../identity/guestSession'
+import { SESSION_CHANGED_EVENT, ensureGuestSessionReady, notifySessionChanged } from '../identity/guestSession'
 import { useI18n } from '../i18n'
 import { useTheme } from '../public/useTheme'
 
@@ -49,6 +49,7 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
       await requestLogout()
       completeLogout(localStorage)
       setStudent(null)
+      notifySessionChanged()
     } finally {
       loggingOut.current = false
       setLogoutBusy(false)

@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { returnQuery, safeNextPath } from './returnPath'
 import { signupErrors, type AccountInput } from './accountFields'
 import { assessSignup, idleAccount, requestSignup, reviseAccount, type AccountResult } from './accountClient'
+import { notifySessionChanged } from './guestSession'
 import AccountSummary from './AccountSummary'
 import ContinueAsGuest from './ContinueAsGuest'
 import ProviderButtons from './ProviderButtons'
@@ -43,7 +44,10 @@ export default function SignupPage() {
     try {
       const next = await requestSignup(input)
       setResult(next)
-      if (next.state === 'authenticated') navigate(destination)
+      if (next.state === 'authenticated') {
+        notifySessionChanged()
+        navigate(destination)
+      }
     } finally {
       busy.current = false
     }
