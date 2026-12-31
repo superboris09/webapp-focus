@@ -9,6 +9,7 @@ import {
   requestSocialUsername,
   type AccountResult,
 } from './accountClient'
+import { notifySessionChanged } from './guestSession'
 import { returnQuery, safeNextPath } from './returnPath'
 import AccountSummary from './AccountSummary'
 import SiteFooter from '../shell/SiteFooter'
@@ -56,7 +57,10 @@ export default function UsernamePage() {
     try {
       const next = await requestSocialUsername(username)
       setResult(next)
-      if (next.state === 'authenticated') navigate(destination)
+      if (next.state === 'authenticated') {
+        notifySessionChanged()
+        navigate(destination)
+      }
     } finally {
       busy.current = false
     }

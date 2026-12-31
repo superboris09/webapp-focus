@@ -29,6 +29,7 @@ export function LearningBlockProvider({ children, repository }: { children: Reac
     if (repository) return
     let active = true
     const bind = () => {
+      setReady(false)
       void openLearningBlockRepository().then((next) => {
         if (!active) return
         setStore(new LearningBlockStore(new LearningBlockService(next, moduleExists)))

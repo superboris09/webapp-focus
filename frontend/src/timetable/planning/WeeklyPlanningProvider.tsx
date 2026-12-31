@@ -33,6 +33,7 @@ export function WeeklyPlanningProvider({ children, repository }: { children: Rea
     if (repository) return
     let active = true
     const bind = () => {
+      setReady(false)
       void openPlanningRepository().then((next) => {
         if (!active) return
         setStore(new PlanningStore(new PlanningService(next, moduleExists)))
