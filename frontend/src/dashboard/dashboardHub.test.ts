@@ -27,6 +27,7 @@ describe('dashboard access', () => {
     expect(documentTitle('/notes/d/lecture')).toBe('Notes · Focus')
     expect(documentTitle('/share/n/token')).toBe('Shared note · Focus')
     expect(documentTitle('/performance')).toBe('Performance · Focus')
+    expect(documentTitle('/account')).toBe('Account · Focus')
     expect(POMODORO_HREF).toBe('/timer')
     expect(POMODORO_TITLE).toBe('Pomodoro')
     expect(POMODORO_ACTION).toBe('Open timer')

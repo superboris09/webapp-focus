@@ -17,6 +17,9 @@ export function createTransitionWarnings(repository: TransitionRepository) {
   return {
     name: 'transition-warnings' as const,
     implemented: true as const,
+    read(studentId: string) {
+      return service.read(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleTransitionRequest(req, res, studentId, service, sendJson)
     },

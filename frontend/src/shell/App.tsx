@@ -17,6 +17,7 @@ import CheckInPage from '../check-in/CheckInPage'
 import DemoLayout from '../components/demo/DemoLayout'
 import DashboardPage from '../dashboard/DashboardPage'
 import TimerPage from '../focus/TimerPage'
+import AccountPage from '../identity/AccountPage'
 import ForgotPasswordPage from '../identity/ForgotPasswordPage'
 import GuestNotice from '../identity/GuestNotice'
 import LoginPage from '../identity/LoginPage'
@@ -150,6 +151,7 @@ export default function App() {
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/impressum" element={<ImpressumPage />} />
                 <Route path="/contact" element={<ContactPage />} />
+                <Route path="/account" element={<AccountPage />} />
 
                 <Route path="/timetable" element={<TimetableLayout />}>
                   <Route index element={<TodayPage />} />

@@ -26,6 +26,7 @@ export function documentTitle(pathname: string) {
     '/privacy': t('nav.titles.privacy'),
     '/impressum': t('nav.titles.impressum'),
     '/contact': t('nav.titles.contact'),
+    '/account': t('nav.titles.account'),
     '/performance': t('nav.titles.performance'),
   }
   return titles[pathname] ?? t('nav.titles.notFound')

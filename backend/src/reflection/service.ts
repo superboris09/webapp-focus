@@ -31,6 +31,7 @@ const PAD_MS = 2 * 24 * 60 * 60 * 1000
 
 export type ReflectionService = {
   aggregate(studentId: string, weekStart: unknown, timeZone: unknown): WeekSummary
+  list(studentId: string): ReflectionView[]
   save(studentId: string, body: unknown): SavedReflection
 }
 
@@ -44,6 +45,10 @@ export function createReflectionService(
   now: () => Date = () => new Date(),
 ): ReflectionService {
   return {
+    list(studentId) {
+      return repository.list(studentId).map(toReflectionView)
+    },
+
     aggregate(studentId, weekStart, timeZone) {
       const parsed = parseWeekQuery(weekStart, timeZone, now().getTime())
       if (!parsed.ok) throw new ReflectionError(400, 'invalid_body', parsed.message)

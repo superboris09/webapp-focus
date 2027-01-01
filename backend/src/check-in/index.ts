@@ -16,6 +16,9 @@ export function createCheckIn(repository: CheckInRepository) {
   return {
     name: 'check-in' as const,
     implemented: true as const,
+    list(studentId: string) {
+      return service.list(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleCheckInRequest(req, res, studentId, service, sendJson)
     },

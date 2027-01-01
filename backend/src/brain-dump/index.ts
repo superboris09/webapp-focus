@@ -17,6 +17,9 @@ export function createBrainDump(repository: BrainDumpRepository, notes: NotePort
   return {
     name: 'brain-dump' as const,
     implemented: true as const,
+    list(studentId: string) {
+      return service.list(studentId, null)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleBrainDumpRequest(req, res, studentId, service, sendJson)
     },

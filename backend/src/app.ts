@@ -16,6 +16,7 @@
 
 import Fastify, { type FastifyInstance } from 'fastify'
 
+import { createAccountExport } from './account-export/index.js'
 import { createBrainDump, saveThoughtAsNote } from './brain-dump/index.js'
 import { SqliteBrainDumpRepository } from './brain-dump/sqlite-repository.js'
 import { createCheckIn } from './check-in/index.js'
@@ -110,6 +111,38 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
     planning: (studentId) => planningSettings.load(studentId).revision,
   })
   const studyOrganizer = createStudyOrganizer(new SqliteLearningDocumentRepository(db, 'study_organizer'))
+  const planning = createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db))
+  const checkIn = createCheckIn(new SqliteCheckInRepository(db))
+  const reflection = createReflection(new SqliteReflectionRepository(db))
+  const transitionWarnings = createTransitionWarnings(new SqliteTransitionRepository(db))
+  const brainDump = createBrainDump(new SqliteBrainDumpRepository(db), {
+    save(studentId, text) {
+      return saveThoughtAsNote(
+        (ownerId, headers, stream) => notes.uploadDocuments(ownerId, headers, stream),
+        studentId,
+        text,
+      )
+    },
+    async remove(studentId, documentId) {
+      await notes.deleteDocument(studentId, documentId)
+    },
+  })
+  const accountExport = createAccountExport(
+    {
+      studyModules,
+      planningSettings,
+      learningActivity,
+      studyOrganizer,
+      planning,
+      notes,
+      brainDump,
+      checkIn,
+      reflection,
+      transitionWarnings,
+      flashcards,
+    },
+    options?.now ? () => new Date(options.now!()) : undefined,
+  )
 
   const oauthConfig = options?.oauth ?? readOAuthConfig()
   const mailer =
@@ -148,11 +181,14 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
       ...(options?.oauthHttp ? { http: options.oauthHttp } : {}),
       ...(options?.now ? { now: options.now } : {}),
     }),
-    planning: createPlanning(new SqliteFocusSessionRepository(db), new SqliteStudyTimeRepository(db)),
+    planning,
     public: publicSite,
     notes,
     studyModules,
     planningSettings: {
+      load(studentId: string) {
+        return planningSettings.load(studentId)
+      },
       handleRequest(
         req: Parameters<typeof handlePlanningSettingsRequest>[0],
         res: Parameters<typeof handlePlanningSettingsRequest>[1],
@@ -163,6 +199,9 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
       },
     },
     learningActivity: {
+      load(studentId: string) {
+        return learningActivity.load(studentId)
+      },
       handleRequest(
         req: Parameters<typeof handleLearningActivityRequest>[0],
         res: Parameters<typeof handleLearningActivityRequest>[1],
@@ -174,24 +213,14 @@ export function createApp(db: SqlDatabase, options?: CreateAppOptions) {
     },
     studyOrganizer,
     flashcards,
-    checkIn: createCheckIn(new SqliteCheckInRepository(db)),
+    checkIn,
     performance: options?.now
       ? createPerformance(db, () => new Date(options.now!()))
       : createPerformance(db),
-    reflection: createReflection(new SqliteReflectionRepository(db)),
-    transitionWarnings: createTransitionWarnings(new SqliteTransitionRepository(db)),
-    brainDump: createBrainDump(new SqliteBrainDumpRepository(db), {
-      save(studentId, text) {
-        return saveThoughtAsNote(
-          (ownerId, headers, stream) => notes.uploadDocuments(ownerId, headers, stream),
-          studentId,
-          text,
-        )
-      },
-      async remove(studentId, documentId) {
-        await notes.deleteDocument(studentId, documentId)
-      },
-    }),
+    reflection,
+    transitionWarnings,
+    brainDump,
+    accountExport,
   }
 }
 

@@ -14,6 +14,9 @@ export function createFlashcards(repository: FlashcardWorkspaceRepository, root 
     removeStudentFiles(studentId: string) {
       return removeStudentFlashcards(root, studentId)
     },
+    load(studentId: string) {
+      return service.load(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleFlashcardRequest(req, res, studentId, service, sendJson)
     },

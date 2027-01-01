@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 
+import { handleAccountExportRequest } from '../account-export/index.js'
 import type { App } from '../app.js'
 import {
   authenticatedStudent,
@@ -192,6 +193,18 @@ async function dispatch(
     const studentId = await authenticatedStudent(application.identity, req, res, sendJson)
     if (studentId === null) return
     await application.flashcards.handleRequest(req, res, studentId, sendJson)
+    return
+  }
+
+  if (pathname === '/api/account/export') {
+    await handleAccountExportRequest(
+      application.identity,
+      application.accountExport,
+      req,
+      res,
+      sendJson,
+      sendBytes,
+    )
     return
   }
 
