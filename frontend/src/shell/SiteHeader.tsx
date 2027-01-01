@@ -15,12 +15,13 @@ function smoothstep(t: number) {
 export default function SiteHeader({ scene, open = false }: { scene?: MotionValue<number>; open?: boolean }) {
   const ref = useRef<HTMLElement>(null)
   const loggingOut = useRef(false)
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const { theme, toggleTheme } = useTheme()
   const { t } = useI18n()
   const dark = theme === 'dark'
   const onDashboard = pathname === '/dashboard'
   const onAccount = pathname === '/account'
+  const onSettings = onAccount && hash === '#settings'
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
@@ -114,7 +115,10 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
         <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
           {t('nav.dashboard')}
         </Link>
-        <Link className="text-link" to="/account" aria-current={onAccount ? 'page' : undefined}>
+        <Link className="text-link" to="/account#settings" aria-current={onSettings ? 'page' : undefined}>
+          {t('nav.settings')}
+        </Link>
+        <Link className="text-link" to="/account" aria-current={onAccount && !onSettings ? 'page' : undefined}>
           {t('nav.account')}
         </Link>
         {student && student.isGuest !== true ? (

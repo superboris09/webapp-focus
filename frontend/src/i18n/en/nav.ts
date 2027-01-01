@@ -14,6 +14,7 @@ export const nav = {
   english: 'English',
   german: 'German',
   dashboard: 'Dashboard',
+  settings: 'Settings',
   account: 'Account',
   timer: 'Timer',
   timetable: 'Timetable',

@@ -98,7 +98,9 @@ describe('signed-in top bar', () => {
     expect(view.container.textContent).toContain('ada')
     expect(view.container.textContent).toContain(language === 'de' ? 'Abmelden' : 'Log out')
     expect(view.container.querySelector('a[href="/dashboard"]')?.textContent).toBe('Dashboard')
+    expect(view.container.querySelector('a[href="/account#settings"]')?.textContent).toBe(language === 'de' ? 'Einstellungen' : 'Settings')
     expect(view.container.querySelector('a[href="/account"]')?.textContent).toBe(language === 'de' ? 'Konto' : 'Account')
+    expect(headerHrefs(view.container).slice(0, 3)).toEqual(['/dashboard', '/account#settings', '/account'])
     expect(view.container.querySelector('.language-switch')).toBeNull()
     expect(view.container.querySelector('.theme-switch')).toBeTruthy()
     for (const href of FEATURE_HREFS) {
@@ -117,6 +119,7 @@ describe('signed-in top bar', () => {
     )
     const view = await renderHeader('/login')
     expect(view.container.querySelector('a[href="/dashboard"]')).toBeTruthy()
+    expect(view.container.querySelector('a[href="/account#settings"]')?.textContent).toBe('Settings')
     expect(view.container.querySelector('a[href="/account"]')?.textContent).toBe('Account')
     expect(view.container.querySelector('.language-switch')).toBeNull()
     expect(view.container.querySelector('a[href="/login"]')?.textContent).toBe('Log in')
@@ -124,6 +127,14 @@ describe('signed-in top bar', () => {
     for (const href of FEATURE_HREFS) {
       expect(headerHrefs(view.container)).not.toContain(href)
     }
+    view.cleanup()
+  })
+
+  it('marks Settings as the current page on the account settings hash', async () => {
+    mockSignedIn()
+    const view = await renderHeader('/account#settings')
+    expect(view.container.querySelector('a[href="/account#settings"]')?.getAttribute('aria-current')).toBe('page')
+    expect(view.container.querySelector('a[href="/account"]')?.getAttribute('aria-current')).toBeNull()
     view.cleanup()
   })
 })

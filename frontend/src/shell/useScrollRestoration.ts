@@ -51,15 +51,31 @@ export function useScrollRestoration() {
     if (!location.hash) return
     if (navigationType === 'POP' && positions.current.has(location.key)) return
     let cancelled = false
+    let aligning = false
+    let userMoved = false
+    let lastAligned = window.scrollY
     const run = () => {
-      if (cancelled) return
-      if (!alignHash(location.hash)) return
+      if (cancelled || userMoved) return
+      aligning = true
+      const aligned = alignHash(location.hash)
+      aligning = false
+      if (!aligned) return
+      lastAligned = window.scrollY
       positions.current.set(location.key, window.scrollY)
+    }
+    const onScroll = () => {
+      if (aligning) return
+      if (Math.abs(window.scrollY - lastAligned) > 2) userMoved = true
     }
     run()
     void document.fonts?.ready.then(run)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(run)
+    observer?.observe(document.documentElement)
+    window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       cancelled = true
+      observer?.disconnect()
+      window.removeEventListener('scroll', onScroll)
     }
   }, [location, navigationType])
 }
