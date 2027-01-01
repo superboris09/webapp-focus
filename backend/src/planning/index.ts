@@ -15,7 +15,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { createFocusSessions, type CancellationLimits } from './focus-session.js'
+import { createFocusSessions, listOwnedFocusHistory, type CancellationLimits } from './focus-session.js'
 import type { FocusSessionRepository } from './repository.js'
 import { handleStudyRequest, type SendJson } from './study-http.js'
 import { MemoryStudyTimeRepository, type StudyTimeRepository } from './study-time.js'
@@ -73,6 +73,12 @@ export function createPlanning(
     continueFocusSession: store.continueFocusSession,
     getFocusSession: store.getFocusSession,
     listFocusSessions: store.listFocusSessions,
+    listOwnedFocusHistory(studentId: string) {
+      return listOwnedFocusHistory(repo, studentId)
+    },
+    listStudyTime(studentId: string) {
+      return studyTime.list(studentId)
+    },
     handleStudyRequest(
       req: IncomingMessage,
       res: ServerResponse,

@@ -1,5 +1,6 @@
 import type { WidenMessages } from './types'
 import type { en } from './en'
+import { account } from './de/account'
 import { auth } from './de/auth'
 import { brainDump } from './de/brainDump'
 import { checkIn } from './de/checkIn'
@@ -24,6 +25,7 @@ import { transition } from './de/transition'
 
 export const de: WidenMessages<typeof en> = {
   nav,
+  account,
   common,
   errors,
   auth,

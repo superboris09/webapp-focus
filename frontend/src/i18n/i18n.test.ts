@@ -55,17 +55,19 @@ describe('language defaults and persistence', () => {
     expect(document.documentElement.lang).toBe('de')
   })
 
-  it('renders the header toggle and switches visible nav labels', () => {
+  it('keeps language off the header and switches visible nav labels', () => {
     const english = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SiteHeader)))
     expect(english).toContain('Dashboard')
+    expect(english).toContain('Account')
     expect(english).not.toContain('>Study<')
     expect(english).not.toContain('>Flashcards<')
-    expect(english).toContain('>EN<')
-    expect(english).toContain('>DE<')
+    expect(english).not.toContain('>EN<')
+    expect(english).not.toContain('>DE<')
 
     setLanguage('de')
     const german = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SiteHeader)))
     expect(german).toContain('Dashboard')
+    expect(german).toContain('Konto')
     expect(german).not.toContain('>Studium<')
     expect(german).not.toContain('>Karteikarten<')
     expect(german).not.toContain('>Stundenplan<')

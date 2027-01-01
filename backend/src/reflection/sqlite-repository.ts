@@ -22,6 +22,18 @@ export class SqliteReflectionRepository implements ReflectionRepository {
     return row ? mapReflection(row) : null
   }
 
+  list(studentId: string): ReflectionRow[] {
+    return this.db
+      .all(
+        `SELECT student_id, week_start, went_well, was_hard, try_next, focus_task_ids, created_at, updated_at
+         FROM weekly_reflections
+         WHERE student_id = ?
+         ORDER BY week_start`,
+        [studentId],
+      )
+      .map((row) => mapReflection(row))
+  }
+
   insert(row: ReflectionRow): void {
     this.db.run(
       `INSERT INTO weekly_reflections (

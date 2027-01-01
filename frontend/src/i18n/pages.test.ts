@@ -8,6 +8,7 @@ import CheckInPage from '../check-in/CheckInPage'
 import DashboardPage from '../dashboard/DashboardPage'
 import FlashcardsPage from '../flashcards/FlashcardsPage'
 import TimerPage from '../focus/TimerPage'
+import AccountPage from '../identity/AccountPage'
 import ForgotPasswordPage from '../identity/ForgotPasswordPage'
 import LoginPage from '../identity/LoginPage'
 import ResetPasswordPage from '../identity/ResetPasswordPage'
@@ -85,6 +86,7 @@ const PAGES: Array<{ path: string; page: ReactElement; en: string; de: string }>
   { path: '/check-in', page: createElement(CheckInPage), en: 'Check-in', de: 'Check-in' },
   { path: '/reflection', page: createElement(ReflectionPage), en: 'Weekly reflection', de: 'Wochenrückblick' },
   { path: '/performance', page: createElement(PerformancePage), en: 'Performance', de: 'Leistung' },
+  { path: '/account', page: createElement(AccountPage), en: 'Your account and settings.', de: 'Dein Konto und die Einstellungen.' },
 ]
 
 const KEYS = messageKeys(en)

@@ -19,6 +19,7 @@ export type ReflectionRow = {
 export interface ReflectionRepository {
   transaction<T>(fn: () => T): T
   find(studentId: string, weekStart: string): ReflectionRow | null
+  list(studentId: string): ReflectionRow[]
   insert(row: ReflectionRow): void
   update(row: ReflectionRow): boolean
   focusBetween(studentId: string, startIso: string, endIso: string): FocusFact[]

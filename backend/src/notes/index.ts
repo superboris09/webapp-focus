@@ -30,6 +30,8 @@ export function createNotes(repository: NoteRepository, rootDir = NOTES_ROOT) {
     uploadDocuments: service.upload,
     getDocument: service.getDocument,
     deleteDocument: service.deleteDocument,
+    listTopics: service.listTopics,
+    listDocuments: service.listDocuments,
     removeStudentFiles(studentId: string) {
       return removeStudentDir(rootDir, studentId)
     },

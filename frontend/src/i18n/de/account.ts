@@ -1,0 +1,33 @@
+import type { WidenMessages } from '../types'
+import type { account as EnAccount } from '../en/account'
+
+export const account: WidenMessages<typeof EnAccount> = {
+  kicker: 'Konto',
+  title: 'Dein Konto und die Einstellungen.',
+  lead: 'Sieh, wer angemeldet ist, lade die Daten dieses Kontos herunter und wähle die Sprache für Focus.',
+  accountTitle: 'Konto',
+  signedOut: 'Du bist nicht angemeldet.',
+  signedOutLead: 'Melde dich an, um das Konto zu sehen, das deine Lerndaten hält.',
+  guest: 'Gast',
+  guestLead: 'Dieses Gastkonto gilt nur, solange die Gastsitzung gilt.',
+  signedIn: 'Angemeldet',
+  username: 'Benutzername',
+  email: 'E-Mail',
+  status: 'Status',
+  downloadTitle: 'Heruntergeladene Daten',
+  downloadLead: 'Lade eine Kopie der Lerndaten dieses Kontos herunter, einschließlich Fächern, der Woche, Notizen und Karteikarten.',
+  downloadButton: 'Kontodaten herunterladen',
+  downloadBusy: 'Der Download wird vorbereitet …',
+  downloadDone: 'Deine Kontodaten wurden heruntergeladen.',
+  downloadFailed: 'Die Kontodaten konnten nicht heruntergeladen werden.',
+  downloadSignedOut: 'Melde dich an, um die Daten eines Kontos herunterzuladen.',
+  notesTitle: 'Notizdateien',
+  notesLead: 'Die Originaldateien der Notizen bleiben im Konto. Du kannst jede hier herunterladen.',
+  notesEmpty: 'Dieses Konto hat keine Notizdateien.',
+  notesDownload: 'Herunterladen',
+  notesFailed: 'Die Notizdateien konnten nicht aufgelistet werden.',
+  settingsTitle: 'Einstellungen',
+  language: 'Sprache',
+  languageOpen: 'Sprache wählen',
+  languageList: 'Sprachen',
+}

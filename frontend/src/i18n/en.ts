@@ -1,3 +1,4 @@
+import { account } from './en/account'
 import { auth } from './en/auth'
 import { brainDump } from './en/brainDump'
 import { checkIn } from './en/checkIn'
@@ -22,6 +23,7 @@ import { transition } from './en/transition'
 
 export const en = {
   nav,
+  account,
   common,
   errors,
   auth,

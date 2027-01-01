@@ -17,10 +17,10 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
   const loggingOut = useRef(false)
   const { pathname } = useLocation()
   const { theme, toggleTheme } = useTheme()
-  const { language, setLanguage, t } = useI18n()
+  const { t } = useI18n()
   const dark = theme === 'dark'
-  const german = language === 'de'
   const onDashboard = pathname === '/dashboard'
+  const onAccount = pathname === '/account'
   const [student, setStudent] = useState<Student | null>(null)
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
@@ -111,22 +111,11 @@ export default function SiteHeader({ scene, open = false }: { scene?: MotionValu
           </span>
           {dark ? t('nav.dark') : t('nav.day')}
         </button>
-        <button
-          type="button"
-          className="theme-switch language-switch"
-          role="switch"
-          aria-checked={german}
-          aria-label={t('nav.languageSwitch')}
-          onClick={() => setLanguage(german ? 'en' : 'de')}
-        >
-          <span className={german ? 'language-code' : 'language-code is-active'}>EN</span>
-          <span className="theme-switch-track" aria-hidden="true">
-            <span className="theme-switch-thumb" />
-          </span>
-          <span className={german ? 'language-code is-active' : 'language-code'}>DE</span>
-        </button>
         <Link className="text-link" to="/dashboard" aria-current={onDashboard ? 'page' : undefined}>
           {t('nav.dashboard')}
+        </Link>
+        <Link className="text-link" to="/account" aria-current={onAccount ? 'page' : undefined}>
+          {t('nav.account')}
         </Link>
         {student && student.isGuest !== true ? (
           <>

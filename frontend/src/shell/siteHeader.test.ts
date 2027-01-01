@@ -98,7 +98,8 @@ describe('signed-in top bar', () => {
     expect(view.container.textContent).toContain('ada')
     expect(view.container.textContent).toContain(language === 'de' ? 'Abmelden' : 'Log out')
     expect(view.container.querySelector('a[href="/dashboard"]')?.textContent).toBe('Dashboard')
-    expect(view.container.querySelector('.language-switch')).toBeTruthy()
+    expect(view.container.querySelector('a[href="/account"]')?.textContent).toBe(language === 'de' ? 'Konto' : 'Account')
+    expect(view.container.querySelector('.language-switch')).toBeNull()
     expect(view.container.querySelector('.theme-switch')).toBeTruthy()
     for (const href of FEATURE_HREFS) {
       expect(headerHrefs(view.container)).not.toContain(href)
@@ -116,6 +117,8 @@ describe('signed-in top bar', () => {
     )
     const view = await renderHeader('/login')
     expect(view.container.querySelector('a[href="/dashboard"]')).toBeTruthy()
+    expect(view.container.querySelector('a[href="/account"]')?.textContent).toBe('Account')
+    expect(view.container.querySelector('.language-switch')).toBeNull()
     expect(view.container.querySelector('a[href="/login"]')?.textContent).toBe('Log in')
     expect(view.container.querySelector('a[href="/signup"]')?.textContent).toBe('Sign up')
     for (const href of FEATURE_HREFS) {

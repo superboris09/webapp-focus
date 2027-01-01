@@ -17,6 +17,9 @@ export function createReflection(repository: ReflectionRepository) {
   return {
     name: 'reflection' as const,
     implemented: true as const,
+    list(studentId: string) {
+      return service.list(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleReflectionRequest(req, res, studentId, service, sendJson)
     },

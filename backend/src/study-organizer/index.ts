@@ -10,6 +10,9 @@ export function createStudyOrganizer(repository: LearningDocumentRepository) {
   return {
     name: 'study-organizer' as const,
     implemented: true as const,
+    load(studentId: string) {
+      return service.load(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleStudyOrganizerRequest(req, res, studentId, service, sendJson)
     },

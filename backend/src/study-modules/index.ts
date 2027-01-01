@@ -13,6 +13,9 @@ export function createStudyModules(repository: StudyModuleRepository) {
     revision(studentId: string) {
       return service.list(studentId).revision
     },
+    list(studentId: string) {
+      return service.list(studentId)
+    },
     handleRequest(req: IncomingMessage, res: ServerResponse, studentId: string, sendJson: SendJson) {
       return handleStudyModuleRequest(req, res, studentId, service, sendJson)
     },
