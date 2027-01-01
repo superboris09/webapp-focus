@@ -161,7 +161,7 @@ export default function AccountPage() {
           ) : null}
         </section>
 
-        <section aria-labelledby="account-settings-title">
+        <section id="settings" aria-labelledby="account-settings-title">
           <h2 id="account-settings-title">{t('account.settingsTitle')}</h2>
           <LanguageChoice />
         </section>

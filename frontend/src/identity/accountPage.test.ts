@@ -85,6 +85,7 @@ describe('account page', () => {
     expect(view.container.textContent).toContain('Lecture 1.pdf')
     expect(view.container.querySelector('a[href="/api/notes/documents/note-1/file?kind=original"]')).toBeTruthy()
     expect(view.container.querySelector('.language-switch')).toBeNull()
+    expect(view.container.querySelector('#settings')?.textContent).toContain('Settings')
 
     const language = view.container.querySelector('.language-choice-button')
     await act(async () => {

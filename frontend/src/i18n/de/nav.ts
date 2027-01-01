@@ -17,6 +17,7 @@ export const nav: WidenMessages<typeof EnNav> = {
   english: 'Englisch',
   german: 'Deutsch',
   dashboard: 'Dashboard',
+  settings: 'Einstellungen',
   account: 'Konto',
   timer: 'Timer',
   timetable: 'Stundenplan',
